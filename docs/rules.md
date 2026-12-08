@@ -284,9 +284,14 @@ herdr-app check mods/worktrees
   filled highlight on its own. Never leave the parent row marked while the agent the person
   clicked is unmarked.
 - `Enter` on a **space or worktree** goes back to the **terminal that place already
-  has on its own branch** — a pane in one of the space's tabs standing inside its
-  recorded worktree path, else its checkout root, else the folder the pin keeps.
-  Only when there is none does it start a **new shell** there, in that same folder.
+  has on its own branch** — a pane in one of the space's tabs standing inside the
+  folder the row names: a worktree's recorded checkout, else the folder a pin keeps,
+  else the recorded checkout of an unpinned space while that space still stands in
+  it, else where that space's shell is now. The folder a space was made in is only
+  the fallback when no pane is left. Only when there is no such shell does it start
+  a **new shell** there, in that same folder. A `cd` out of the recorded checkout
+  moves an unpinned space with its shell: opening its row goes to that shell, never
+  back to the folder it was made in.
   Never reuse an agent's session — `Enter` on an agent row focuses that agent — and
   never treat a shell that has cd'd into another checkout as the place's shell. A
   plain shell wins over a tab running an editor or a server; any other terminal on

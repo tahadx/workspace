@@ -1898,18 +1898,28 @@ export class Workspace extends View {
   // Opening a space goes back to the shell that place already has on its own
   // branch. A place with no terminal in its checkout — or only an agent's
   // session — gets a shell there, so a pinned space whose terminal is gone
-  // still lands somewhere to type. It starts in the space's place, never in the
-  // machine's home: a space made in `reel` whose pane has wandered must come
-  // back to `reel`, not open `~` and rename the place after it.
+  // still lands somewhere to type. The folder is the place the row names: a
+  // worktree's checkout, a pin's folder, else where an unpinned space's shell
+  // is now. A space made in `reel` and used in `~` is at `~`: opening it goes
+  // to that shell, not to a fresh one in the folder it was made in.
   openSpace(s) {
     const cur = spaces().find((x) => x.id === s.id) ?? s;
     run("space.select", { id: cur.id });
-    // The recorded root/worktree path decides the branch, never a shell's live
-    // folder: a shell may have cd'd into another checkout, and that is not the
-    // place the row names.
+    // A worktree keeps its checkout whatever its shell does: a shell cd'd into
+    // another checkout is not the place the row names. A pin keeps its folder;
+    // any other space follows its shell, and the folder it was made in is only
+    // the fallback when no pane is left to ask.
     const rec = spaceRecord(cur);
     const pin = this.spacePin(cur);
-    const folder = rec?.worktreePath ?? rec?.root ?? pin?.folder ?? cur.folder ?? null;
+    // A recorded worktree path only ever means a worktree; `root` is the same
+    // checkout when the path was not kept.
+    const checkout = rec?.worktreePath ?? (rec?.isWorktree ? rec.root : null);
+    // The record of a plain space scopes the search only while the space still
+    // stands in it: a shell that cd'd out left the folder behind, and the row
+    // follows the shell, so the old folder must not open a new shell back there.
+    const at = place(cur);
+    const inRepo = at && rec?.root && !rec.isWorktree && inside(norm(at), norm(rec.root)) ? rec.root : null;
+    const folder = checkout ?? pin?.folder ?? inRepo ?? at ?? cur.folder ?? null;
     const shell = shellInSpace(cur, folder);
     if (shell) {
       run("tab.select", { id: shell.tab });

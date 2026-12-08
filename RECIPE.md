@@ -363,8 +363,10 @@ and offers to make one.
   blocked, and the matched characters are drawn semibold in the row. `↑`/`↓` to
   move, `Enter` to go (space → select it, agent → focus it, worktree → open it,
   pin → open a space there, or go to the space already there). A space or worktree
-  goes back to the shell it already has on that place's own branch — its recorded
-  worktree path or checkout root; only a place with none starts a new shell there.
+  goes back to the shell it already has on that place's own branch — a worktree's
+  recorded path, else a pin's folder, else the repo an unpinned space still stands
+  in, else where its shell is now. Only a place with no shell there starts one, in
+  that folder (the folder it was made in when no pane is left).
   A space and its worktree keep separate shells: opening one never takes the other's
   terminal, and a worktree whose space holds only an agent starts a shell of its own
   there. The worktree dialog opens the same shell. A live folder a shell has wandered

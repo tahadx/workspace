@@ -385,9 +385,10 @@ function body(name) {
   const open = (rec = null, pin = null, paneList = []) => {
     const calls = [];
     const shellInSpace = new Function("tidyPath", "inside", "panes", shellBody)(tidyPath, insideFn, () => paneList);
-    const fn = new Function("spaces", "run", "spaceRecord", "shellInSpace",
+    const place = (s) => paneList.find((p) => p?.cwd && (s.tabs ?? []).some((t) => t?.id === p.tab))?.cwd ?? s.folder ?? null;
+    const fn = new Function("spaces", "run", "spaceRecord", "shellInSpace", "place", "norm", "inside",
       `${body}; return openSpace;`)(
-      () => [space], (name, args) => calls.push([name, args]), () => rec, shellInSpace);
+      () => [space], (name, args) => calls.push([name, args]), () => rec, shellInSpace, place, norm, insideFn);
     fn.call({ spacePin: () => pin }, space);
     return calls;
   };
@@ -406,8 +407,15 @@ function body(name) {
   check("an agent's session is never reused for the place",
     names(calls) === "space.select,tab.new", JSON.stringify(calls));
   calls = open(null, null, [shell("/other")]);
-  check("a shell in another checkout does not count",
-    names(calls) === "space.select,tab.new", JSON.stringify(calls));
+  check("an unpinned place follows its shell out of the folder it was made in",
+    names(calls) === "space.select,tab.select,pane.focus" && calls[2]?.[1]?.pane === "pane-/other", JSON.stringify(calls));
+  calls = open({ root: "/repo" }, null, [shell("/other")]);
+  check("a record left behind by a cd does not open a shell back there",
+    names(calls) === "space.select,tab.select,pane.focus" && calls[2]?.[1]?.pane === "pane-/other", JSON.stringify(calls));
+  calls = open({ root: "/repo" }, null,
+    [shell("/repo/src", { program: { key: "claude", agent: true }, status: "idle", app: "claude-code" }), shell("/repo")]);
+  check("a space still in its repo reuses a shell anywhere in that repo",
+    names(calls) === "space.select,tab.select,pane.focus" && calls[2]?.[1]?.pane === "pane-/repo", JSON.stringify(calls));
   calls = open(null, null, [shell("/repo", { tab: "u" })]);
   check("a shell in another space's tab does not count",
     names(calls) === "space.select,tab.new", JSON.stringify(calls));
