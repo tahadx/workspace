@@ -188,6 +188,22 @@ function spaceOf(path, all, on, spaceList, paneList) {
   })());
 }
 
+// The shell this place already has in its own space, on the checkout itself:
+// the same rule as the sidebar's place shell. Another space's shell is never
+// it — a space and a worktree keep separate shells — and an agent's tab is
+// never it either.
+function shellIn(s, folder, paneList = panes()) {
+  const dir = norm(folder ?? "");
+  if (!dir) return null;
+  const tabs = new Map((s?.tabs ?? []).map((t) => [t.id, Boolean(t.active)]));
+  const here = (paneList ?? []).filter((p) => p?.terminal && p?.pane && tabs.has(p.tab)
+    && p.cwd && (norm(p.cwd) === dir || norm(p.cwd).startsWith(dir + "/"))
+    && !p.app && !p.program?.agent && p.status == null);
+  const isShell = (p) => Boolean(p.program?.shell || p.program?.key === "shell");
+  const shown = here.filter((p) => tabs.get(p.tab));
+  return shown.find(isShell) ?? here.find(isShell) ?? shown[0] ?? here[0] ?? null;
+}
+
 async function git(cwd, args, on, timeout) {
   const r = await exec("git", args, { cwd, on, ...(timeout === undefined ? {} : { timeout }) });
   return { ok: r.code === 0, out: (r.stdout ?? "").trim(), err: (r.stderr ?? r.stdout ?? "").trim() };
@@ -563,11 +579,16 @@ export default class Worktree extends View {
     // "" is this computer. null would be omitted, and the space would open on
     // whichever machine the focused space belongs to.
     if (!s) return run("space.new", { folder: c.path, name, machine: this.on ?? "" });
-    // A space with no terminal left (no tabs, or only mod panes) opens a shell.
-    const tabs = new Set((s.tabs ?? []).map((t2) => t2.id));
+    // This place's own shell, never another place's and never an agent: focus
+    // the plain shell it already has, else start one in the checkout. A space
+    // holding only an agent gets a shell of its own beside it.
     run("space.select", { id: s.id });
-    if (!panes().some((p) => p.terminal && tabs.has(p.tab))) {
-      run("tab.new", { space: s.id, folder: place(s) ?? s.folder });
+    const shell = shellIn(s, c.path);
+    if (shell) {
+      run("tab.select", { id: shell.tab });
+      run("pane.focus", { pane: shell.pane });
+    } else {
+      run("tab.new", { space: s.id, folder: c.path });
     }
   }
 

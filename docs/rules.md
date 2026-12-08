@@ -291,6 +291,13 @@ herdr-app check mods/worktrees
   never treat a shell that has cd'd into another checkout as the place's shell. A
   plain shell wins over a tab running an editor or a server; any other terminal on
   the branch is still gone to rather than duplicated.
+- **A space and a worktree keep separate shells.** Every place owns its shell: the
+  repo space's shell and the worktree's shell are different terminals. `Enter` on a
+  worktree uses the shell in the **worktree's own space** — starting one there, in
+  the checkout, when that space holds only an agent — never the repo space's shell
+  and never an agent's tab. The worktree dialog follows the same rule: it focuses
+  that place's own plain shell, or starts one in the checkout when the space has
+  none.
 - Fold chevrons are **quiet until needed**: they appear on the hovered or keyboard-focused
   row, never on every row at rest. A fold must not also select or open its space, worktree
   or agent — the button stops both the press and the matching release.

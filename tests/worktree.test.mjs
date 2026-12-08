@@ -175,6 +175,41 @@ check("a failed checkout read is not an empty repo",
   /if \(!list\.ok\) return null;/.test(core));
 check("Enter in the open dialog opens the checkout, never makes one",
   /this\.input\.on\("submit", \(_e, cx\) => \{[\s\S]{0,120}if \(this\.opening\) this\.open\(this\.shown\(\)\[this\.at\]\);[\s\S]{0,80}else this\.go\(cx\);/.test(read("mods/worktrees/main.js")));
+
+// A space and its worktree keep separate shells. The dialog opens the place's
+// own plain shell — never an agent's tab, never another space's shell — and a
+// place holding only an agent starts a shell of its own in the checkout.
+{
+  const dialog = read("mods/worktrees/main.js");
+  const at = dialog.indexOf("function shellIn(");
+  if (at < 0) throw new Error("worktrees: no shellIn");
+  let depth = 0, end = -1;
+  for (let i = at; i < dialog.length; i++) {
+    if (dialog[i] === "{") depth++;
+    else if (dialog[i] === "}" && --depth === 0) { end = i + 1; break; }
+  }
+  if (end < 0) throw new Error("worktrees: unbalanced shellIn");
+  const source = dialog.slice(at, end);
+  const sh = (id, tab, cwd) => ({ pane: id, terminal: `t-${id}`, tab, cwd,
+    program: { key: "shell", shell: true }, status: null, app: null });
+  const ag = (tab) => ({ pane: "p-agent", terminal: "t-agent", tab, cwd: "/repo/wt",
+    program: { key: "opencode", agent: true }, status: "working", app: "opencode" });
+  const pick = (list) => new Function("norm", "panes", `${source}; return shellIn;`)(norm, () => list);
+  const space = { id: "s", tabs: [{ id: "u" }, { id: "v" }, { id: "w" }] };
+  let got = pick([ag("u"), sh("p-main", "v", "/repo"), sh("p-wt", "w", "/repo/wt")])(space, "/repo/wt");
+  check("a worktree opens the shell on its own checkout",
+    got?.pane === "p-wt", JSON.stringify(got));
+  got = pick([ag("u"), sh("p-main", "v", "/repo")])(space, "/repo/wt");
+  check("another checkout's shell is not the worktree's shell",
+    got === null, JSON.stringify(got));
+  got = pick([ag("u")])({ id: "s", tabs: [{ id: "u" }] }, "/repo/wt");
+  check("a space holding only an agent has no shell to open",
+    got === null, JSON.stringify(got));
+  check("the dialog focuses that shell, or starts one in the checkout",
+    /const shell = shellIn\(s, c\.path\);[\s\S]{0,160}run\("tab\.select", \{ id: shell\.tab \}\)[\s\S]{0,100}run\("pane\.focus"[\s\S]{0,120}else \{[\s\S]{0,80}run\("tab\.new", \{ space: s\.id, folder: c\.path \}\)/.test(dialog));
+  check("the dialog's shell picker never takes an agent's tab",
+    /const isShell = \(p\) => Boolean\(p\.program\?\.shell \|\| p\.program\?\.key === "shell"\);/.test(dialog));
+}
 check("a worktree's removal points at its checkout, not its shell's folder",
   /const folder = tree \? \(rec\?\.root \?\? \(inWorktrees\(s\.folder\) \? s\.folder : \(place\(s\) \?\? s\.folder\)\)\) : null;/.test(core));
 

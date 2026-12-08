@@ -365,8 +365,11 @@ and offers to make one.
   pin → open a space there, or go to the space already there). A space or worktree
   goes back to the shell it already has on that place's own branch — its recorded
   worktree path or checkout root; only a place with none starts a new shell there.
-  A live folder a shell has wandered into is never the place's branch, and an
-  agent's session is never reused. On open, the first
+  A space and its worktree keep separate shells: opening one never takes the other's
+  terminal, and a worktree whose space holds only an agent starts a shell of its own
+  there. The worktree dialog opens the same shell. A live folder a shell has wandered
+  into is never the place's branch, and an agent's session is never reused. On open,
+  the first
   highlight sits on the focused agent, else the active space or worktree; the
   focused agent is filled with an accent ring on its tile. The 2 px spine stays
   on the active space/worktree row and never follows the keyboard selection.

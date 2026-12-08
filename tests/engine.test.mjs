@@ -414,6 +414,10 @@ function body(name) {
   calls = open({ worktreePath: "/repo/wt", root: "/repo" }, null, [shell("/repo/src")]);
   check("a worktree place does not reuse the main checkout's shell",
     names(calls) === "space.select,tab.new" && calls[1]?.[1]?.folder === "/repo/wt", JSON.stringify(calls));
+  calls = open({ worktreePath: "/repo/wt", root: "/repo" }, null,
+    [shell("/repo/wt", { program: { key: "opencode", agent: true }, status: "working", app: "opencode" })]);
+  check("a worktree space holding only an agent starts its own shell there",
+    names(calls) === "space.select,tab.new" && calls[1]?.[1]?.folder === "/repo/wt", JSON.stringify(calls));
   calls = open({ worktreePath: "/repo/wt", root: "/repo" }, null, [shell("/repo/wt/src")]);
   check("a worktree place reuses the shell on its own branch",
     names(calls) === "space.select,tab.select,pane.focus" && calls[2]?.[1]?.pane === "pane-/repo/wt/src", JSON.stringify(calls));
