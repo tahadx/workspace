@@ -15,7 +15,8 @@ is the mechanics. If the code and this file disagree, stop and ask — do not pi
   160 px is ignored when showing, so an old rail width can never open a squeezed full list.
 - **hidden** — the command bar only, with the mark and a button that brings the sidebar
   back at its left edge. Every layout key still works from the bar (it stays mounted);
-  the sidebar being gone must not disable a command.
+  the sidebar being gone must not disable a command. The bar's right edge carries the
+  compact agent presence rail (§14), so no live agent disappears with the list.
 - The top-left search pill's key hint is **quiet text**, not a keycap: `Alt F` on
   Linux, `⌥F` on mac, the same spelling the app's own search uses. The label gives
   way first (`Search anything` → `Search` at 240 px), then the hint (below 200 px);
@@ -332,9 +333,17 @@ herdr-app check mods/worktrees
   (with its neutral fill only when no agent inside it has the window). A selected row
   carries no border — changing the selection must not shift its text by a pixel.
 - Agent activity (blocked chip, working spinner and count, done dot and count, or "All
-  clear") lives on the fixed **Spaces** row, the one row that gathers every place. It
-  is not in the command bar. Both views show the same states from `agents()`.
+  clear") lives on the fixed **Spaces** row while the sidebar is shown. When the sidebar
+  is hidden, the command bar carries the same live agents as a compact presence rail at
+  its right: urgency first (blocked, done, working, idle), one chip per agent carrying
+  its space's own mark and name, the program's glyph, and the live state inline. The
+  focused agent's chip is filled and ringed in `accent`, so the space on screen reads as
+  the selected chip. The head says how many agents, or how many need you / finished;
+  overflow opens the find sheet. A chip click focuses that agent; a right click opens its
+  menu. The rail is a second drawing of `agents()`, not a second source of truth, and it
+  disappears the moment the sidebar is shown so the Spaces row stays the one readout
+  there. Both views show the same states from `agents()`.
 
 The tests named `engine`, `search`, `names`, `count`, `pins`, `pinned`, `reorder`, `removed`, `pending`,
-`sessions`, `split`, `children`, `worktree` and `stale-worktree` guard the rules above. If a rule here
+`sessions`, `split`, `children`, `worktree`, `stale-worktree` and `presence` guard the rules above. If a rule here
 has no test, add one before changing the behaviour.

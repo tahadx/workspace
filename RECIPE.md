@@ -60,7 +60,15 @@ name, a working spinner or a blocked/done dot, an `accent` unzoom mark when
 zoomed, and a close button on the active one; the `+` after them opens the
 New-tab menu. Click selects, the wheel switches, a drag reorders, a double
 click renames, a right click opens the tab menu, and tabs scrolled off either
-end show as a quiet `‹ 3` / `2 ›` pill — a click lists them. Right: Files and Changes — 28 px
+end show as a quiet `‹ 3` / `2 ›` pill — a click lists them. With the sidebar
+hidden, the right side first carries the live agents as a presence rail: a
+leading count (`3 agents`, or a tinted `2 need you` / `1 done`), then one quiet
+chip per agent, urgency first. Each chip carries its space's mark and name, the
+program's glyph and the state inline — a breathing `!`, a turning `working`
+ring, a filled `done` dot or a hollow `idle` ring. Only the agent on screen is
+filled and ringed in `accent`; the rest stay plain until hovered. Three chips
+show and `+N` opens the find sheet. A chip focuses its agent, right-click opens
+the agent's menu, and a hairline separates the rail from the controls. Right: Files and Changes — 28 px
 icon buttons with tooltips — which open the panel and remember the choice per
 space. There is no palette, new-space or sidebar button in the
 bar: the palette lives in the footer, the quiet row at the end of the list,
@@ -137,11 +145,14 @@ The only looping motion is the slow breath of a `Needs you` chip.
 **Agent status** — the state is never a word, always a mark:
 
 - *working*: a spinning ring in `theme.accent` (900 ms per turn) at the row's
-  trailing edge. The fixed `Spaces` row carries the spinner and the working count.
+  trailing edge. The fixed `Spaces` row carries the spinner and the working count;
+  the hidden bar's presence chip carries the same ring after its space name.
 - *blocked*: a `Needs you` chip — `blocked` at 12 % fill, `10 px` semibold,
   breathing between 62 % and full opacity every 1.6 s — in the row, and the same
-  readout from `agents()` on the fixed `Spaces` row: it is the window's one piece
-  of looping motion.
+  readout from `agents()` on the fixed `Spaces` row. With the sidebar hidden the
+  bar's presence rail keeps that readout: a tinted `2 need you` head and a
+  breathing `!` on the agent's chip. It is the window's only looping motion, in
+  the row or in the rail, never both at once.
 - *done*: a filled 6 px dot in `theme.done`. The row stays in the `Done` group
   after you look at it (it becomes idle) until you leave the space, so a finish
   you just noticed does not jump away under the pointer.

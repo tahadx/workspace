@@ -1,12 +1,13 @@
 // A quiet command strip above the workspace: where you are, the space's tabs,
 // and the view controls. The search moved to the sidebar's top row when the
 // sidebar is shown; with the sidebar hidden this bar carries the mark that
-// opens it. Agent state lives on the sidebar's Pinned header. Every colour is
-// read from theme(), so this follows the Omarchy theme.
+// opens it. Agent state lives on the sidebar's Spaces row; with the sidebar
+// hidden the bar carries the same live agents as a compact presence rail.
+// Every colour is read from theme(), so this follows the Omarchy theme.
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand } from "herdr";
+import { spaces, panes, agents, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand } from "herdr";
 
 // The palette and the sidebar both resolve a place's stored colour through
 // this table (workspace-engine.js's MARK), not through theme().ansiN — keep
@@ -101,6 +102,75 @@ function placeName(space) {
   const folder = String(pin.folder ?? "").replace(/\/+$/, "").split("/").pop() ?? "";
   const label = pin.named && pin.name ? pin.name : folder;
   return label || space.name || null;
+}
+
+// A place's mark, resolved exactly as the sidebar and the bar's own identity do:
+// a theme-coloured chip in Color mode, the strong lettered tile in Letter mode.
+function spaceFill(space, marks, t) {
+  const raw = space?.name === "~" ? null : (shared("space.colors") ?? {})[space?.id] ?? FALLBACK;
+  return !raw ? t.dim
+    : raw.startsWith("#") ? raw
+      : marks === "letter" ? (MARK[raw] ?? t[raw] ?? t.accent)
+        : (t[raw] ?? MARK[raw] ?? t.accent);
+}
+
+// The space an agent belongs to, by id, so the rail reads the same name and
+// colour the sidebar's row carries — a pin's name, not a stale copy.
+function agentSpace(a) {
+  return spaces().find((s) => s.id === a?.space) ?? null;
+}
+
+function spaceLabel(space, a) {
+  return placeName(space) ?? a?.space_name ?? "";
+}
+
+// The live agents, kept in view when the sidebar is out of the way. This is the
+// same `agents()` the sidebar draws, ordered by what needs attention first so
+// the leftmost mark is the one worth looking at: blocked, then done, then
+// working, then idle. A focused agent leads its own status group, and the most
+// recently changed leads otherwise. The command bar cannot import the sidebar's
+// engine, so the order is presentation only: membership and status come from
+// the app, never from a saved copy. The rail is an ambient strip, not a list you
+// walk, so it leaves the sidebar's published keyboard order alone.
+const AGENT_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+const AGENT_STATE = { blocked: "needs you", done: "finished", working: "working", idle: "idle" };
+const PRESENCE_MAX = 3;
+
+function presenceOrder(list) {
+  const rank = (a) => AGENT_RANK[a?.status] ?? 0;
+  return [...(list ?? [])].sort((a, b) =>
+    rank(b) - rank(a)
+    || Number(Boolean(b?.focused)) - Number(Boolean(a?.focused))
+    || Number(Boolean(b?.pinned)) - Number(Boolean(a?.pinned))
+    || (b?.seq ?? 0) - (a?.seq ?? 0));
+}
+
+function presenceCounts(list) {
+  const out = { blocked: 0, done: 0, working: 0, idle: 0 };
+  for (const a of list ?? []) if (a?.status in out) out[a.status]++;
+  return out;
+}
+
+function presenceLabel(a) {
+  const name = a?.program?.name || clean(a?.title) || "Agent";
+  const state = AGENT_STATE[a?.status] ?? "";
+  // A remote agent's address is `machine/terminal`: name the machine too.
+  const machine = a?.address?.includes("/") ? a.address.split("/")[0] : null;
+  const where = [spaceLabel(agentSpace(a), a), machine].filter(Boolean).join(" · ");
+  return `${name}${where ? ` · ${where}` : ""}${state ? ` · ${state}` : ""}${a?.focused ? " · showing" : ""}`;
+}
+
+const stopPress = (_e, cx) => cx.stop_propagation();
+
+// The sidebar's rule, one click: an agent's own pane when it has one, else its
+// terminal address, else a peek. The click must land on the same agent the
+// person sees, even if a fresh status tick arrived since this frame.
+function focusPresence(a) {
+  if (!a?.address) return;
+  const live = agents().find((x) => x.address === a.address);
+  const pane = live?.pane ?? a.pane;
+  if (pane) run("pane.focus", { pane });
+  else run("terminal.peek", { terminal: a.address });
 }
 
 // Keys that belong to the sidebar but must keep working while its block is
@@ -395,10 +465,160 @@ export default class CommandBar extends View {
       .child(label);
   }
 
+  // The live state, inline on the chip: a turning ring, a small "!" for blocked,
+  // a filled done dot, a hollow idle ring. A corner bead at 9 px read as
+  // decoration; on the chip it is the thing the eye scans for.
+  presenceStatus(t, a) {
+    if (a.status === "working") {
+      return svg("mods/icons/spinner.svg").size(10).flex_none().text_color(t.working).spin(900).tooltip("Working");
+    }
+    if (a.status === "blocked") {
+      return div().size(13).flex_none().rounded(4).bg(wash(t.blocked, "24"))
+        .text_size(9).font_bold().text_color(t.blocked).flex().items_center().justify_center()
+        .tooltip("Needs you").loop("opacity", { from: 0.6, to: 1, period: 1600 }).child("!");
+    }
+    if (a.status === "done") {
+      return div().size(6).flex_none().rounded_full().bg(t.done).tooltip("Finished");
+    }
+    return div().size(6).flex_none().rounded_full().border(1.5).border_color(t.idle ?? t.dim).opacity(0.75).tooltip("Idle");
+  }
+
+  // One agent, one chip: its space's own mark and name, then the program running
+  // there and its live state. Seeing `workspace` and `cliamp` beside their agents
+  // is the point; a row of anonymous program icons was not.
+  presenceChip(t, a, marks) {
+    const space = agentSpace(a);
+    const fill = spaceFill(space, marks, t);
+    const label = spaceLabel(space, a) || "Agent";
+    const initial = [...label][0]?.toUpperCase() ?? "?";
+    const p = a.program;
+    const glyph = [...(p?.name ?? "?")][0]?.toUpperCase() ?? "?";
+    const pic = p?.icon
+      ? (p.tint
+        ? svg(p.icon).size(12).flex_none().text_color(a.status === "idle" ? t.muted : (p.color ?? t.foreground))
+        : image(p.icon).size(12).flex_none())
+      : null;
+    const tone = a.focused ? t.foreground : t.muted;
+    return h_flex()
+      .id(`cb-agent-${a.address}`)
+      .h(27)
+      .px(6)
+      .gap(4)
+      .flex_none()
+      .rounded(7)
+      .border(1)
+      .border_color("#00000000")
+      .when(a.focused, (el) => el.bg(t.selected).border_color(wash(t.accent, "66")))
+      .when(!a.focused && a.status === "blocked", (el) => el.bg(wash(t.blocked, "12")).border_color(wash(t.blocked, "33")))
+      .items_center()
+      .cursor_pointer()
+      .tooltip(presenceLabel(a))
+      .hover((s) => s.bg(t.hover).border_color(wash(t.accent, "44")))
+      .on_mouse_down("left", stopPress)
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        focusPresence(a);
+      })
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "agent", id: a.address } } });
+      })
+      .child(marks === "letter"
+        ? div().size(15).flex_none().rounded(5).bg(fill).flex().items_center().justify_center()
+          .text_size(8.5).font_bold().text_color("#ffffff").child(initial)
+        : div().size(6).flex_none().rounded(2).bg(fill))
+      .when(Boolean(pic), (el) => el.child(pic))
+      .when(!pic, (el) => el.child(div().text_size(10).font_semibold().text_color(tone).child(glyph)))
+      .child(div().min_w(0).max_w(64).truncate().text_size(11)
+        .when(a.focused, (el) => el.font_medium())
+        .text_color(tone).child(label))
+      .child(this.presenceStatus(t, a));
+  }
+
+  // The head is the aggregate: how many agents, unless something needs you or
+  // has finished. Urgent counts take a tinted pill; a quiet count is plain text.
+  presenceHead(t, counts, total) {
+    const blocked = counts.blocked > 0;
+    const done = !blocked && counts.done > 0;
+    const urgent = blocked || done;
+    const color = blocked ? t.blocked : done ? t.done : t.muted;
+    const label = blocked
+      ? `${counts.blocked} need${counts.blocked === 1 ? "s" : ""} you`
+      : done ? `${counts.done} done`
+        : `${total} agent${total === 1 ? "" : "s"}`;
+    return h_flex()
+      .id("cb-agents-head")
+      .h(22)
+      .gap(5)
+      .flex_none()
+      .items_center()
+      .rounded(11)
+      .text_size(10.5)
+      .font_semibold()
+      .text_color(color)
+      .when(urgent, (el) => el.px(7).bg(wash(color, "20")))
+      .tooltip(`${total} agent${total === 1 ? "" : "s"}${blocked ? ` · ${counts.blocked} need${counts.blocked === 1 ? "s" : ""} you` : done ? ` · ${counts.done} finished` : ""} · open the find sheet`)
+      .hover((s) => s.text_color(t.foreground))
+      .on_mouse_down("left", stopPress)
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        run("mod.open", { name: "agents-list" });
+      })
+      .when(urgent, (el) => el.child(div().size(6).flex_none().rounded_full().bg(color)
+        .when(blocked, (dot) => dot.loop("opacity", { from: 0.5, to: 1, period: 1600 }))))
+      .child(label);
+  }
+
+  // The hidden-sidebar rail: the aggregate, then one chip per agent with its
+  // space's name, then the overflow into the sheet, then a hairline before the
+  // panel controls.
+  presenceStrip(t, list, counts, marks) {
+    const shown = list.slice(0, PRESENCE_MAX);
+    const more = list.length - shown.length;
+    return h_flex()
+      .id("cb-agents")
+      .h(35)
+      .self_end()
+      .gap(5)
+      .items_center()
+      .flex_none()
+      .child(this.presenceHead(t, counts, list.length))
+      .children(shown.map((a) => this.presenceChip(t, a, marks)))
+      .when(more > 0, (el) => el.child(
+        div()
+          .id("cb-agents-more")
+          .h(22)
+          .px(7)
+          .flex_none()
+          .flex()
+          .items_center()
+          .rounded(11)
+          .bg(wash(t.foreground, "0b"))
+          .text_size(10.5)
+          .font_medium()
+          .text_color(t.muted)
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .tooltip(`${more} more agent${more === 1 ? "" : "s"} · open the find sheet`)
+          .on_mouse_down("left", stopPress)
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            run("mod.open", { name: "agents-list" });
+          })
+          .child(`+${more}`),
+      ))
+      .child(div().w(1).h(18).flex_none().bg(t.border).mx(3));
+  }
+
   render(cx) {
     const t = theme();
     if (this.hiddenMenu) return this.renderHidden(t);
     const shown = sidebarShown();
+    // The agent marks exist only while the sidebar is hidden; with it shown the
+    // fixed Spaces row carries the same readout. The order is the rail's own
+    // urgency order, drawn for the eye; it does not take over `agent.next`, which
+    // still walks the sidebar's list.
+    const liveAgents = shown ? [] : presenceOrder(agents());
+    const agentCounts = presenceCounts(liveAgents);
     const root = layout(), w = window();
     // With the sidebar hidden this bar touches the window's left edge; the
     // traffic lights then sit over its first controls, as they do over the
@@ -412,11 +632,7 @@ export default class CommandBar extends View {
     // The mark follows Settings > Look, as the sidebar's does: a theme-coloured
     // chip for Color, the strong lettered tile for Letter.
     const marks = layoutOptions().space_marks ?? "color";
-    const rawFill = here?.name === "~" ? null : (shared("space.colors") ?? {})[here?.id] ?? FALLBACK;
-    const fill = !rawFill ? t.dim
-      : rawFill.startsWith("#") ? rawFill
-        : marks === "letter" ? (MARK[rawFill] ?? t[rawFill] ?? t.accent)
-          : (t[rawFill] ?? MARK[rawFill] ?? t.accent);
+    const fill = spaceFill(here, marks, t);
     const initial = [...(hereName ?? "")][0]?.toUpperCase() ?? "?";
     const panel = find(layout(), "panel"), body = find(layout(), "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
@@ -721,6 +937,7 @@ export default class CommandBar extends View {
           .gap(6)
           .items_center()
           .flex_none()
+          .when(!shown && liveAgents.length > 0, (el) => el.child(this.presenceStrip(t, liveAgents, agentCounts, marks)))
           .when(enabled.includes("files"), (el) => el.child(panelButton("files", "Files", "mods/files/file.svg")))
           .when(enabled.includes("changes"), (el) => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       );

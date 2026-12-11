@@ -52,7 +52,14 @@ under the keyboard is separated by its wash, never by weight.
 One command bar carries the place and its folder tabs; the sidebar's top row
 holds the mark, the way into the find sheet and the control that hides the
 sidebar; the work area frames the active tab as a card. The sidebar drags the
-window, but its rows and buttons stop the press so a click stays a click.
+window, but its rows and buttons stop the press so a click stays a click. When
+the sidebar is hidden, the command bar's right edge takes on the live agents as
+a compact presence rail: a leading count (`3 agents`, or `2 need you` / `1 done`
+when it matters), then one quiet chip per agent with its space's mark and name,
+the program's glyph and its state inline (a breathing `!`, a turning ring, a
+finished dot, a hollow idle ring). Only the agent on screen is filled and ringed
+in `accent`, matching the active tab's filled card; the rest are plain text
+until hovered. It is the sidebar's list kept in view, never a second copy of it.
 
 ## Elevation & Depth
 
@@ -85,6 +92,11 @@ copied whole from the app so a refresh after a Herdr update is one copy.
   only when no agent inside it has the window). The sheet opens with its first
   highlight on the current place. A worktree or checkout row's branch mark is
   its tree mark; an agent row uses one quiet `↳`. There is no hairline gutter.
+- Do keep the hidden sidebar's agents in the command bar's presence rail:
+  urgency first, one chip per agent that names its space, the state inline, and
+  a click that lands on the agent it drew. Fill only the agent on screen. It
+  leaves when the sidebar returns, so the Spaces row is still the one aggregate
+  there.
 - Do show the search binding in the top-left pill as quiet text (`Alt F`, or
   `⌥F` on mac), the way the app's own search does. The label shortens first, then
   the hint drops. The find sheet shows its New space binding as a keycap,

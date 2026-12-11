@@ -101,7 +101,9 @@ check("the worktree and close keys start the panel when no copy exists",
   /showSidebar\(\)[\s\S]{0,160}relay\(c\)/.test(bar));
 check("the sidebar has two states: shown at its width, or hidden",
   /function toggleSidebar\(\)/.test(bar) && /function sidebarShown\(\)/.test(bar)
-  && !/compact/.test(bar));
+  // The agent presence rail is a status strip in the bar, not a third sidebar
+  // state: no rail width, no collapsed flag, no compact sidebar mode.
+  && !/compact rail|railWidth|sidebar\.collapsed/.test(bar));
 // Alt+B asks the bar to show the list even when it is already open (the list may
 // not hold the keyboard). Showing it then must not give it an older width: that
 // snapped a freshly widened sidebar back on every focus press.
