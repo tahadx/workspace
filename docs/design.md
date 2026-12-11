@@ -55,13 +55,15 @@ sidebar; the work area frames the active tab as a card. The sidebar drags the
 window, but its rows and buttons stop the press so a click stays a click. When
 the sidebar is hidden, the command bar's right edge takes on the live agents as
 a compact presence rail: one quiet chip per agent with its space's mark and
-name, its state inline (a breathing `!`, a turning ring, a finished dot, a hollow
-idle ring) and, only where a space runs several agents, the program's mark to tell
-them apart. Only the agent on screen is filled and ringed in `accent`, matching
+name, its program's mark and its state inline (a breathing `!`, a turning ring, a
+finished dot, a hollow idle ring). Every chip has the same parts. Only the agent
+on screen is filled and ringed in `accent`, matching
 the active tab's filled card; the rest are plain text until hovered. The chips
 are the only count — no label, no aggregate pill. Seven fit on a wide bar; `+N`
-opens a scrollable list of the rest. It is the sidebar's list kept in view, never
-a second copy of it.
+opens a scrollable list of the rest. `Alt+J` / `Alt+K` step the focused agent in the
+rail's order (`Alt+N` / `Alt+P` are aliases); its chip is filled and ringed in
+`accent`, and a quiet `Alt+J/K` hint sits before the chips. It is the sidebar's list
+kept in view, never a second copy of it.
 
 ## Elevation & Depth
 
@@ -95,10 +97,10 @@ copied whole from the app so a refresh after a Herdr update is one copy.
   highlight on the current place. A worktree or checkout row's branch mark is
   its tree mark; an agent row uses one quiet `↳`. There is no hairline gutter.
 - Do keep the hidden sidebar's agents in the command bar's presence rail:
-  urgency first, one chip per agent that names its space, the state inline, and
-  a click that lands on the agent it drew. Fill only the agent on screen. It
-  leaves when the sidebar returns, so the Spaces row is still the one aggregate
-  there.
+  the app's order, one chip per agent that names its space, the state inline, and
+  a click that lands on the agent it drew. Fill and ring only the agent on screen,
+  and name the step keys as quiet text beside the rail. It leaves when the sidebar
+  returns, so the Spaces row is still the one aggregate there.
 - Do show the search binding in the top-left pill as quiet text (`Alt F`, or
   `⌥F` on mac), the way the app's own search does. The label shortens first, then
   the hint drops. The find sheet shows its New space binding as a keycap,

@@ -62,10 +62,9 @@ New-tab menu. Click selects, the wheel switches, a drag reorders, a double
 click renames, a right click opens the tab menu, and tabs scrolled off either
 end show as a quiet `‹ 3` / `2 ›` pill — a click lists them. With the sidebar
 hidden, the right side carries the live agents as a presence rail: one quiet
-chip per agent, urgency first. Each chip carries its space's mark and name and
-the state inline — a breathing `!`, a turning `working` ring, a filled `done`
-dot or a hollow `idle` ring. When a space runs more than one agent, its chips
-add the program's mark so they stay distinct. Only the agent on screen is filled
+chip per agent, in the app's stable order. Every chip carries its space's mark and name, the
+program's mark and the state inline — a breathing `!`, a turning `working` ring,
+a filled `done` dot or a hollow `idle` ring. Only the agent on screen is filled
 and ringed in `accent`; the rest stay plain until hovered. The chips are the
 count; there is no aggregate label. Seven chips fit on a wide bar (five or three
 as it narrows); `+N` opens a scrollable list of the rest with arrows, Home/End,
@@ -332,6 +331,11 @@ and offers to make one.
   its tab — closing the last pane of a tab closes the tab, and closing the last
   tab of a space opens a fresh tab in that space first, so Herdr never jumps to
   another space's terminal.
+- `Alt+J` / `Alt+K` step agents in the presence rail's order while the sidebar is
+  hidden (`Alt+N` / `Alt+P` are aliases). The focused chip is filled and ringed in
+  `accent`, and a quiet `Alt+J/K` hint sits before the chips; an agent past the chip
+  cap takes the last slot instead of disappearing. With the sidebar shown the same
+  keys step agents in its order.
 - `Ctrl+J` / `Ctrl+K` move focus down/up through panes (`pane.go`), or move the
   highlight in the search sheet while it is open.
 - `Ctrl+Shift+M` flips the whole sidebar to the other side (the layout's two root

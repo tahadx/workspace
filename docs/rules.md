@@ -335,17 +335,25 @@ herdr-app check mods/worktrees
 - Agent activity (blocked chip, working spinner and count, done dot and count, or "All
   clear") lives on the fixed **Spaces** row while the sidebar is shown. When the sidebar
   is hidden, the command bar carries the same live agents as a compact presence rail at
-  its right: urgency first (blocked, done, working, idle), one chip per agent carrying
-  its space's own mark and name and the live state inline. A space running more than one
-  agent adds the program's mark, so two chips for the same space never read as one agent
-  drawn twice. The focused agent's chip is filled and ringed in `accent`, so the space
-  on screen reads as the selected chip. There is no count label of any kind: the chips
+  its right: the app's agent order (space, tab, pane), one chip per agent carrying
+  its space's own mark and name, the program's mark and the live state inline. Status
+  never reorders a chip; the order is stable like the tab strip. Every
+  chip has the same parts, so a lone agent and a busy space read as one design. The
+  focused agent's chip is filled and ringed in `accent`, so the space on screen reads
+  as the selected chip. There is no count label of any kind: the chips
   are the count. A wide bar shows seven chips; five or three as it narrows. `+N` opens
   a scrollable list of the rest with the same rows, arrows/Home/End, Enter to focus and
   Esc to close. A chip click focuses that agent; a right click opens its
   menu. The rail is a second drawing of `agents()`, not a second source of truth, and it
   disappears the moment the sidebar is shown so the Spaces row stays the one readout
   there. Both views show the same states from `agents()`.
+- `Alt+J` / `Alt+K` step agents in the rail's stable order while the sidebar is
+  hidden; `Alt+N` / `Alt+P` are the same pair for people who reach for next/previous.
+  The focused agent's chip is filled and ringed in `accent`, and the rail carries a
+  quiet `Alt+J/K` hint before the chips, so each press visibly moves the selection.
+  If the focused agent falls past the seven-chip cap, its chip takes the last slot so
+  it stays in view. With the sidebar shown there is no rail, so the same keys step
+  agents in the sidebar's order as before.
 
 The tests named `engine`, `search`, `names`, `count`, `pins`, `pinned`, `reorder`, `removed`, `pending`,
 `sessions`, `split`, `children`, `worktree`, `stale-worktree` and `presence` guard the rules above. If a rule here

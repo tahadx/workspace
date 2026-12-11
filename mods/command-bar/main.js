@@ -124,15 +124,10 @@ function spaceLabel(space, a) {
   return placeName(space) ?? a?.space_name ?? "";
 }
 
-// The live agents, kept in view when the sidebar is out of the way. This is the
-// same `agents()` the sidebar draws, ordered by what needs attention first so
-// the leftmost mark is the one worth looking at: blocked, then done, then
-// working, then idle. A focused agent leads its own status group, and the most
-// recently changed leads otherwise. The command bar cannot import the sidebar's
-// engine, so the order is presentation only: membership and status come from
-// the app, never from a saved copy. The rail is an ambient strip, not a list you
-// walk, so it leaves the sidebar's published keyboard order alone.
-const AGENT_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+// The live agents, kept in view when the sidebar is out of the way. The rail is
+// positional like the tabs: `agents()` order (space, tab, pane), never status.
+// A blocked agent does not jump ahead of a working one, so Alt+J / Alt+K always
+// lands on the next visible chip and that chip stays where it was.
 const AGENT_STATE = { blocked: "needs you", done: "finished", working: "working", idle: "idle" };
 const PRESENCE_MAX = 7;
 
@@ -145,12 +140,7 @@ function presenceLimit(width) {
 }
 
 function presenceOrder(list) {
-  const rank = (a) => AGENT_RANK[a?.status] ?? 0;
-  return [...(list ?? [])].sort((a, b) =>
-    rank(b) - rank(a)
-    || Number(Boolean(b?.focused)) - Number(Boolean(a?.focused))
-    || Number(Boolean(b?.pinned)) - Number(Boolean(a?.pinned))
-    || (b?.seq ?? 0) - (a?.seq ?? 0));
+  return [...(list ?? [])];
 }
 
 function presenceLabel(a) {
@@ -174,6 +164,7 @@ function focusPresence(a) {
   if (pane) run("pane.focus", { pane });
   else run("terminal.peek", { terminal: a.address });
 }
+
 
 // Keys that belong to the sidebar but must keep working while its block is
 // hidden. Herdr delivers `<mod>.<command>` to shown copies only, and this bar
@@ -308,7 +299,8 @@ export default class CommandBar extends View {
             const ask = () => setShared("sidebar.focus", Date.now());
             if (wasHidden) cx.timer.after(120, ask); else ask();
           }
-          if (c === "dir_down" || c === "dir_up") walk(c === "dir_down" ? "down" : "up");
+          if (c === "agent_prev" || c === "agent_next") this.stepAgent(c === "agent_next" ? 1 : -1, cx);
+          else if (c === "dir_down" || c === "dir_up") walk(c === "dir_down" ? "down" : "up");
           else if (c === "close_pane" || c === "close_tab") closeFocused(c);
           else if (c === "split_right" || c === "split_down") split(c === "split_right" ? "right" : "down");
           else if (c === "flip_layout") flipLayout();
@@ -562,6 +554,26 @@ export default class CommandBar extends View {
       .child(label);
   }
 
+  // Alt+Shift+Up/Down step agents in the order the rail draws while the sidebar
+  // is hidden: the next press focuses the next chip and the underline moves with
+  // it. With the sidebar shown there is no rail, so the app's own agent order is
+  // used and its rows light up instead.
+  stepAgent(step, cx) {
+    if (sidebarShown()) {
+      run(step > 0 ? "agent.next" : "agent.prev");
+      return;
+    }
+    const list = presenceOrder(agents());
+    if (!list.length) return;
+    const at = list.findIndex((a) => a.focused);
+    if (at < 0) {
+      focusPresence(list[step > 0 ? 0 : list.length - 1]);
+    } else {
+      focusPresence(list[(at + step + list.length) % list.length]);
+    }
+    cx.notify();
+  }
+
   // The live state, inline on the chip: a turning ring, a small "!" for blocked,
   // a filled done dot, a hollow idle ring. A corner bead at 9 px read as
   // decoration; on the chip it is the thing the eye scans for.
@@ -580,11 +592,10 @@ export default class CommandBar extends View {
     return div().size(6).flex_none().rounded_full().border(1.5).border_color(t.idle ?? t.dim).opacity(0.75).tooltip("Idle");
   }
 
-  // One agent, one chip: its space's own mark and name, then its live state.
-  // A program glyph appears only when a space runs more than one agent, so
-  // `feat/reel-merge` twice is still two different agents, while a lone agent
-  // stays compact enough for seven to fit.
-  presenceChip(t, a, marks, many) {
+  // One agent, one chip: its space's own mark and name, its program, then its
+  // live state. Every chip says the same things, so a lone agent and a busy
+  // space read the same and seven still fit.
+  presenceChip(t, a, marks) {
     const space = agentSpace(a);
     const fill = spaceFill(space, marks, t);
     const label = spaceLabel(space, a) || "Agent";
@@ -599,6 +610,7 @@ export default class CommandBar extends View {
     const tone = a.focused ? t.foreground : t.muted;
     return h_flex()
       .id(`cb-agent-${a.address}`)
+      .relative()
       .h(25)
       .px(5)
       .gap(3)
@@ -625,8 +637,8 @@ export default class CommandBar extends View {
         ? div().size(14).flex_none().rounded(4).bg(fill).flex().items_center().justify_center()
           .text_size(8).font_bold().text_color("#ffffff").child(initial)
         : div().size(6).flex_none().rounded(2).bg(fill))
-      .when(many && Boolean(pic), (el) => el.child(pic))
-      .when(many && !pic, (el) => el.child(div().text_size(9.5).font_semibold().text_color(tone).child(glyph)))
+      .when(Boolean(pic), (el) => el.child(pic))
+      .when(!pic, (el) => el.child(div().text_size(9.5).font_semibold().text_color(tone).child(glyph)))
       .child(div().min_w(0).max_w(80).truncate().text_size(10.5)
         .when(a.focused, (el) => el.font_medium())
         .text_color(tone).child(label))
@@ -638,15 +650,13 @@ export default class CommandBar extends View {
   // own scrollable popup, not the whole find sheet: the row you did not see should
   // be one click away, not a second search.
   presenceStrip(t, list, marks, limit) {
+    // A stable slice, like the tab strip: status never reorders a chip and the
+    // focused agent never jumps to the end. What does not fit goes to `+N`.
     const shown = list.slice(0, limit);
     const hidden = list.slice(limit);
     const more = hidden.length;
     const hiddenBlocked = hidden.some((a) => a.status === "blocked");
     const hiddenDone = hidden.some((a) => a.status === "done");
-    // A space running several agents needs the program mark to tell its chips
-    // apart; a lone agent does not, and stays narrow.
-    const perSpace = new Map();
-    for (const a of list) perSpace.set(a.space, (perSpace.get(a.space) ?? 0) + 1);
     return h_flex()
       .id("cb-agents")
       .h(35)
@@ -654,7 +664,11 @@ export default class CommandBar extends View {
       .gap(4)
       .items_center()
       .flex_none()
-      .children(shown.map((a) => this.presenceChip(t, a, marks, (perSpace.get(a.space) ?? 0) > 1)))
+      // The step keys are part of the rail's contract; say so in the same quiet
+      // type the bar uses for its search binding. No extra button, no keycap wall.
+      .when(list.length > 1, (el) => el.child(div().flex_none().text_size(9.5).text_color(t.dim)
+        .child(window()?.platform === "macos" ? "⌥J/K" : "Alt+J/K")))
+      .children(shown.map((a) => this.presenceChip(t, a, marks)))
       .when(more > 0, (el) => el.child(
         div()
           .id("cb-agents-more")
@@ -665,6 +679,8 @@ export default class CommandBar extends View {
           .items_center()
           .gap(5)
           .rounded(11)
+          .border(1)
+          .border_color("#00000000")
           .bg(hiddenBlocked ? wash(t.blocked, "18") : wash(t.foreground, "0b"))
           .text_size(10.5)
           .font_medium()
@@ -696,9 +712,9 @@ export default class CommandBar extends View {
     if (this.hiddenMenu) return this.renderHidden(t);
     const shown = sidebarShown();
     // The agent marks exist only while the sidebar is hidden; with it shown the
-    // fixed Spaces row carries the same readout. The order is the rail's own
-    // urgency order, drawn for the eye; it does not take over `agent.next`, which
-    // still walks the sidebar's list.
+    // fixed Spaces row carries the same readout. The order is the app's own
+    // `agents()` order, stable like the tab strip; a status tick repaints a dot,
+    // never moves a chip.
     const liveAgents = shown ? [] : presenceOrder(agents());
     const agentLimit = presenceLimit(this.frameWidth);
     const root = layout(), w = window();

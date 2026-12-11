@@ -3,7 +3,7 @@
 // The failure this guards against: hiding the sidebar used to take every live
 // agent with it. The command bar stayed mounted but carried only the mark and
 // the tabs, so a working or blocked agent had no row anywhere but its own tab.
-// The rail must draw the same live `agents()`, urgency first, and it must leave
+// The rail must draw the same live `agents()`, in the app's stable order, and it must leave
 // the moment the sidebar is shown so the Spaces readout stays the one aggregate.
 //
 //   node tests/presence.test.mjs
@@ -43,9 +43,10 @@ function pickFn(src, name) {
 const bar = read("command-bar");
 const rules = readFile("docs/rules.md");
 const design = readFile("docs/design.md");
+const bindings = readFile("docs/bindings.md");
+const keys = JSON.parse(readFile("keys.json"));
 
 const { presenceOrder, spaceFill, presenceLimit, setColors } = new Function(`
-  const AGENT_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
   const PRESENCE_MAX = 7;
   const MARK = { ansi6: "#22a99a" };
   const FALLBACK = "ansi6";
@@ -60,40 +61,23 @@ const { presenceOrder, spaceFill, presenceLimit, setColors } = new Function(`
 const agent = (address, status, extra = {}) => ({ address, status, seq: 0, focused: false, pinned: false, ...extra });
 
 // ---------------------------------------------------------------- the order
-const urgent = presenceOrder([
+const input = [
   agent("idle", "idle"),
-  agent("working", "working"),
-  agent("done", "done"),
   agent("blocked", "blocked"),
-]);
-check("the rail puts what needs you first, then done, working, idle",
-  urgent.map((a) => a.status).join(",") === "blocked,done,working,idle",
-  urgent.map((a) => a.status).join(","));
-
+  agent("done", "done"),
+  agent("working", "working"),
+];
+const stable = presenceOrder(input);
+check("the rail keeps the app's agent order, never urgency",
+  stable.map((a) => a.address).join(",") === "idle,blocked,done,working",
+  stable.map((a) => a.status).join(","));
+check("the rail does not mutate the live list",
+  input.map((a) => a.address).join(",") === "idle,blocked,done,working");
 const focused = presenceOrder([
   agent("b", "done", { seq: 99 }),
-  agent("a", "done", { focused: true }),
+  agent("a", "working", { focused: true }),
 ]);
-check("a focused agent leads its own status group", focused[0].address === "a");
-
-const pinned = presenceOrder([
-  agent("b", "working", { seq: 99 }),
-  agent("a", "working", { pinned: true }),
-]);
-check("a pinned agent leads its own status group", pinned[0].address === "a");
-
-const recency = presenceOrder([
-  agent("old", "idle", { seq: 1 }),
-  agent("new", "idle", { seq: 9 }),
-]);
-check("within a group the most recently changed leads", recency[0].address === "new");
-
-const ragged = presenceOrder([
-  agent("x", "unknown"),
-  agent("y", "working"),
-]);
-check("an unknown status sorts last without dropping the agent",
-  ragged.length === 2 && ragged[0].address === "y", ragged.map((a) => a.address).join(","));
+check("focus does not move a chip either", focused[0].address === "b");
 
 // ---------------------------------------------------------------- the view
 check("the rail is built from live agents(), never a saved copy",
@@ -108,7 +92,7 @@ check("the rail leaves agent.next / agent.prev to the sidebar's list",
 check("a mark focuses its agent through the sidebar's rule",
   /const pane = live\?\.pane \?\? a\.pane;[\s\S]{0,120}run\("pane\.focus", \{ pane \}\)[\s\S]{0,80}run\("terminal\.peek", \{ terminal: a\.address \}\)/.test(bar),
   "focusPresence must prefer pane.focus and fall back to terminal.peek");
-check("the rail is only the chips, with no count label",
+check("the rail has no count label",
   !/cb-agents-head/.test(bar) && !/presenceHead/.test(bar)
   && /\.children\(shown\.map\(\(a\) => this\.presenceChip/.test(bar),
   "the bar should carry the agents themselves, not a second aggregate label");
@@ -128,9 +112,39 @@ check("the overflow list scrolls and the keyboard walks it",
 check("hidden urgency shows on the +N pill",
   /hiddenBlocked/.test(bar) && /hiddenDone/.test(bar),
   "a blocked agent beyond the cut must not disappear behind a quiet count");
-check("the visible chips are the first slice, the rest go to the list",
+check("the visible chips are the first stable slice, the rest go to the list",
   /const shown = list\.slice\(0, limit\)/.test(bar)
   && /const hidden = list\.slice\(limit\)/.test(bar));
+
+// ---------------------------------------------------------------- stepping agents
+check("Alt+J / Alt+K walk the rail's order",
+  keys["layout:workspace"]?.["alt-j"] === "command-bar.agent_next"
+  && keys["layout:workspace"]?.["alt-k"] === "command-bar.agent_prev",
+  "the workspace must route the step keys to the rail, not straight to agent.prev/next");
+check("Alt+N / Alt+P stay as aliases",
+  keys["layout:workspace"]?.["alt-n"] === "command-bar.agent_next"
+  && keys["layout:workspace"]?.["alt-p"] === "command-bar.agent_prev");
+check("stepping focuses the next agent in that order",
+  /stepAgent\(step, cx\)[\s\S]{0,900}const at = list\.findIndex\(\(a\) => a\.focused\)[\s\S]{0,300}focusPresence\(list\[\(at \+ step \+ list\.length\) % list\.length\]\)/.test(bar),
+  "the pressed key must move focus to the next chip, not open a list");
+check("the sidebar shown still uses the app's agent order",
+  /if \(sidebarShown\(\)\) \{\s*run\(step > 0 \? "agent\.next" : "agent\.prev"\);/.test(bar));
+check("the focused chip is filled and ringed, with no bottom border",
+  /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(wash\(t\.accent/.test(bar)
+  && !/\.bottom\(2\)/.test(bar),
+  "the selection must read from the chip's own fill and ring, not an underline");
+check("the step keys are named as quiet text",
+  /Alt\+J\/K/.test(bar) && /⌥J\/K/.test(bar)
+  && /\.text_size\(9\.5\)\.text_color\(t\.dim\)/.test(bar)
+  && /list\.length > 1/.test(bar),
+  "the keybinding must be visible in the bar, in the same quiet type as the search hint");
+check("the rail never reorders to make room for the focused agent",
+  !/shown = \[\.\.\.shown\.slice/.test(bar) && !/list\.find\(\(a\) => a\.focused\)/.test(bar));
+check("there is no separate rail mode or keyboard handle",
+  !/track_focus\(this\.handle\)|railKey|stepRail|this\.rail/.test(bar),
+  "stepping must move the real focus, not park the keyboard on the bar");
+check("the step keys are in the bindings table",
+  /alt-j/.test(bindings) && /alt-k/.test(bindings) && /rail/i.test(bindings));
 
 // The reason the rail exists: an agent is no use if you cannot tell its space.
 check("each chip finds its space by id and names it by the sidebar's rule",
@@ -145,11 +159,13 @@ check("the chip's mark is the same space colour the sidebar uses",
 check("only the agent on screen is filled",
   /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(wash\(t\.accent/.test(bar)
   && /\.when\(!a\.focused && a\.status === "blocked"/.test(bar));
-check("a space with several agents adds the program mark",
-  /const perSpace = new Map\(\)/.test(bar)
-  && /presenceChip\(t, a, marks, \(perSpace\.get\(a\.space\) \?\? 0\) > 1\)/.test(bar)
-  && /\.when\(many && Boolean\(pic\)/.test(bar),
-  "two agents in one space must not read as the same chip");
+check("every chip carries the same parts: space, program, state",
+  /const label = spaceLabel\(space, a\)/.test(bar)
+  && /const pic = p\?\.icon/.test(bar)
+  && /\.when\(Boolean\(pic\), \(el\) => el\.child\(pic\)\)/.test(bar)
+  && /\.child\(this\.presenceStatus\(t, a\)\)/.test(bar)
+  && !/perSpace/.test(bar),
+  "a lone agent and a busy space must not read as two different designs");
 check("the state is inline on the chip, not a corner bead",
   /presenceStatus\(t, a\)/.test(bar)
   && /\.child\(this\.presenceStatus\(t, a\)\)/.test(bar)
