@@ -54,12 +54,14 @@ holds the mark, the way into the find sheet and the control that hides the
 sidebar; the work area frames the active tab as a card. The sidebar drags the
 window, but its rows and buttons stop the press so a click stays a click. When
 the sidebar is hidden, the command bar's right edge takes on the live agents as
-a compact presence rail: a leading count (`3 agents`, or `2 need you` / `1 done`
-when it matters), then one quiet chip per agent with its space's mark and name,
-the program's glyph and its state inline (a breathing `!`, a turning ring, a
-finished dot, a hollow idle ring). Only the agent on screen is filled and ringed
-in `accent`, matching the active tab's filled card; the rest are plain text
-until hovered. It is the sidebar's list kept in view, never a second copy of it.
+a compact presence rail: one quiet chip per agent with its space's mark and
+name, its state inline (a breathing `!`, a turning ring, a finished dot, a hollow
+idle ring) and, only where a space runs several agents, the program's mark to tell
+them apart. Only the agent on screen is filled and ringed in `accent`, matching
+the active tab's filled card; the rest are plain text until hovered. The chips
+are the only count — no label, no aggregate pill. Seven fit on a wide bar; `+N`
+opens a scrollable list of the rest. It is the sidebar's list kept in view, never
+a second copy of it.
 
 ## Elevation & Depth
 

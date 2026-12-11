@@ -61,14 +61,16 @@ zoomed, and a close button on the active one; the `+` after them opens the
 New-tab menu. Click selects, the wheel switches, a drag reorders, a double
 click renames, a right click opens the tab menu, and tabs scrolled off either
 end show as a quiet `‹ 3` / `2 ›` pill — a click lists them. With the sidebar
-hidden, the right side first carries the live agents as a presence rail: a
-leading count (`3 agents`, or a tinted `2 need you` / `1 done`), then one quiet
-chip per agent, urgency first. Each chip carries its space's mark and name, the
-program's glyph and the state inline — a breathing `!`, a turning `working`
-ring, a filled `done` dot or a hollow `idle` ring. Only the agent on screen is
-filled and ringed in `accent`; the rest stay plain until hovered. Three chips
-show and `+N` opens the find sheet. A chip focuses its agent, right-click opens
-the agent's menu, and a hairline separates the rail from the controls. Right: Files and Changes — 28 px
+hidden, the right side carries the live agents as a presence rail: one quiet
+chip per agent, urgency first. Each chip carries its space's mark and name and
+the state inline — a breathing `!`, a turning `working` ring, a filled `done`
+dot or a hollow `idle` ring. When a space runs more than one agent, its chips
+add the program's mark so they stay distinct. Only the agent on screen is filled
+and ringed in `accent`; the rest stay plain until hovered. The chips are the
+count; there is no aggregate label. Seven chips fit on a wide bar (five or three
+as it narrows); `+N` opens a scrollable list of the rest with arrows, Home/End,
+Enter and Esc. A chip focuses its agent, right-click opens the agent's menu, and
+a hairline separates the rail from the controls. Right: Files and Changes — 28 px
 icon buttons with tooltips — which open the panel and remember the choice per
 space. There is no palette, new-space or sidebar button in the
 bar: the palette lives in the footer, the quiet row at the end of the list,

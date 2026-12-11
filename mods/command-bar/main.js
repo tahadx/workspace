@@ -134,7 +134,15 @@ function spaceLabel(space, a) {
 // walk, so it leaves the sidebar's published keyboard order alone.
 const AGENT_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 const AGENT_STATE = { blocked: "needs you", done: "finished", working: "working", idle: "idle" };
-const PRESENCE_MAX = 3;
+const PRESENCE_MAX = 7;
+
+// How many chips the bar can carry without crowding the tabs. The wide window
+// keeps seven; a narrower one drops to five or three and the rest go to `+N`.
+function presenceLimit(width) {
+  if (!width || width >= 1500) return PRESENCE_MAX;
+  if (width >= 1150) return 5;
+  return 3;
+}
 
 function presenceOrder(list) {
   const rank = (a) => AGENT_RANK[a?.status] ?? 0;
@@ -143,12 +151,6 @@ function presenceOrder(list) {
     || Number(Boolean(b?.focused)) - Number(Boolean(a?.focused))
     || Number(Boolean(b?.pinned)) - Number(Boolean(a?.pinned))
     || (b?.seq ?? 0) - (a?.seq ?? 0));
-}
-
-function presenceCounts(list) {
-  const out = { blocked: 0, done: 0, working: 0, idle: 0 };
-  for (const a of list ?? []) if (a?.status in out) out[a.status]++;
-  return out;
 }
 
 function presenceLabel(a) {
@@ -253,6 +255,16 @@ function relay(command) {
 
 export default class CommandBar extends View {
   init(_props, cx) {
+    // Opened as the popup listing the agents the rail could not show. Start on
+    // the agent the window is in if it is one of them, else the most urgent row.
+    if (props()?.agents) {
+      const ids = props().agents;
+      const listed = agents();
+      const at = Math.max(0, ids.findIndex((id) => listed.find((a) => a.address === id)?.focused));
+      this.agentMenu = { ids, at, focus: cx.focus_handle(), scroll: ScrollHandle.new() };
+      this.agentMenu.focus.focus();
+      return;
+    }
     // Opened as the popup listing the tabs scrolled out of view.
     if (props()?.hidden) {
       this.hiddenMenu = { ids: props().hidden, at: 0, focus: cx.focus_handle(), scroll: ScrollHandle.new() };
@@ -266,6 +278,7 @@ export default class CommandBar extends View {
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.activeTab = null;
     this.activeIndex = -1;
+    this.frameWidth = 0;
     this.shown = [];
     this.widths = new Map();
     this.edges = { left: [], right: [] };
@@ -384,6 +397,90 @@ export default class CommandBar extends View {
     return { left, right };
   }
 
+  // The overflow popup: every agent the rail did not have room for, one row each
+  // with its space mark, space name, program and state. It scrolls when the list
+  // is long, and the keyboard walks it the way the hidden-tab popup does.
+  renderAgentMenu(t) {
+    const close = () => closeOverlay(props().overlay);
+    const listed = agents();
+    const list = (this.agentMenu.ids ?? [])
+      .map((id) => listed.find((a) => a.address === id))
+      .filter(Boolean);
+    const marks = layoutOptions().space_marks ?? "color";
+    const scrolls = list.length > 13;
+    const pick = (a) => { close(); focusPresence(a); };
+    return v_flex()
+      .id("agent-overflow")
+      .track_focus(this.agentMenu.focus)
+      .w_full()
+      .min_h(0)
+      .p(5)
+      .bg(t.popover)
+      .text_size(12)
+      .when(scrolls, (el) => el.h(410).overflow_y_scrollbar().mode("hover").track_scroll(this.agentMenu.scroll))
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") close();
+        else if ((e.key === "up" || e.key === "down" || e.key === "home" || e.key === "end") && list.length) {
+          const last = list.length - 1;
+          this.agentMenu.at = e.key === "home" ? 0
+            : e.key === "end" ? last
+              : (this.agentMenu.at + (e.key === "down" ? 1 : last)) % list.length;
+          if (scrolls) this.agentMenu.scroll.scroll_to_item(this.agentMenu.at);
+        } else if (e.key === "enter") {
+          if (list[this.agentMenu.at]) pick(list[this.agentMenu.at]);
+        } else return;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .children(list.map((a, i) => {
+        const space = agentSpace(a);
+        const fill = spaceFill(space, marks, t);
+        const label = spaceLabel(space, a) || a.program?.name || a.address;
+        const initial = [...label][0]?.toUpperCase() ?? "?";
+        const p = a.program;
+        const pic = p?.icon
+          ? (p.tint
+            ? svg(p.icon).size(13).flex_none().text_color(p.color ?? t.foreground)
+            : image(p.icon).size(13).flex_none())
+          : null;
+        const glyph = [...(p?.name ?? "?")][0]?.toUpperCase() ?? "?";
+        return h_flex()
+          .id(`agent-overflow-${a.address}`)
+          .h(31)
+          .px(8)
+          .gap(8)
+          .rounded(7)
+          .items_center()
+          .flex_none()
+          .when(i === this.agentMenu.at, (el) => el.bg(t.selected))
+          .when(i !== this.agentMenu.at && a.focused, (el) => el.bg(wash(t.accent, "10")))
+          .when(i !== this.agentMenu.at, (el) => el.hover((s) => s.bg(t.hover)))
+          .cursor_pointer()
+          .tooltip(presenceLabel(a))
+          .on_mouse_down("left", stopPress)
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            pick(a);
+          })
+          .on_mouse_down("right", (_e, cx) => {
+            cx.stop_propagation();
+            close();
+            openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "agent", id: a.address } } });
+          })
+          .child(marks === "letter"
+            ? div().size(16).flex_none().rounded(5).bg(fill).flex().items_center().justify_center()
+              .text_size(9).font_bold().text_color("#ffffff").child(initial)
+            : div().size(7).flex_none().rounded(2).bg(fill))
+          .child(h_flex().flex_1().min_w(0).gap(7).items_center()
+            .child(div().flex_1().min_w(0).truncate().text_size(12)
+              .when(a.focused, (el) => el.font_medium())
+              .text_color(a.focused ? t.foreground : t.muted).child(label))
+            .when(Boolean(pic), (el) => el.child(pic))
+            .child(div().max_w(96).truncate().text_size(10.5).text_color(t.dim).child(p?.name ?? glyph)))
+          .child(this.presenceStatus(t, a));
+      }));
+  }
+
   // The popup the counts open: the tabs off that side, nearest last.
   renderHidden(t) {
     const close = () => closeOverlay(props().overlay);
@@ -470,11 +567,11 @@ export default class CommandBar extends View {
   // decoration; on the chip it is the thing the eye scans for.
   presenceStatus(t, a) {
     if (a.status === "working") {
-      return svg("mods/icons/spinner.svg").size(10).flex_none().text_color(t.working).spin(900).tooltip("Working");
+      return svg("mods/icons/spinner.svg").size(9).flex_none().text_color(t.working).spin(900).tooltip("Working");
     }
     if (a.status === "blocked") {
-      return div().size(13).flex_none().rounded(4).bg(wash(t.blocked, "24"))
-        .text_size(9).font_bold().text_color(t.blocked).flex().items_center().justify_center()
+      return div().size(12).flex_none().rounded(4).bg(wash(t.blocked, "24"))
+        .text_size(8.5).font_bold().text_color(t.blocked).flex().items_center().justify_center()
         .tooltip("Needs you").loop("opacity", { from: 0.6, to: 1, period: 1600 }).child("!");
     }
     if (a.status === "done") {
@@ -483,10 +580,11 @@ export default class CommandBar extends View {
     return div().size(6).flex_none().rounded_full().border(1.5).border_color(t.idle ?? t.dim).opacity(0.75).tooltip("Idle");
   }
 
-  // One agent, one chip: its space's own mark and name, then the program running
-  // there and its live state. Seeing `workspace` and `cliamp` beside their agents
-  // is the point; a row of anonymous program icons was not.
-  presenceChip(t, a, marks) {
+  // One agent, one chip: its space's own mark and name, then its live state.
+  // A program glyph appears only when a space runs more than one agent, so
+  // `feat/reel-merge` twice is still two different agents, while a lone agent
+  // stays compact enough for seven to fit.
+  presenceChip(t, a, marks, many) {
     const space = agentSpace(a);
     const fill = spaceFill(space, marks, t);
     const label = spaceLabel(space, a) || "Agent";
@@ -501,11 +599,11 @@ export default class CommandBar extends View {
     const tone = a.focused ? t.foreground : t.muted;
     return h_flex()
       .id(`cb-agent-${a.address}`)
-      .h(27)
-      .px(6)
-      .gap(4)
+      .h(25)
+      .px(5)
+      .gap(3)
       .flex_none()
-      .rounded(7)
+      .rounded(6)
       .border(1)
       .border_color("#00000000")
       .when(a.focused, (el) => el.bg(t.selected).border_color(wash(t.accent, "66")))
@@ -524,66 +622,39 @@ export default class CommandBar extends View {
         openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "agent", id: a.address } } });
       })
       .child(marks === "letter"
-        ? div().size(15).flex_none().rounded(5).bg(fill).flex().items_center().justify_center()
-          .text_size(8.5).font_bold().text_color("#ffffff").child(initial)
+        ? div().size(14).flex_none().rounded(4).bg(fill).flex().items_center().justify_center()
+          .text_size(8).font_bold().text_color("#ffffff").child(initial)
         : div().size(6).flex_none().rounded(2).bg(fill))
-      .when(Boolean(pic), (el) => el.child(pic))
-      .when(!pic, (el) => el.child(div().text_size(10).font_semibold().text_color(tone).child(glyph)))
-      .child(div().min_w(0).max_w(64).truncate().text_size(11)
+      .when(many && Boolean(pic), (el) => el.child(pic))
+      .when(many && !pic, (el) => el.child(div().text_size(9.5).font_semibold().text_color(tone).child(glyph)))
+      .child(div().min_w(0).max_w(80).truncate().text_size(10.5)
         .when(a.focused, (el) => el.font_medium())
         .text_color(tone).child(label))
       .child(this.presenceStatus(t, a));
   }
 
-  // The head is the aggregate: how many agents, unless something needs you or
-  // has finished. Urgent counts take a tinted pill; a quiet count is plain text.
-  presenceHead(t, counts, total) {
-    const blocked = counts.blocked > 0;
-    const done = !blocked && counts.done > 0;
-    const urgent = blocked || done;
-    const color = blocked ? t.blocked : done ? t.done : t.muted;
-    const label = blocked
-      ? `${counts.blocked} need${counts.blocked === 1 ? "s" : ""} you`
-      : done ? `${counts.done} done`
-        : `${total} agent${total === 1 ? "" : "s"}`;
-    return h_flex()
-      .id("cb-agents-head")
-      .h(22)
-      .gap(5)
-      .flex_none()
-      .items_center()
-      .rounded(11)
-      .text_size(10.5)
-      .font_semibold()
-      .text_color(color)
-      .when(urgent, (el) => el.px(7).bg(wash(color, "20")))
-      .tooltip(`${total} agent${total === 1 ? "" : "s"}${blocked ? ` · ${counts.blocked} need${counts.blocked === 1 ? "s" : ""} you` : done ? ` · ${counts.done} finished` : ""} · open the find sheet`)
-      .hover((s) => s.text_color(t.foreground))
-      .on_mouse_down("left", stopPress)
-      .on_click((_e, cx) => {
-        cx.stop_propagation();
-        run("mod.open", { name: "agents-list" });
-      })
-      .when(urgent, (el) => el.child(div().size(6).flex_none().rounded_full().bg(color)
-        .when(blocked, (dot) => dot.loop("opacity", { from: 0.5, to: 1, period: 1600 }))))
-      .child(label);
-  }
-
-  // The hidden-sidebar rail: the aggregate, then one chip per agent with its
-  // space's name, then the overflow into the sheet, then a hairline before the
-  // panel controls.
-  presenceStrip(t, list, counts, marks) {
-    const shown = list.slice(0, PRESENCE_MAX);
-    const more = list.length - shown.length;
+  // The hidden-sidebar rail: one chip per agent with its space's name, then the
+  // overflow list, then a hairline before the panel controls. The overflow is its
+  // own scrollable popup, not the whole find sheet: the row you did not see should
+  // be one click away, not a second search.
+  presenceStrip(t, list, marks, limit) {
+    const shown = list.slice(0, limit);
+    const hidden = list.slice(limit);
+    const more = hidden.length;
+    const hiddenBlocked = hidden.some((a) => a.status === "blocked");
+    const hiddenDone = hidden.some((a) => a.status === "done");
+    // A space running several agents needs the program mark to tell its chips
+    // apart; a lone agent does not, and stays narrow.
+    const perSpace = new Map();
+    for (const a of list) perSpace.set(a.space, (perSpace.get(a.space) ?? 0) + 1);
     return h_flex()
       .id("cb-agents")
       .h(35)
       .self_end()
-      .gap(5)
+      .gap(4)
       .items_center()
       .flex_none()
-      .child(this.presenceHead(t, counts, list.length))
-      .children(shown.map((a) => this.presenceChip(t, a, marks)))
+      .children(shown.map((a) => this.presenceChip(t, a, marks, (perSpace.get(a.space) ?? 0) > 1)))
       .when(more > 0, (el) => el.child(
         div()
           .id("cb-agents-more")
@@ -592,18 +663,28 @@ export default class CommandBar extends View {
           .flex_none()
           .flex()
           .items_center()
+          .gap(5)
           .rounded(11)
-          .bg(wash(t.foreground, "0b"))
+          .bg(hiddenBlocked ? wash(t.blocked, "18") : wash(t.foreground, "0b"))
           .text_size(10.5)
           .font_medium()
-          .text_color(t.muted)
+          .text_color(hiddenBlocked ? t.blocked : t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .tooltip(`${more} more agent${more === 1 ? "" : "s"} · open the find sheet`)
+          .tooltip(`${more} more agent${more === 1 ? "" : "s"} · show them`)
           .on_mouse_down("left", stopPress)
           .on_click((_e, cx) => {
             cx.stop_propagation();
-            run("mod.open", { name: "agents-list" });
+            openOverlay({
+              mod: "command-bar",
+              kind: "popup",
+              width: 300,
+              height: Math.min(420, hidden.length * 31 + 10),
+              props: { agents: hidden.map((a) => a.address) },
+            });
           })
+          .when(hiddenBlocked || hiddenDone, (el) => el.child(div().size(6).flex_none().rounded_full()
+            .bg(hiddenBlocked ? t.blocked : t.done)
+            .when(hiddenBlocked, (dot) => dot.loop("opacity", { from: 0.5, to: 1, period: 1600 }))))
           .child(`+${more}`),
       ))
       .child(div().w(1).h(18).flex_none().bg(t.border).mx(3));
@@ -611,6 +692,7 @@ export default class CommandBar extends View {
 
   render(cx) {
     const t = theme();
+    if (this.agentMenu) return this.renderAgentMenu(t);
     if (this.hiddenMenu) return this.renderHidden(t);
     const shown = sidebarShown();
     // The agent marks exist only while the sidebar is hidden; with it shown the
@@ -618,7 +700,7 @@ export default class CommandBar extends View {
     // urgency order, drawn for the eye; it does not take over `agent.next`, which
     // still walks the sidebar's list.
     const liveAgents = shown ? [] : presenceOrder(agents());
-    const agentCounts = presenceCounts(liveAgents);
+    const agentLimit = presenceLimit(this.frameWidth);
     const root = layout(), w = window();
     // With the sidebar hidden this bar touches the window's left edge; the
     // traffic lights then sit over its first controls, as they do over the
@@ -777,6 +859,13 @@ export default class CommandBar extends View {
       .items_center()
       .bg(t.chrome)
       .text_size(12)
+      .on_size_change((size, cx) => {
+        // Window px in, layout px out: the chip cap is written at zoom 1.
+        const next = size.width / (settings().zoom ?? 1);
+        if (Math.abs(next - this.frameWidth) < 24) return;
+        this.frameWidth = next;
+        cx.notify();
+      })
       .on_mouse_up("left", () => { this.pressed = null; })
 
       // With the sidebar hidden the mark and the control that brings it back
@@ -937,7 +1026,7 @@ export default class CommandBar extends View {
           .gap(6)
           .items_center()
           .flex_none()
-          .when(!shown && liveAgents.length > 0, (el) => el.child(this.presenceStrip(t, liveAgents, agentCounts, marks)))
+          .when(!shown && liveAgents.length > 0, (el) => el.child(this.presenceStrip(t, liveAgents, marks, agentLimit)))
           .when(enabled.includes("files"), (el) => el.child(panelButton("files", "Files", "mods/files/file.svg")))
           .when(enabled.includes("changes"), (el) => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       );

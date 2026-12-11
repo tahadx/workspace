@@ -336,10 +336,13 @@ herdr-app check mods/worktrees
   clear") lives on the fixed **Spaces** row while the sidebar is shown. When the sidebar
   is hidden, the command bar carries the same live agents as a compact presence rail at
   its right: urgency first (blocked, done, working, idle), one chip per agent carrying
-  its space's own mark and name, the program's glyph, and the live state inline. The
-  focused agent's chip is filled and ringed in `accent`, so the space on screen reads as
-  the selected chip. The head says how many agents, or how many need you / finished;
-  overflow opens the find sheet. A chip click focuses that agent; a right click opens its
+  its space's own mark and name and the live state inline. A space running more than one
+  agent adds the program's mark, so two chips for the same space never read as one agent
+  drawn twice. The focused agent's chip is filled and ringed in `accent`, so the space
+  on screen reads as the selected chip. There is no count label of any kind: the chips
+  are the count. A wide bar shows seven chips; five or three as it narrows. `+N` opens
+  a scrollable list of the rest with the same rows, arrows/Home/End, Enter to focus and
+  Esc to close. A chip click focuses that agent; a right click opens its
   menu. The rail is a second drawing of `agents()`, not a second source of truth, and it
   disappears the moment the sidebar is shown so the Spaces row stays the one readout
   there. Both views show the same states from `agents()`.

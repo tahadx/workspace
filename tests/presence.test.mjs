@@ -44,16 +44,17 @@ const bar = read("command-bar");
 const rules = readFile("docs/rules.md");
 const design = readFile("docs/design.md");
 
-const { presenceOrder, presenceCounts, spaceFill, setColors } = new Function(`
+const { presenceOrder, spaceFill, presenceLimit, setColors } = new Function(`
   const AGENT_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+  const PRESENCE_MAX = 7;
   const MARK = { ansi6: "#22a99a" };
   const FALLBACK = "ansi6";
   let spaceColors = {};
   const shared = (key) => key === "space.colors" ? spaceColors : null;
   ${pickFn(bar, "presenceOrder")}
-  ${pickFn(bar, "presenceCounts")}
   ${pickFn(bar, "spaceFill")}
-  return { presenceOrder, presenceCounts, spaceFill, setColors: (v) => { spaceColors = v; } };
+  ${pickFn(bar, "presenceLimit")}
+  return { presenceOrder, spaceFill, presenceLimit, setColors: (v) => { spaceColors = v; } };
 `)();
 
 const agent = (address, status, extra = {}) => ({ address, status, seq: 0, focused: false, pinned: false, ...extra });
@@ -94,15 +95,6 @@ const ragged = presenceOrder([
 check("an unknown status sorts last without dropping the agent",
   ragged.length === 2 && ragged[0].address === "y", ragged.map((a) => a.address).join(","));
 
-// ---------------------------------------------------------------- the counts
-const counts = presenceCounts([
-  agent("a", "blocked"), agent("b", "blocked"), agent("c", "done"),
-  agent("d", "working"), agent("e", "idle"), agent("f", "idle"),
-]);
-check("the pill counts each state from the live list",
-  counts.blocked === 2 && counts.done === 1 && counts.working === 1 && counts.idle === 2,
-  JSON.stringify(counts));
-
 // ---------------------------------------------------------------- the view
 check("the rail is built from live agents(), never a saved copy",
   /const liveAgents = shown \? \[\] : presenceOrder\(agents\(\)\)/.test(bar),
@@ -116,13 +108,29 @@ check("the rail leaves agent.next / agent.prev to the sidebar's list",
 check("a mark focuses its agent through the sidebar's rule",
   /const pane = live\?\.pane \?\? a\.pane;[\s\S]{0,120}run\("pane\.focus", \{ pane \}\)[\s\S]{0,80}run\("terminal\.peek", \{ terminal: a\.address \}\)/.test(bar),
   "focusPresence must prefer pane.focus and fall back to terminal.peek");
-check("the head opens the find sheet",
-  /cb-agents-head[\s\S]{0,1100}run\("mod\.open", \{ name: "agents-list" \}\)/.test(bar),
-  "the count must lead to the full list, not guess an agent");
-check("the overflow opens the find sheet",
-  /cb-agents-more[\s\S]{0,800}run\("mod\.open", \{ name: "agents-list" \}\)/.test(bar));
-check("at most three chips show before the overflow",
-  /PRESENCE_MAX = 3/.test(bar) && /const more = list\.length - shown\.length/.test(bar));
+check("the rail is only the chips, with no count label",
+  !/cb-agents-head/.test(bar) && !/presenceHead/.test(bar)
+  && /\.children\(shown\.map\(\(a\) => this\.presenceChip/.test(bar),
+  "the bar should carry the agents themselves, not a second aggregate label");
+check("the overflow opens its own list, not the whole find sheet",
+  /props: \{ agents: hidden\.map\(\(a\) => a\.address\) \}/.test(bar)
+  && /renderAgentMenu/.test(bar)
+  && !/cb-agents-more[\s\S]{0,800}run\("mod\.open"/.test(bar),
+  "the +N must list the hidden agents, not open a second search");
+check("the wide bar carries seven chips, narrower ones fewer",
+  /PRESENCE_MAX = 7/.test(bar)
+  && presenceLimit(1800) === 7 && presenceLimit(1300) === 5 && presenceLimit(900) === 3);
+check("the overflow list scrolls and the keyboard walks it",
+  /renderAgentMenu\(t\)[\s\S]{0,3200}overflow_y_scrollbar\(\)[\s\S]{0,900}scroll_to_item\(this\.agentMenu\.at\)/.test(bar)
+  && /renderAgentMenu\(t\)[\s\S]{0,3600}e\.key === "end"/.test(bar)
+  && /const at = Math\.max\(0, ids\.findIndex/.test(bar),
+  "more rows than fit must scroll, with arrows/Home/End and Enter; it opens on the current agent when hidden");
+check("hidden urgency shows on the +N pill",
+  /hiddenBlocked/.test(bar) && /hiddenDone/.test(bar),
+  "a blocked agent beyond the cut must not disappear behind a quiet count");
+check("the visible chips are the first slice, the rest go to the list",
+  /const shown = list\.slice\(0, limit\)/.test(bar)
+  && /const hidden = list\.slice\(limit\)/.test(bar));
 
 // The reason the rail exists: an agent is no use if you cannot tell its space.
 check("each chip finds its space by id and names it by the sidebar's rule",
@@ -137,6 +145,11 @@ check("the chip's mark is the same space colour the sidebar uses",
 check("only the agent on screen is filled",
   /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(wash\(t\.accent/.test(bar)
   && /\.when\(!a\.focused && a\.status === "blocked"/.test(bar));
+check("a space with several agents adds the program mark",
+  /const perSpace = new Map\(\)/.test(bar)
+  && /presenceChip\(t, a, marks, \(perSpace\.get\(a\.space\) \?\? 0\) > 1\)/.test(bar)
+  && /\.when\(many && Boolean\(pic\)/.test(bar),
+  "two agents in one space must not read as the same chip");
 check("the state is inline on the chip, not a corner bead",
   /presenceStatus\(t, a\)/.test(bar)
   && /\.child\(this\.presenceStatus\(t, a\)\)/.test(bar)
