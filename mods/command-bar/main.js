@@ -5,8 +5,8 @@
 // read from theme(), so this follows the Omarchy theme.
 
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, Scrollbar, ScrollHandle } from "gpui-base";
-import { spaces, panes, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, nextCommand } from "herdr";
+import { h_flex, v_flex, ScrollHandle } from "gpui-base";
+import { spaces, panes, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand } from "herdr";
 
 // The palette and the sidebar both resolve a place's stored colour through
 // this table (workspace-engine.js's MARK), not through theme().ansiN — keep
@@ -183,6 +183,12 @@ function relay(command) {
 
 export default class CommandBar extends View {
   init(_props, cx) {
+    // Opened as the popup listing the tabs scrolled out of view.
+    if (props()?.hidden) {
+      this.hiddenMenu = { ids: props().hidden, at: 0, focus: cx.focus_handle(), scroll: ScrollHandle.new() };
+      this.hiddenMenu.focus.focus();
+      return;
+    }
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
     this.scroll = ScrollHandle.new();
@@ -190,6 +196,13 @@ export default class CommandBar extends View {
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.activeTab = null;
     this.activeIndex = -1;
+    this.shown = [];
+    this.widths = new Map();
+    this.edges = { left: [], right: [] };
+    this.measuring = null;
+    this.measureAgain = false;
+    this.measureTries = 0;
+    this.shape = "";
     // Keys bound to `command-bar.<command>` arrive here even while the sidebar
     // block is hidden, which `agents-list.*` commands do not.
     cx.spawn(async (cx) => {
@@ -265,6 +278,73 @@ export default class CommandBar extends View {
     run(e.delta.y > 0 ? "tab.prev" : "tab.next");
   }
 
+  // The scroll position only settles after layout: look once things have moved.
+  measure(cx) {
+    if (!this.shown?.length) return;
+    if (this.measuring) { this.measureAgain = true; return; }
+    this.measuring = cx.timer.after(30, (cx) => {
+      const again = this.measureAgain;
+      this.measuring = null;
+      this.measureAgain = false;
+      this.measureTries = (this.measureTries ?? 0) + 1;
+      const view = this.scroll.viewport_size().width;
+      if (view > 0 && this.widths.size >= this.shown.length) {
+        const next = this.hiddenTabs(), key = (e) => `${e.left.join(",")}|${e.right.join(",")}`;
+        if (key(next) !== key(this.edges)) { this.edges = next; cx.notify(); }
+      }
+      // Widths and the viewport arrive over several layouts; look again until
+      // they settle, so the first frame after a reload is not left uncounted.
+      if ((again || view <= 0 || this.widths.size < this.shown.length) && this.measureTries < 40) this.measure(cx);
+    });
+  }
+
+  // Tabs at least partly scrolled out of view on each side, nearest first.
+  hiddenTabs() {
+    const off = this.scroll.offset().x, view = this.scroll.viewport_size().width;
+    const left = [], right = [];
+    if (view <= 0) return { left, right };
+    let x = 0;
+    for (const { id } of this.shown) {
+      const w = this.widths.get(id);
+      if (w === undefined) return this.edges;
+      if (x < off - 1) left.unshift(id);
+      else if (x + w > off + view + 1) right.push(id);
+      x += w;
+    }
+    return { left, right };
+  }
+
+  // The popup the counts open: the tabs off that side, nearest last.
+  renderHidden(t) {
+    const close = () => closeOverlay(props().overlay);
+    const allPanes = panes();
+    const tabs = (spaces().find((s) => s.active)?.tabs ?? []).filter((tab) => this.hiddenMenu.ids.includes(tab.id));
+    const pick = (tab) => { close(); run("tab.select", { id: tab.id }); };
+    return v_flex().id("hidden-tabs").track_focus(this.hiddenMenu.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
+      .when(tabs.length > 9, (el) => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.hiddenMenu.scroll))
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") close();
+        else if ((e.key === "up" || e.key === "down") && tabs.length) {
+          this.hiddenMenu.at = (this.hiddenMenu.at + (e.key === "down" ? 1 : tabs.length - 1)) % tabs.length;
+          if (tabs.length > 9) this.hiddenMenu.scroll.scroll_to_item(this.hiddenMenu.at);
+        } else if (e.key === "enter") { if (tabs[this.hiddenMenu.at]) pick(tabs[this.hiddenMenu.at]); }
+        else return;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .children(tabs.map((tab, i) => {
+        const lead = allPanes.find((p) => p.tab === tab.id && p.program?.agent) ?? allPanes.find((p) => p.tab === tab.id);
+        const program = lead?.program;
+        return h_flex().id(`hidden-tab-${tab.id}`).h(31).px(8).gap(9).rounded(7).items_center().flex_none()
+          .text_color(t.foreground).when(i === this.hiddenMenu.at, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).cursor_pointer()
+          .on_click(() => pick(tab))
+          .child(div().size(14).flex_none().when(Boolean(program?.icon), (el) => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14))))
+          .child(div().flex_1().min_w(0).truncate().child(tabLabel(tab, lead)))
+          .when(tab.status === "working", (el) => el.child(svg("mods/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+          .when(tab.status === "blocked" || tab.status === "done", (el) => el.child(div().size(6).flex_none().rounded(3).bg(t[tab.status])));
+      }));
+  }
+
   // The Files and Changes panel was owned by the sidebar's terminal list.
   // This bar stays mounted in all three sidebar modes, so it now keeps the
   // panel's per-space choice and offers the two buttons everywhere.
@@ -315,9 +395,15 @@ export default class CommandBar extends View {
       .child(label);
   }
 
-  render() {
+  render(cx) {
     const t = theme();
+    if (this.hiddenMenu) return this.renderHidden(t);
     const shown = sidebarShown();
+    const root = layout(), w = window();
+    // With the sidebar hidden this bar touches the window's left edge; the
+    // traffic lights then sit over its first controls, as they do over the
+    // sidebar's top row. Leave them the same room.
+    const lights = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && Boolean(root?.traffic_lights) && !shown;
     const here = spaces().find((s) => s.active);
     // The bar says where you are, by the same name the sidebar's row carries.
     const hereName = placeName(here);
@@ -357,11 +443,22 @@ export default class CommandBar extends View {
     // reorders, a double click renames, a right click opens the tab menu.
     const shownTabs = here?.tabs ?? [];
     const active = shownTabs.findIndex((c) => c.active);
+    this.shown = shownTabs;
+    // Keep the measured widths of the tabs that are still here.
+    const ids = new Set(shownTabs.map((c) => c.id));
+    for (const id of this.widths.keys()) if (!ids.has(id)) this.widths.delete(id);
+    if (!shownTabs.length) {
+      this.measuring?.cancel();
+      this.measuring = null;
+      this.edges = { left: [], right: [] };
+    }
     if (active >= 0 && (shownTabs[active].id !== this.activeTab || active !== this.activeIndex)) {
       this.activeTab = shownTabs[active].id;
       this.activeIndex = active;
       this.scroll.scroll_to_item(active);
     }
+    const shape = `${[...ids].join("|")}|${active}`;
+    if (shape !== this.shape) { this.shape = shape; this.measureTries = 0; this.measure(cx); }
     const stop = (_e, cx) => cx.stop_propagation();
     // A lone pane or a zoomed one gives the tab its colour.
     const onSheet = panes().filter((p) => p.tab === shownTabs[active]?.id);
@@ -431,17 +528,35 @@ export default class CommandBar extends View {
         .flex_none()
         .when(c.active, (el) => el.px(9))
         // A rename or status dot on this or an earlier tab can push the active one out.
-        .when(i <= active, (el) => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
+        .on_size_change((size, cx) => {
+          this.widths.set(c.id, size.width / (settings().zoom ?? 1));
+          if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
+          this.measure(cx);
+        })
         .child(tab)
         .when(c.active, (el) => el.child(svg("mods/icons/foot-left.svg").size(9).absolute().bottom(0).left(0).text_color(sheetColor ?? t.background)))
         .when(c.active, (el) => el.child(svg("mods/icons/foot-right.svg").size(9).absolute().bottom(0).right(0).text_color(sheetColor ?? t.background)));
     };
 
+    const hiddenLeft = this.edges.left.filter((id) => ids.has(id));
+    const hiddenRight = this.edges.right.filter((id) => ids.has(id));
+    // How many tabs are off that side; a click lists them.
+    const more = (side, hidden) => div().h(35).self_end().flex_none().flex().items_center()
+      .when(side === "left", (el) => el.mr(4)).when(side === "right", (el) => el.ml(4).mr(6))
+      .child(h_flex().id(`cb-more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
+        .bg(t.raised).text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .tooltip(`${hidden.length} more tabs`)
+        .on_mouse_down("left", stop)
+        .on_click(() => openOverlay({ mod: "command-bar", kind: "popup", width: 220,
+          height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
+        .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
+
     return h_flex()
       .id("command-bar")
       .h(46)
       .w_full()
-      .px(12)
+      .pl(lights ? 76 : 12)
+      .pr(12)
       .gap(12)
       .items_center()
       .bg(t.chrome)
@@ -540,6 +655,8 @@ export default class CommandBar extends View {
           .h_full()
           .items_end()
           .gap(3)
+          // Tabs scrolled off either end are counted in a pill; a click lists them.
+          .when(hiddenLeft.length > 0, (el) => el.child(more("left", hiddenLeft)))
           .child(
             div()
               .relative()
@@ -559,15 +676,13 @@ export default class CommandBar extends View {
                   .on_size_change((_size, cx) => {
                     if (active < 0) return;
                     this.scroll.scroll_to_item(active);
+                    this.measure(cx);
                     cx.notify();
                   })
                   .children(shownTabs.map(tabItem)),
-              )
-              // The strip is all tabs; the thumb rides in the bar's free band.
-              .when(shownTabs.length > 0, (el) => el.child(
-                Scrollbar.horizontal("cb-tab-scroll").viewport_from_layout().absolute().top(4).left(0).right(0).h(8)
-              )),
+              ),
           )
+          .when(hiddenRight.length > 0, (el) => el.child(more("right", hiddenRight)))
           .child(
             div()
               .h(35)

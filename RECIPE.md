@@ -59,8 +59,8 @@ base; inactive tabs are quiet text. A tab carries the program's tile, its live
 name, a working spinner or a blocked/done dot, an `accent` unzoom mark when
 zoomed, and a close button on the active one; the `+` after them opens the
 New-tab menu. Click selects, the wheel switches, a drag reorders, a double
-click renames, a right click opens the tab menu, and the strip scrolls
-sideways with a thumb in the bar's free band. Right: Files and Changes — 28 px
+click renames, a right click opens the tab menu, and tabs scrolled off either
+end show as a quiet `‹ 3` / `2 ›` pill — a click lists them. Right: Files and Changes — 28 px
 icon buttons with tooltips — which open the panel and remember the choice per
 space. There is no palette, new-space or sidebar button in the
 bar: the palette lives in the footer, the quiet row at the end of the list,
@@ -110,7 +110,8 @@ are read live by the sidebar and its find sheet (`layoutOptions()`), so the
 marks change in both views — and in the bar's identity — without a restart, and
 a fold the person makes is kept.
 
-The whole window has no title bar; on macOS the traffic lights sit at (12, 16).
+The whole window has no title bar; on macOS the traffic lights sit at (12, 16),
+and with the sidebar hidden the bar's left edge leaves them the same room.
 The sidebar's chrome drags the window, while its rows and buttons stop the
 press so a click stays a click. The sidebar's three parts are cut by no horizontal rule: the top row, list and
 footer share one `chrome` field. The one vertical divider between the sidebar
