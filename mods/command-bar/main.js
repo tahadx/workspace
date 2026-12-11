@@ -754,7 +754,7 @@ export default class CommandBar extends View {
     this.syncPanel(here, panel, body, enabled);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
-      return div().id(`cb-panel-${id}`).size(28).flex_none()
+      return div().id(`cb-panel-${id}`).size(28).flex_none().mb(4)
         .flex().items_center().justify_center().rounded(8)
         .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
