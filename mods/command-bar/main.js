@@ -661,6 +661,7 @@ export default class CommandBar extends View {
       .id("cb-agents")
       .h(35)
       .self_end()
+      .pb(4)
       .gap(4)
       .items_center()
       .flex_none()
