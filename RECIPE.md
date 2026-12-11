@@ -333,9 +333,9 @@ and offers to make one.
   another space's terminal.
 - `Alt+J` / `Alt+K` step agents in the presence rail's order while the sidebar is
   hidden (`Alt+N` / `Alt+P` are aliases). The focused chip is filled and ringed in
-  `accent`, and a quiet `Alt+J/K` hint sits before the chips; an agent past the chip
-  cap takes the last slot instead of disappearing. With the sidebar shown the same
-  keys step agents in its order.
+  `accent`, and one small `ALT J/K` keycap sits before the chips; an agent past the
+  chip cap takes the last slot instead of disappearing. With the sidebar shown the
+  same keys step agents in its order.
 - `Ctrl+J` / `Ctrl+K` move focus down/up through panes (`pane.go`), or move the
   highlight in the search sheet while it is open.
 - `Ctrl+Shift+M` flips the whole sidebar to the other side (the layout's two root

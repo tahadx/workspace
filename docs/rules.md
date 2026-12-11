@@ -349,8 +349,8 @@ herdr-app check mods/worktrees
   there. Both views show the same states from `agents()`.
 - `Alt+J` / `Alt+K` step agents in the rail's stable order while the sidebar is
   hidden; `Alt+N` / `Alt+P` are the same pair for people who reach for next/previous.
-  The focused agent's chip is filled and ringed in `accent`, and the rail carries a
-  quiet `Alt+J/K` hint before the chips, so each press visibly moves the selection.
+  The focused agent's chip is filled and ringed in `accent`, and one small `ALT J/K`
+  keycap sits before the chips, so each press visibly moves the selection.
   If the focused agent falls past the seven-chip cap, its chip takes the last slot so
   it stays in view. With the sidebar shown there is no rail, so the same keys step
   agents in the sidebar's order as before.

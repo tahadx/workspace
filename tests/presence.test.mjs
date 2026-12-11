@@ -133,11 +133,13 @@ check("the focused chip is filled and ringed, with no bottom border",
   /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(wash\(t\.accent/.test(bar)
   && !/\.bottom\(2\)/.test(bar),
   "the selection must read from the chip's own fill and ring, not an underline");
-check("the step keys are named as quiet text",
-  /Alt\+J\/K/.test(bar) && /⌥J\/K/.test(bar)
-  && /\.text_size\(9\.5\)\.text_color\(t\.dim\)/.test(bar)
+const keycap = bar.slice(bar.indexOf("cb-agent-keys"), bar.indexOf(".children(shown.map", bar.indexOf("cb-agent-keys")));
+check("the step keys are one keycap, not two",
+  (keycap.match(/\.h\(18\)/g) ?? []).length === 1
+  && /"ALT"/.test(keycap) && /"J\/K"/.test(keycap) && /"⌥"/.test(keycap)
+  && /Step agents · Alt\+J next/.test(keycap)
   && /list\.length > 1/.test(bar),
-  "the keybinding must be visible in the bar, in the same quiet type as the search hint");
+  "the shortcut must read as one keycap in the rail");
 check("the rail never reorders to make room for the focused agent",
   !/shown = \[\.\.\.shown\.slice/.test(bar) && !/list\.find\(\(a\) => a\.focused\)/.test(bar));
 check("there is no separate rail mode or keyboard handle",
