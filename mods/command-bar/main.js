@@ -254,6 +254,16 @@ function toggleSheet() {
   openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
 }
 
+// Only an Omarchy machine follows Hyprland's rounding and the fontconfig alias.
+// Check once per session; without Omarchy the committed theme stays as-is,
+// corners stay square, and the person's own settings font is never overwritten.
+async function omarchyAvailable() {
+  try {
+    const res = await exec("sh", ["-c", 'test -d /usr/share/omarchy || test -d "$HOME/.local/state/omarchy/current"'], { timeout: 4000 });
+    return res?.code === 0;
+  } catch { return false; }
+}
+
 // Omarchy native follow: Hyprland's live rounding gives every surface its one
 // corner radius, and fontconfig's monospace alias gives the window its font.
 // Both are read from the same sources the Omarchy shell and T3 Code follow, so
@@ -765,8 +775,16 @@ export default class CommandBar extends View {
     if (this.hiddenMenu) return this.renderHidden(t);
     if (!this.nativeSync && !checking()) {
       this.nativeSync = true;
-      cx.spawn(async () => { await syncOmarchy(); });
-      cx.timer.every(4000, () => { if (window()?.visible) syncOmarchy(); });
+      const sync = async () => {
+        if (this.omarchy === undefined) this.omarchy = await omarchyAvailable();
+        if (!this.omarchy) {
+          if (shared("omarchy.radius") !== 0) setShared("omarchy.radius", 0);
+          return;
+        }
+        await syncOmarchy();
+      };
+      cx.spawn(async () => { await sync(); });
+      cx.timer.every(4000, () => { if (window()?.visible) sync(); });
     }
     const shown = sidebarShown();
     // The agent marks exist only while the sidebar is hidden; with it shown the

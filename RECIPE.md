@@ -133,6 +133,9 @@ publishes it as `shared("omarchy.radius")`, which every `.rounded()` and the
 pane corners use (0 squares every surface, pills and dots included), and syncs
 the `fc-match monospace` family into `settings.json`'s `font` and `ui_font` —
 the same sources `omarchy hyprland corners` and `omarchy font set` write.
+The sync only runs when `/usr/share/omarchy` or `~/.local/state/omarchy/current`
+exists; without Omarchy it is skipped, the committed theme stays as-is, corners
+stay square and `settings.json` fonts are not touched.
 
 The whole window has no title bar; on macOS the traffic lights sit at (12, 16),
 and with the sidebar hidden the bar's left edge leaves them the same room.
