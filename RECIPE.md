@@ -125,8 +125,9 @@ background at 4% (`raised`), 8% (hover/focus), 7% (hairline border), 18%
 theme's `muted` and `accent`. Menus, popovers, dialogs and the find sheet open
 with `frame: "none"` and draw Omarchy's flat 1 px accent-tinted edge (18% accent
 over background) themselves, with no shadow, gradient, full-strength accent or
-high-contrast white border; the search pill is a 4% raised control with the
-same edge, and focused inputs step up to 45% accent. The command bar reads Hyprland's live `decoration:rounding` and
+high-contrast white border; the search pill is a 4% raised control on the same
+7% foreground hairline as the sidebar and top-bar separators (no accent), and
+focused inputs step up to 45% accent. The command bar reads Hyprland's live `decoration:rounding` and
 publishes it as `shared("omarchy.radius")`, which every `.rounded()` and the
 pane corners use (0 squares every surface, pills and dots included), and syncs
 the `fc-match monospace` family into `settings.json`'s `font` and `ui_font` —

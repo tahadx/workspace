@@ -71,10 +71,10 @@ export default class SidebarTop extends View {
           .rounded(radius())
           .bg(t.raised)
           .border(1)
-          .border_color(t.frame)
+          .border_color(t.border)
           .text_color(t.dim)
           .tooltip(`Spaces, agents, worktrees · ${shortcut}`)
-          .hover((s) => s.bg(t.hover).border_color(t.frameHover).text_color(t.foreground))
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => {
             cx.stop_propagation();

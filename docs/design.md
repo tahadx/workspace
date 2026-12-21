@@ -53,7 +53,9 @@ working state and the focused split's ring; it is never an opaque surface.
 Menus, popovers, dialogs and the find sheet are flat `background` framed with a
 muted 1 px accent-tinted edge (18% accent over background), and tooltips are a
 4% raised fill with the same edge. Focused inputs use a slightly stronger 45%
-accent tint, never full-strength accent or white. There are no shadows, gradients or translucent chrome. Space marks and
+accent tint, never full-strength accent or white. The sidebar search pill stays
+on the same 7% foreground hairline as the sidebar and top-bar separators, with
+no accent. There are no shadows, gradients or translucent chrome. Space marks and
 program tiles are the only saturated fills — a colour chip by default, or a
 tile whose initials stay white on the solid colour, chosen in Settings — and
 they keep their identity colours from the theme or program table.
