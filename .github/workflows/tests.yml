@@ -60,7 +60,7 @@ jobs:
           import json
           keys = json.load(open("/tmp/herdr-home/keys.json"))
           layout = keys.get("layout:workspace", {})
-          assert layout.get("alt-f") == "mod.open:agents-list", layout
+          assert layout.get("alt-f") == "command-bar.open_sheet", layout
           assert keys["global"].get("ctrl-q") == "overlay.close", keys["global"]
           assert keys["terminal"].get("ctrl-q") == "send:\u0011", keys["terminal"]
           print("keys merged:", len(layout), "layout bindings")
