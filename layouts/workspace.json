@@ -246,14 +246,6 @@
             8
           ],
           "gap": 8
-        },
-        {
-          "id": "work-bottom",
-          "type": "row",
-          "children": [],
-          "size": {
-            "px": 8
-          }
         }
       ],
       "resizable": false
@@ -266,7 +258,7 @@
   },
   "terminal_padding": [
     6,
-    18
+    2
   ],
   "divider": {
     "width": 1,

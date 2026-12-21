@@ -79,8 +79,8 @@ the mod's `native.js`, so the bar follows the Omarchy theme and both
 appearances.
 
 **The work area**, `background` surface — the same field as the command bar — no
-top gap and 8 px side/bottom margins: the `main` block paints `background` and the
-active tab's every pane is a flat `background` card cut by the pane style's
+top/bottom margin and no bottom strip, with 8 px side padding: the `main` block
+paints `background` and the active tab's every pane is a flat `background` card cut by the pane style's
 `corners` (outside `background`) at the one Omarchy radius, no shadow and no
 drawn resting border. Split panes are joined by a 1 px seam of the shared
 background showing through — the default's quiet divider, with no gutter
@@ -91,8 +91,8 @@ Focus is marked without a frame: the active tab is the same `background` as the
 card, and in a split the focused pane takes a 1 px `accent` ring that
 follows its card's corners. The ring's resting border is the same 1 px in
 the pane's `background`, so gaining focus never moves or reflows the terminal,
-nothing dims, and a lone pane shows no ring at all. Terminal text sits 6 px from
-the top and 18 px from the side, at 1.15 line height. Every pane also carries a
+nothing dims, and a lone pane shows no ring at all. Terminal text sits 2 px from
+the top/bottom and 6 px from the side, at 1.15 line height. Every pane also carries a
 `glass-pane` header, 5000 px tall: a 32 px strip in `surface` with a hairline
 under it shows the program's tile, its
 name, its folder and its state, plus split, zoom and close buttons. The rest
@@ -474,7 +474,7 @@ The layout, `layouts/workspace.json` (a clone of Herdr's `main`, 0.1.14):
 
 ```
 row root                     background background · theme {light,dark: omarchy}
-                             terminal_padding [6,18] · titlebar none
+                             terminal_padding [6,2] · titlebar none
                              traffic_lights [12,16] · terminal_menu workspace-menu
 ├─ column sidebar            223 px · min 160 · max 480 · background background ·
 │  │                         resizable false · no shadow
