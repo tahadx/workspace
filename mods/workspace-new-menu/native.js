@@ -1,9 +1,9 @@
 // Omarchy native chrome. Every mod draws on the active Omarchy palette from
 // theme(), using the shell's own control shades: foreground over background at
-// 4% (resting fill), 8% (hover/focus), 12% (hairline), 18% (selected), 22%
+// 4% (resting fill), 8% (hover/focus), 7% (hairline), 18% (selected), 22%
 // (pressed), 25% (hover edge) and 40% (control edge). Surfaces stay on the
 // theme background; menus, popovers and dialogs frame that background with a
-// muted 1 px accent-tinted edge (35% accent over background) so borders sit back
+// muted 1 px accent-tinted edge (18% accent over background) so borders sit back
 // instead of pulling attention. One radius comes from
 // Hyprland's live decoration:rounding and is
 // published as shared("omarchy.radius"); 0 squares every surface, dots included.
@@ -41,14 +41,14 @@ export function native(t = theme()) {
     hover: mix(bg, fg, 0.08),
     selected: mix(bg, fg, 0.18),
     pressed: mix(bg, fg, 0.22),
-    border: mix(bg, fg, 0.12),
+    border: mix(bg, fg, 0.07),
     input: mix(bg, fg, 0.40),
     edge: mix(bg, fg, 0.40),
     hoverEdge: mix(bg, fg, 0.25),
-    frame: mix(bg, acc, 0.35),
-    frameHover: mix(bg, acc, 0.55),
+    frame: mix(bg, acc, 0.18),
+    frameHover: mix(bg, acc, 0.30),
     muted: six(t.ansi8) ? t.ansi8 : mix(bg, fg, 0.58),
     dim: mix(bg, fg, 0.44),
-    focus: mix(bg, acc, 0.75),
+    focus: mix(bg, acc, 0.45),
   };
 }

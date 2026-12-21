@@ -64,7 +64,7 @@ disagree, stop and ask — do not pick one.
 - The find sheet (`Alt+F`) exists in both states and never depends on the sidebar being
   visible or focused. `Alt+F` runs `command-bar.open_sheet`, which opens the sheet without
   Herdr's rounded, shadowed frame so the mod draws Omarchy's flat 1 px
-  accent-tinted edge (35% accent over background) itself; the sidebar pill and the hidden bar's mark run the same command.
+  accent-tinted edge (18% accent over background) itself; the sidebar pill and the hidden bar's mark run the same command.
 
 ## One list, two views
 
@@ -207,11 +207,11 @@ disagree, stop and ask — do not pick one.
   **Space marks** (Color / Letter, Color by default) and **Helpers** (Show / Folded, Show
   by default). No choice may be honoured in one view only; mods read `layoutOptions()`.
 - **Omarchy native chrome.** Every surface sits on the theme's `background`; controls use
-  the shell's foreground-over-background shades (4% resting fill, 8% hover/focus, 12%
+  the shell's foreground-over-background shades (4% resting fill, 8% hover/focus, 7%
   hairline, 18% selected, 22% pressed, 25% hover edge, 40% control edge). Menus, popovers,
   dialogs and the find sheet are flat `background` with a muted 1 px accent-tinted edge
-  (35% accent over background) and no shadow; tooltips use a 4% fill and the same
-  edge, and focused inputs use a 75% accent tint. Every framed surface takes the one
+  (18% accent over background) and no shadow; tooltips use a 4% fill and the same
+  edge, and focused inputs use a 45% accent tint. Every framed surface takes the one
   radius published by the command bar as `shared("omarchy.radius")`, read live from
   Hyprland's `decoration:rounding` (0 squares everything, dots and pills included); the
   command bar also syncs the fontconfig `monospace` alias into `settings.json`'s `font` and

@@ -11,7 +11,7 @@ colors:
   accent-foreground: "#201c16"
   raised: "#28241d"
   hover: "#302b24"
-  border: "#38332a"
+  border: "#2e2a24"
   selected: "#453f35"
   muted: "#958770"
   edge: "#71695a"
@@ -43,7 +43,7 @@ Every mod reads the active palette through `theme()` and maps it into Omarchy's
 native chrome (one `native.js` in each mod). Surfaces — window, sidebar,
 command bar, work area, panes, menus and sheets — sit on `background`. Foreground
 over background supplies the shell's control shades: `raised` at 4%, `hover` and
-focus at 8%, the hairline `border` at 12%, selected at 18%, pressed at 22%, the
+focus at 8%, the hairline `border` at 7%, selected at 18%, pressed at 22%, the
 hover edge at 25% and the control edge at 40%. `muted` is the palette's muted
 stop and `dim` is a 44% foreground mix. Text selection is the theme's
 `selection` with the bright foreground.
@@ -51,8 +51,8 @@ stop and `dim` is a 44% foreground mix. Text selection is the theme's
 `accent` marks focus, the active place's spine, the keyboard row's wash, the
 working state and the focused split's ring; it is never an opaque surface.
 Menus, popovers, dialogs and the find sheet are flat `background` framed with a
-muted 1 px accent-tinted edge (35% accent over background), and tooltips are a
-4% raised fill with the same edge. Focused inputs use a slightly stronger 75%
+muted 1 px accent-tinted edge (18% accent over background), and tooltips are a
+4% raised fill with the same edge. Focused inputs use a slightly stronger 45%
 accent tint, never full-strength accent or white. There are no shadows, gradients or translucent chrome. Space marks and
 program tiles are the only saturated fills — a colour chip by default, or a
 tile whose initials stay white on the solid colour, chosen in Settings — and
@@ -96,8 +96,8 @@ list kept in view, never a second copy of it.
 
 Flatness is the native depth language. There are no soft shadows, blur or
 gradients: depth is carried by the shell's 4/8/12/18/22/40% foreground mixes
-and by muted 1 px accent-tinted edges (35%) on controls, menus, popovers,
-dialogs and the find sheet, with 12% foreground hairlines for rules. Never a
+and by muted 1 px accent-tinted edges (18%) on controls, menus, popovers,
+dialogs and the find sheet, with 7% foreground hairlines for rules. Never a
 full-strength accent or white frame. Every overlay opens without Herdr's own rounded, shadowed frame so
 the mod draws that flat soft edge itself. Focus is carried by the active tab,
 and inside a split by a 1 px `accent` ring on the focused pane. Every pane's
@@ -144,7 +144,7 @@ app so a refresh after a Herdr update is one copy.
   reachable from one control and from the same key.
 - Do keep every colour on `theme()` and the shell's 4/8/12/18/22/25/40% mixes,
   every framed surface on the one Omarchy radius, and every popup on its flat
-  1 px 35% accent-tinted edge with no shadow — never a full-strength accent or
+  1 px 18% accent-tinted edge with no shadow — never a full-strength accent or
   white border.
 - Do let the Omarchy theme, `omarchy font set` and Hyprland's corners land
   live: the shell and T3 Code already follow them, and this window must too.
