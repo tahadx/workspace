@@ -53,8 +53,7 @@
       },
       "min": 160,
       "max": 480,
-      "background": "chrome",
-      "shadow": "md",
+      "background": "background",
       "window_drag": true,
       "resizable": false
     },
@@ -87,11 +86,11 @@
                   "gap": 1,
                   "lone": true,
                   "border": {
-                    "width": 0.5,
+                    "width": 1,
                     "color": "background"
                   },
                   "focus": {
-                    "width": 0.5,
+                    "width": 1,
                     "color": "accent"
                   },
                   "focus_lone": false,
@@ -105,16 +104,16 @@
                   },
                   "corners": {
                     "radii": [
-                      11,
-                      11,
-                      11,
-                      11
+                      0,
+                      0,
+                      0,
+                      0
                     ],
-                    "outside": "chrome"
+                    "outside": "background"
                   }
                 }
               },
-              "background": "chrome"
+              "background": "background"
             },
             {
               "id": "panel",
@@ -168,7 +167,7 @@
       "resizable": false
     }
   ],
-  "background": "chrome",
+  "background": "background",
   "theme": {
     "light": "omarchy",
     "dark": "omarchy"
@@ -278,5 +277,6 @@
         }
       ]
     }
-  }
+  },
+  "terminal_menu": "workspace-menu"
 }

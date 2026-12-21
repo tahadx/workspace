@@ -1,9 +1,11 @@
 // Settings and the layout's look are one system.
 //
 // The failure this guards against: the layout stated `font_size: 16`,
-// `ui_font: Geist` and `terminal_line_height: 1.15` while settings.json said
-// `1`. The layout wins in Herdr, so the Settings screen showed a value the
+// `ui_font` and `terminal_line_height: 1.15` while settings.json said another
+// value. The layout wins in Herdr, so the Settings screen showed a value the
 // window never used — a setting that lies, and a change there did nothing.
+// The intended look is Omarchy-native: both fonts are the fontconfig monospace
+// alias (the command bar keeps them synced to `omarchy font set`).
 //
 // One owner: the person's settings own fonts and terminal metrics; the layout
 // owns its geometry, theme and colours. A look field must not be stated in
@@ -61,9 +63,9 @@ if (!existsSync(settingsPath)) {
   // The look this layout is drawn for (RECIPE.md states the same values). A
   // missing one is not a crash, but it silently changes the window.
   const NEEDED = {
-    font: "JetBrains Mono",
+    font: "JetBrainsMono Nerd Font",
     font_size: 16,
-    ui_font: "Geist",
+    ui_font: "JetBrainsMono Nerd Font",
     terminal_line_height: 1.15,
   };
   for (const [key, wanted] of Object.entries(NEEDED)) {

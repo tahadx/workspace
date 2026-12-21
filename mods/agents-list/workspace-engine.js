@@ -24,6 +24,7 @@
 // and walks its own rows.
 import { View, div, image, svg } from "gpui-kit";
 import { spaces, panes, terminals, agents, run, shared, setShared, notify, keys, openOverlay, exec, home, checking } from "herdr";
+import { radius } from "./native.js";
 
 // A separator for keys that cross into shared.json. NUL is fine inside this
 // process but Herdr's shared state truncates an object key at NUL (`a\0b` reads
@@ -64,7 +65,7 @@ export function programTile(t, p, size = 22, glyph = 14) {
     ? (p.tint ? svg(p.icon).size(glyph).flex_none().text_color(plain ? t.muted : (p.color ?? t.foreground))
       : image(p.icon).w(glyph).h(glyph).flex_none())
     : null;
-  return div().size(size).flex_none().rounded(size >= 22 ? 7 : 6)
+  return div().size(size).flex_none().rounded(radius())
     .bg(known ? wash(p.tile, "2e") : wash(t.foreground, "08"))
     .border(1).border_color(known ? wash(p.tile, "3c") : wash(t.foreground, "10"))
     .flex().items_center().justify_center()
@@ -75,7 +76,7 @@ export function programTile(t, p, size = 22, glyph = 14) {
 }
 
 // A small keyboard cap, so shortcuts read as keys rather than as prose.
-export const keycap = (t, label, tone = t.muted) => div().flex_none().h(18).px(5).rounded(4)
+export const keycap = (t, label, tone = t.muted) => div().flex_none().h(18).px(5).rounded(radius())
   .bg(wash(t.foreground, "10")).border(1).border_color(wash(t.foreground, "1c"))
   .text_size(9.5).font_medium().text_color(tone).flex().items_center().child(label);
 
@@ -85,7 +86,7 @@ export const keycap = (t, label, tone = t.muted) => div().flex_none().h(18).px(5
 // wears the same badge, and `max` keeps it inside a narrow row. The text truncates
 // inside the pill, so a long tag keeps its padding and its rounded ends instead of
 // being cut off against them.
-export const placeBadge = (t, tag, kind = null, max = 130) => div().flex_none().max_w(max).pl(4).pr(5).h(17).rounded(4)
+export const placeBadge = (t, tag, kind = null, max = 130) => div().flex_none().max_w(max).pl(4).pr(5).h(17).rounded(radius())
   .bg(wash(t.foreground, "0c")).flex().items_center().gap(3)
   .when(kind === "branch", (el) => el.child(svg("mods/icons/branch.svg").size(10).flex_none().text_color(t.muted)))
   .when(kind === "repo", (el) => el.child(svg("mods/icons/folder.svg").size(10).flex_none().text_color(t.muted)))
@@ -2015,7 +2016,7 @@ export class Workspace extends View {
   // keyboard back when the dialog closes; an overlay over the sheet does not
   // need that. Both views call this, so every action asks in the same place.
   openDialog(opts) {
-    openOverlay(opts);
+    openOverlay({ frame: "none", ...opts });
   }
 
   // Hooks the views answer differently: the sheet closes before it acts; the

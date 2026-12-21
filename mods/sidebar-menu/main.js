@@ -4,6 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme, layout, run, props, closeOverlay, keys, shared, setShared } from "herdr";
+import { native, radius } from "./native.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -43,7 +44,7 @@ function binding(action) {
 
 // Theme tints and a compact key cap, matching the other redesigned mods.
 const wash = (c, a = "14") => (/^#[0-9a-fA-F]{6}$/.test(c ?? "") ? c + a : c);
-const keycap = (t, label) => div().flex_none().h(18).px(5).rounded(4)
+const keycap = (t, label) => div().flex_none().h(18).px(5).rounded(radius())
   .bg(wash(t.foreground, "0a")).border(1).border_color(wash(t.foreground, "0e"))
   .text_size(9.5).font_medium().text_color(t.dim).flex().items_center().child(label);
 
@@ -54,17 +55,18 @@ export default class LayoutMenu extends View {
   }
 
   render() {
-    const t = theme();
+    const t = native(theme());
     const left = layout()?.children?.[0]?.id === "sidebar";
     const moveKey = binding("command-bar.flip_layout") || binding("agents-list.flip_layout") || binding("footer.flip_layout");
     const move = () => { flipLayout(); closeOverlay(props()?.overlay); };
-    const row = (id, icon, label, hint, action) => h_flex().id(id).h(32).flex_none().px(8).gap(10).items_center().rounded(7)
+    const row = (id, icon, label, hint, action) => h_flex().id(id).h(32).flex_none().px(8).gap(10).items_center().rounded(radius())
       .text_color(t.muted).hover((s) => s.bg(wash(t.foreground, "0b")).text_color(t.foreground)).cursor_pointer()
       .on_click(action)
       .child(svg(`mods/icons/${icon}.svg`).size(14).flex_none())
       .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(label))
       .when(Boolean(hint), (el) => el.child(keycap(t, hint)));
-    return v_flex().id("sidebar-menu").min_w(224).p(6).gap(1).bg(t.popover).text_size(13)
+    return v_flex().id("sidebar-menu").w_full().min_w(224).p(6).gap(1).bg(t.popover)
+      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden().text_size(13)
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "enter") move();

@@ -14,6 +14,7 @@ import {
   orderedPaths, orderedPlaces, ribbonPins, agentFolders, dedupeSessions, SEP, programTile,
   placeBadge, shortcutOf
 } from "./workspace-engine.js";
+import { native, radius } from "./native.js";
 
 // Close a space once. A deleted folder and a removed checkout are noticed by
 // more than one sweep at the same moment; the first claim closes it, the rest
@@ -92,7 +93,7 @@ function gitTouched(paths, dir) {
 // it back when the dialog closes, so the list never loses the person.
 const sidebarDialog = (overlay) => {
   setShared("sidebar.dialog", Date.now());
-  openOverlay(overlay);
+  openOverlay({ frame: "none", ...overlay });
 };
 
 // Two states: the sidebar at its remembered width, or hidden. An old
@@ -219,7 +220,7 @@ function icon(p, size, color) {
 
 // A count in a quiet pill. The number should read at a glance, not disappear
 // into a row of labels.
-const countPill = (t, n, tone = null) => div().flex_none().min_w(18).h(16).px(5).rounded(5)
+const countPill = (t, n, tone = null) => div().flex_none().min_w(18).h(16).px(5).rounded(radius())
   .bg(tone ? wash(tone, "16") : wash(t.foreground, "0a"))
   .border(1).border_color(tone ? wash(tone, "24") : wash(t.foreground, "0c"))
   .text_size(10).font_medium().text_color(tone ?? t.muted).flex().items_center().justify_center().child(String(n));
@@ -232,13 +233,13 @@ const activityReadout = (t) => {
   const blocked = all.filter((a) => a.status === "blocked").length;
   const working = all.filter((a) => a.status === "working").length;
   const done = all.filter((a) => a.status === "done").length;
-  if (blocked) return div().h(20).px(7).flex_none().flex().items_center().gap(6).rounded(6)
+  if (blocked) return div().h(20).px(7).flex_none().flex().items_center().gap(6).rounded(radius())
     .bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked)
     .child(`!  ${blocked} need${blocked === 1 ? "s" : ""} you`);
   if (working) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.working)
     .child(svg("mods/icons/spinner.svg").size(11).spin(900)).child(String(working));
   if (done) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.done)
-    .child(div().size(6).rounded_full().bg(t.done)).child(String(done));
+    .child(div().size(6).rounded(radius()).bg(t.done)).child(String(done));
   return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
     .child(svg("mods/icons/circle-check.svg").size(11)).child("All clear");
 };
@@ -1421,7 +1422,7 @@ export class Sidebar extends Workspace {
           .top(Math.round(thumbY))
           .w(this.barHover ? BAR_WIDTH + 1 : BAR_WIDTH)
           .h(Math.round(thumbH))
-          .rounded_full()
+          .rounded(radius())
           // Quiet at rest, the accent's own strength under the pointer: a bar
           // that sits in the corner without asking to be looked at.
           .bg(this.barHover ? wash(t.accent, "cc") : wash(t.accent, "80")))));
@@ -1694,15 +1695,15 @@ export class Sidebar extends Workspace {
   // the shipped ones, so every dialog behind them is ours: worktrees for the
   // worktrees and the close confirmation, the app's own prompt for a rename.
   spaceMenu(s) {
-    openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "space", id: s.id } } });
+    openOverlay({ mod: "agents-list", kind: "popup", width: 234, frame: "none", props: { menu: { kind: "space", id: s.id } } });
   }
 
   agentMenu(a) {
-    openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "agent", id: a.address } } });
+    openOverlay({ mod: "agents-list", kind: "popup", width: 234, frame: "none", props: { menu: { kind: "agent", id: a.address } } });
   }
 
   checkoutMenu(path, machine) {
-    openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "checkout", id: path, machine: machine ?? null } } });
+    openOverlay({ mod: "agents-list", kind: "popup", width: 234, frame: "none", props: { menu: { kind: "checkout", id: path, machine: machine ?? null } } });
   }
 
   // The menu is a list of rows; every action closes it first, so the dialog it
@@ -1796,7 +1797,7 @@ export class Sidebar extends Workspace {
         .px(8)
         .gap(10)
         .items_center()
-        .rounded(7)
+        .rounded(radius())
         .text_color(sel ? t.foreground : t.muted)
         .when(sel, (el) => el.bg(wash(t.foreground, "0b")))
         .hover((x) => x.bg(wash(t.foreground, "0b")).text_color(t.foreground))
@@ -1806,7 +1807,8 @@ export class Sidebar extends Workspace {
         .child(div().flex_1().min_w(0).truncate().text_size(13).child(it.label));
     };
     let seen = -1;
-    return v_flex().id(menu.kind === "agent" ? "agent-menu" : "space-menu").p(6).gap(1).bg(t.popover).text_size(13)
+    return v_flex().id(menu.kind === "agent" ? "agent-menu" : "space-menu").w_full().p(6).gap(1).bg(t.popover)
+      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden().text_size(13)
       .when(Boolean(handle), (el) => el.track_focus(handle).on_key_down((e, cx) => {
         if (e.key === "escape" || e.key === "q") { close(); cx.stop_propagation(); }
         else if (e.key === "down") step(1, cx);
@@ -1865,7 +1867,7 @@ export class Sidebar extends Workspace {
       // fixed 40 px put the child left of its parent and outside the gutter.
       .pl(nest > 0 ? 9 + nest * 18 : 30)
       .pr(4)
-      .rounded(7)
+      .rounded(radius())
       .h(28)
       .flex_none()
       .gap(0)
@@ -1884,7 +1886,7 @@ export class Sidebar extends Workspace {
 
   // A header control: 28px, quiet until hovered, tinted while it holds a view.
   iconButton(t, id, icon, tip, action, size = 14, active = false) {
-    return div().id(id).size(28).flex_none().rounded(7).flex().items_center().justify_center()
+    return div().id(id).size(28).flex_none().rounded(radius()).flex().items_center().justify_center()
       .text_color(active ? t.accent : t.muted)
       .when(active, (s) => s.bg(wash(t.accent, "14")))
       .when(!active, (s) => s.hover((x) => x.bg(wash(t.foreground, "0e")).text_color(t.foreground)))
@@ -1898,11 +1900,11 @@ export class Sidebar extends Workspace {
   status(t, a, compact = false) {
     const color = t[a.status] ?? t.dim;
     if (a.status === "working") return svg("mods/icons/spinner.svg").size(11.5).mx(1).flex_none().text_color(t.accent).spin(900).tooltip("Working");
-    if (a.status === "blocked" && compact) return div().size(15).flex_none().rounded(4).bg(wash(t.blocked, "24")).text_size(10).font_bold().text_color(t.blocked).flex().items_center().justify_center().tooltip("Needs you").child("!").loop("opacity", { from: 0.62, to: 1, period: 1600 });
-    if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you").loop("opacity", { from: 0.62, to: 1, period: 1600 });
+    if (a.status === "blocked" && compact) return div().size(15).flex_none().rounded(radius()).bg(wash(t.blocked, "24")).text_size(10).font_bold().text_color(t.blocked).flex().items_center().justify_center().tooltip("Needs you").child("!").loop("opacity", { from: 0.62, to: 1, period: 1600 });
+    if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(radius()).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you").loop("opacity", { from: 0.62, to: 1, period: 1600 });
     // Idle: a ring; done: a filled dot. Both calm enough to scan past.
-    if (a.status === "idle") return div().size(6).mx(3).flex_none().rounded(3).border(1.5).border_color(t.idle ?? t.dim).tooltip("Idle");
-    return div().size(6).mx(3).flex_none().rounded(3).bg(a.status === "done" ? color : "#00000000").tooltip(a.status === "done" ? "Done" : "Unknown");
+    if (a.status === "idle") return div().size(6).mx(3).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim).tooltip("Idle");
+    return div().size(6).mx(3).flex_none().rounded(radius()).bg(a.status === "done" ? color : "#00000000").tooltip(a.status === "done" ? "Done" : "Unknown");
   }
 
   childMark(t) {
@@ -1921,7 +1923,7 @@ export class Sidebar extends Workspace {
   render(cx) {
     beginPaint();
     try {
-    const t = theme();
+    const t = native(theme());
     if (props()?.menu) return this.menuView(t, cx);
     // Alt+B leaves a token in the command bar. A copy on screen answers it on
     // this change instead of waiting for the 200 ms scan; the timer stays as the
@@ -2051,7 +2053,7 @@ export class Sidebar extends Workspace {
         .gap(3)
         .flex()
         .items_center()
-        .rounded(5)
+        .rounded(radius())
         .text_size(11)
         .text_color(open ? t.muted : (t[top] ?? t.muted))
         .cursor_pointer()
@@ -2104,7 +2106,7 @@ const when = this.since(a);
         .pr(4)
         .h(28)
         .flex_none()
-        .rounded(7)
+        .rounded(radius())
         .items_center()
         .gap(5)
         .overflow_hidden()
@@ -2126,7 +2128,7 @@ const when = this.since(a);
           .child(div().flex_1().min_w(0).max_w(full && more ? 150 : 200).truncate().text_size(13)
             .when(a.focused, (el) => el.font_medium())
             .text_color(idle ? t.muted : t.foreground).child(name))
-          .when(full && Boolean(more), el => el.child(div().flex_none().max_w(84).truncate().px(5).h(17).rounded(4)
+          .when(full && Boolean(more), el => el.child(div().flex_none().max_w(84).truncate().px(5).h(17).rounded(radius())
             .bg(wash(t.foreground, "08")).text_size(10).text_color(t.dim).flex().items_center().child(more))))
         .when(Boolean(machine), el => el.child(div().max_w(60).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
@@ -2273,14 +2275,14 @@ const when = this.since(a);
           .flex_none()
           .gap(6)
           .items_center()
-          .rounded(6)
+          .rounded(radius())
           .cursor_pointer()
           .hover((s) => s.bg(wash(t.foreground, "05")))
           .on_click((_e, cx) => {
             open ? this.folded.add(id) : this.folded.delete(id);
             cx.notify();
           })
-          .when(Boolean(tone), (el) => el.child(div().size(5).flex_none().rounded_full().bg(tone)))
+          .when(Boolean(tone), (el) => el.child(div().size(5).flex_none().rounded(radius()).bg(tone)))
           .child(div().flex_none().text_size(11).font_medium().text_color(tone ?? t.dim).child(label))
           // Open, the count is a quiet number beside the label; folded it is the
           // only thing left saying how much is inside, so it earns a pill.
@@ -2347,7 +2349,7 @@ const when = this.since(a);
           .flex_none()
           .gap(5)
           .items_center()
-          .rounded(7)
+          .rounded(radius())
           .overflow_hidden()
           .when(s.active && !focusedIn(s), (el) => el.bg(t.selected))
           .when(this.kbPaint && this.sel === id, (el) => el.bg(wash(t.accent, "26")))
@@ -2355,7 +2357,7 @@ const when = this.since(a);
           .when(!s.active, (el) => el.hover((x) => x.bg(t.hover)))
           .when(this.pressed === s.id && this.over !== s.id, (el) => el.opacity(0.45))
           .when(overHere, (el) => el.child(div()
-            .absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
+            .absolute().left(6).right(6).h(2).rounded(radius()).bg(t.accent)
             .when(from < index, (l) => l.bottom(0))
             .when(from > index, (l) => l.top(0))))
           .on_mouse_down("left", (_e, cx) => {
@@ -2446,27 +2448,27 @@ const when = this.since(a);
           .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.spaceMenu(s); })
           // The one the window shows: a spine down its edge, the way the app
           // marks the pane you are in, and a name that steps forward.
-          .when(s.active, (el) => el.child(div().absolute().left(0).top(6).bottom(6).w(2).rounded(1).bg(t.accent)))
+          .when(s.active, (el) => el.child(div().absolute().left(0).top(6).bottom(6).w(2).rounded(radius()).bg(t.accent)))
           // The branch mark is the tree mark for a worktree row: one glyph in
           // the gutter, not a glyph and an indent before the name.
           .when(tree, (el) => el.child(svg("mods/icons/branch.svg").size(12).flex_none().text_color(t.dim)))
           .when(linked, (el) => el.child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted)))
           .when(!tree && !linked, (el) => el.child(
             marks === "letter"
-              ? div().size(18).flex_none().rounded(5).bg(fill).relative()
+              ? div().size(18).flex_none().rounded(radius()).bg(fill).relative()
                 .flex().items_center().justify_center()
                 .border(1).border_color(s.active ? wash(t.accent, "66") : wash(t.foreground, "17"))
                 .text_size(10).font_semibold().text_color("#ffffff").child([...label][0]?.toUpperCase() ?? "?")
                 // Pinned is the one section not named after a state, so there the
                 // tile carries it as a bead on the corner, like a portrait's status.
                 .when(/pinned$/.test(sect) && Boolean(s.status) && s.status !== "idle", (el) => el.child(div()
-                  .absolute().right(-2).bottom(-2).size(6).flex_none().rounded_full()
+                  .absolute().right(-2).bottom(-2).size(6).flex_none().rounded(radius())
                   .bg(s.status === "working" ? t.accent : (t[s.status] ?? t.dim))
                   .border(1).border_color(t.chrome)
                   .tooltip(s.status === "blocked" ? "Needs you" : s.status === "done" ? "Done" : "Working")))
               // The same 18 px slot keeps every row's name on one line.
               : div().w(18).flex_none().flex().items_center().justify_center()
-                .child(div().size(9).flex_none().rounded(3).bg(fill))
+                .child(div().size(9).flex_none().rounded(radius()).bg(fill))
           ))
           // The name comes first and keeps its room up to 120 px; past that it
           // truncates like any other label instead of running under the counts.
@@ -2507,7 +2509,7 @@ const when = this.since(a);
             .flex()
             .items_center()
             .justify_center()
-            .rounded(5)
+            .rounded(radius())
             .hover((x) => x.bg(wash(t.foreground, "0e")))
             .on_mouse_down("left", (_e, cx) => {
               cx.stop_propagation();
@@ -2523,11 +2525,11 @@ const when = this.since(a);
           // repo, not a place of its own to keep.
           .when(!tree && !linked && hovered, (el) => el.child(div()
             .absolute().top(0).bottom(0).right(foldable ? 22 : 3)
-            .flex().items_center().rounded(5).bg(rowBg).child(div()
+            .flex().items_center().rounded(radius()).bg(rowBg).child(div()
             .id(`spin-${s.id}`)
             .size(18)
             .flex_none()
-            .rounded(5)
+            .rounded(radius())
             .flex().items_center().justify_center()
             .text_color(pin ? t.accent : t.muted)
             .when(Boolean(pin), (x) => x.bg(wash(t.accent, "14")))
@@ -2557,7 +2559,7 @@ const when = this.since(a);
           .flex_none()
           .gap(5)
           .items_center()
-          .rounded(7)
+          .rounded(radius())
           .overflow_hidden()
           .when(this.kbPaint && this.sel === `ck-${s.machine ?? ""}-${c.path}`, (x) => x.bg(wash(t.accent, "26")))
           .when(removal?.status === "removing", (x) => x.opacity(0.7))
@@ -2617,7 +2619,7 @@ const when = this.since(a);
           .flex_none()
           .gap(7)
           .items_center()
-          .rounded(7)
+          .rounded(radius())
           .overflow_hidden()
           .when(this.kbPaint && this.sel === key, (x) => x.bg(wash(t.accent, "26")))
           .hover((x) => x.bg(t.hover))
@@ -2629,13 +2631,13 @@ const when = this.since(a);
           })
           .on_click(() => this.openRow({ kind: "pin", pin: { ...p } }))
           .child(marks === "letter"
-            ? div().size(18).flex_none().rounded(5).bg(color)
+            ? div().size(18).flex_none().rounded(radius()).bg(color)
               .flex().items_center().justify_center()
               .border(1).border_color(wash(t.foreground, "17"))
               .text_size(10).font_semibold().text_color("#ffffff")
               .child([...name][0]?.toUpperCase() ?? "?")
             : div().w(18).flex_none().flex().items_center().justify_center()
-              .child(div().size(9).flex_none().rounded(3).bg(color)))
+              .child(div().size(9).flex_none().rounded(radius()).bg(color)))
           .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12)
             .text_color(wash(t.foreground, "e6")).child(name))
           .when(Boolean(g), (el) => {
@@ -2650,7 +2652,7 @@ const when = this.since(a);
           // both the press and the release, then unpin the place.
           .child(rowHovered ? div()
             .id(`spin-pin-${p.machine ?? ""}-${norm(p.folder)}`)
-            .size(18).flex_none().rounded(5).flex().items_center().justify_center()
+            .size(18).flex_none().rounded(radius()).flex().items_center().justify_center()
             .text_color(t.accent).bg(wash(t.accent, "14")).cursor_pointer()
             .hover((x) => x.bg(wash(t.foreground, "10")).text_color(t.foreground))
             .tooltip("Unpin space")
@@ -2732,7 +2734,7 @@ const when = this.since(a);
             .flex_none()
             .gap(7)
             .items_center()
-            .rounded(6)
+            .rounded(radius())
             .cursor_pointer()
             .hover((x) => x.bg(wash(t.foreground, "06")))
             .on_click((_e, cx) => {
@@ -2758,7 +2760,7 @@ const when = this.since(a);
               .id(`madd-${m ?? "local"}`)
               .size(18)
               .flex_none()
-              .rounded(4)
+              .rounded(radius())
               .flex()
               .items_center()
               .justify_center()
@@ -2766,7 +2768,7 @@ const when = this.since(a);
               .tooltip(`New space on ${m ?? "this computer"}`)
               .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); })
               .child(svg("mods/icons/plus.svg").size(11).text_color(t.muted))))
-            .child(div().size(6).flex_none().rounded(3).bg(tone))
+            .child(div().size(6).flex_none().rounded(radius()).bg(tone))
             .child(svg(`mods/icons/chevron-${open ? "down" : "right"}.svg`).size(10).flex_none().text_color(t.muted)),
           // A machine that needs a login says what to run, and copies it.
           ...(open && login ? [h_flex()
@@ -2783,7 +2785,7 @@ const when = this.since(a);
               .flex_none()
               .px(6)
               .py(2)
-              .rounded(4)
+              .rounded(radius())
               .text_size(10)
               .text_color(t.foreground)
               .bg(t.raised)
@@ -2802,7 +2804,7 @@ const when = this.since(a);
         .flex_none()
         .gap(7)
         .items_center()
-        .rounded(7)
+        .rounded(radius())
         .text_size(12)
         .text_color(t.dim)
         .hover((x) => x.bg(t.hover).text_color(t.foreground))
@@ -2940,7 +2942,7 @@ const when = this.since(a);
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "sidebar-menu", kind: "popup", width: 250 }); })
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "sidebar-menu", kind: "popup", width: 250, frame: "none" }); })
       // No top edge: the header starts at y 0 and its hairline lands on the
       // command bar's.
       .border(1)
@@ -2977,13 +2979,13 @@ const when = this.since(a);
       // state is a row like any other, so it scrolls with the rest.
       .child(this.scroller(t, rows.length === 0
         ? [v_flex().flex_none().px(20).pt(34).gap(7).items_center()
-          .child(div().size(36).rounded(10).bg(wash(t.foreground, "06")).border(1).border_color(wash(t.foreground, "0c"))
+          .child(div().size(36).rounded(radius()).bg(wash(t.foreground, "06")).border(1).border_color(wash(t.foreground, "0c"))
             .flex().items_center().justify_center()
             .child(svg("mods/icons/folder-plus.svg").size(16).text_color(t.muted)))
           .child(div().text_size(13).font_medium().text_color(t.muted).child("No spaces yet"))
           .child(div().text_size(11).text_color(wash(t.muted, "cc")).text_center()
             .child("A space is a place to work: a repo, a folder. Make one here, or find anything with Alt+F."))
-          .child(h_flex().id("empty-new-space").mt(6).h(28).px(10).gap(6).rounded(7).items_center()
+          .child(h_flex().id("empty-new-space").mt(6).h(28).px(10).gap(6).rounded(radius()).items_center()
             .bg(wash(t.accent, "16")).text_color(t.accent).cursor_pointer()
             .hover((x) => x.bg(wash(t.accent, "26")).text_color(t.foreground))
             .on_hover((over, cx) => {

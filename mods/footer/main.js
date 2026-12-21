@@ -14,6 +14,7 @@ import {
   openOverlay,
   notify,
 } from "herdr";
+import { native, radius } from "./native.js";
 
 // A theme colour with alpha, for tints over whatever is beneath.
 const wash = (c, a = "14") => (/^#[0-9a-fA-F]{6}$/.test(c ?? "") ? c + a : c);
@@ -106,6 +107,7 @@ function newWorktree() {
     kind: "dialog",
     width: 460,
     height: 170,
+    frame: "none",
     props: { space: s?.id, action: "new" },
   });
 }
@@ -202,12 +204,12 @@ export default class Status extends View {
   }
 
   button(id, icon, action, tip) {
-    const t = theme();
+    const t = native(theme());
     return div()
       .id(id)
       .size(28)
       .flex_none()
-      .rounded(8)
+      .rounded(radius())
       .flex()
       .items_center()
       .justify_center()
@@ -220,7 +222,7 @@ export default class Status extends View {
   }
 
   render() {
-    const t = theme();
+    const t = native(theme());
     const space = activeSpace();
     return (
       h_flex()
@@ -233,7 +235,7 @@ export default class Status extends View {
         .text_color(t.muted)
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          openOverlay({ mod: "sidebar-menu", kind: "popup", width: 250 });
+          openOverlay({ mod: "sidebar-menu", kind: "popup", width: 250, frame: "none" });
         })
         .child(
           h_flex()
@@ -241,7 +243,7 @@ export default class Status extends View {
             .min_w(0)
             .gap(7)
             .items_center()
-            .rounded(8)
+            .rounded(radius())
             .py(2)
             .px(3)
             .cursor_pointer()
@@ -255,7 +257,7 @@ export default class Status extends View {
               div()
                 .size(20)
                 .flex_none()
-                .rounded(8)
+                .rounded(radius())
                 .bg(wash(t.foreground, "07"))
                 .border(1)
                 .border_color(wash(t.foreground, "0c"))

@@ -16,10 +16,10 @@ hidden — there is no compact rail.
 
 Left to right:
 
-**The sidebar**, 223 px wide, `chrome` background, no divider of its own (the
+**The sidebar**, 223 px wide, `background` surface, no divider of its own (the
 window edge is its edge), not resizable by its edge — it collapses instead.
 
-- **The top row**, 46 px, `chrome` background, dragging the window: the Herdr
+- **The top row**, 46 px, `background` surface, dragging the window: the Herdr
   mark inside the search pill — "Search anything", `Alt F` at the
   right — which opens the find sheet, then one 28 px button that hides the
   sidebar. The key hint is quiet text, not a keycap. Under 240 px the label
@@ -39,7 +39,7 @@ window edge is its edge), not resizable by its edge — it collapses instead.
 - **No terminals list.** Every terminal is already on screen as a pane; the
   sidebar gives its whole height to the spaces and agents list. Files and
   Changes moved to the command bar.
-- **The footer**, 32 px, `chrome` background: a 20 px
+- **The footer**, 32 px, `background` surface: a 20 px
   monitor/server tile and the machine's name at `11.5 px` on the left, the
   command palette and a gear on the right, 28 px each.
 - **A bar of its own.** When a list outgrows its box, a 3 px `accent` thumb sits
@@ -49,13 +49,13 @@ window edge is its edge), not resizable by its edge — it collapses instead.
   thumb is the mod's. Reaching a row from the keyboard sums each row's measured
   height (`reveal`).
 
-**The command bar**, 46 px, `chrome` background,
+**The command bar**, 46 px, `background` surface,
 drags the window. Left: the space's own mark — the theme-coloured chip, or the
 lettered tile in Settings > Look — and the space's name. Then the space's
 tabs, drawn as folder tabs: 35 px tall, flush with the bar's lower edge,
-rounded at the top, the active one filled with the terminal's `background`
-(or the colour a full-screen program paints) and lifted by small feet at its
-base; inactive tabs are quiet text. A tab carries the program's tile, its live
+rounded at the top by the one Omarchy radius, the active one filled with the
+terminal's `background` (or the colour a full-screen program paints) and lifted
+by small feet at its base; inactive tabs are quiet text. A tab carries the program's tile, its live
 name, a working spinner or a blocked/done dot, an `accent` unzoom mark when
 zoomed, and a close button on the active one; the `+` after them opens the
 New-tab menu. Click selects, the wheel switches, a drag reorders, a double
@@ -75,24 +75,24 @@ space. There is no palette, new-space or sidebar button in the
 bar: the palette lives in the footer, the quiet row at the end of the list,
 with its key in dim type, creates spaces, and the hide control sits in the
 sidebar's top row (with the sidebar hidden, the bar's left edge shows the mark
-and a button that brings it back). Every colour is read from `theme()`, so the bar
-follows the Omarchy theme and both appearances.
+and a button that brings it back). Every colour is read from `theme()` through
+the mod's `native.js`, so the bar follows the Omarchy theme and both
+appearances.
 
-**The work area**, `chrome` background — the same field as the command bar — no
-top gap and 8 px side/bottom margins: the `main` block paints `chrome` and the
-active tab's every pane is an 11 px rounded card cut by the pane style's
-`corners` (outside `chrome`), `background` fill, no drawn border. Split panes are
-joined by a 1 px seam of the chrome showing through — the default's quiet
-divider, with no gutter (4/8/12 in Settings > Look only widen the seam), framed
-even when the tab has a single pane, with the sidebar's soft edge as the only
-shadow. The card meets the tab bar, its curves are cut smooth by the app, and
-the 8 px bottom strip closes the window.
+**The work area**, `background` surface — the same field as the command bar — no
+top gap and 8 px side/bottom margins: the `main` block paints `background` and the
+active tab's every pane is a flat `background` card cut by the pane style's
+`corners` (outside `background`) at the one Omarchy radius, no shadow and no
+drawn resting border. Split panes are joined by a 1 px seam of the shared
+background showing through — the default's quiet divider, with no gutter
+(4/8/12 in Settings > Look only widen the seam), framed even when the tab has a
+single pane. The card meets the tab bar, its curves are cut smooth by the app,
+and the 8 px bottom strip closes the window.
 Focus is marked without a frame: the active tab is the same `background` as the
-card, and in a split the focused pane takes a half-pixel `accent` ring that
-follows its rounded card. The ring's resting border is the same half-pixel in
-the pane's `background`, so
-gaining focus never moves or reflows the terminal, nothing dims, and a lone pane
-shows no ring at all. Terminal text sits 6 px from
+card, and in a split the focused pane takes a 1 px `accent` ring that
+follows its card's corners. The ring's resting border is the same 1 px in
+the pane's `background`, so gaining focus never moves or reflows the terminal,
+nothing dims, and a lone pane shows no ring at all. Terminal text sits 6 px from
 the top and 18 px from the side, at 1.15 line height. Every pane also carries a
 `glass-pane` header, 5000 px tall: a 32 px strip in `surface` with a hairline
 under it shows the program's tile, its
@@ -113,30 +113,44 @@ Agent activity lives on the fixed `Spaces` row in the sidebar, not in the bar.
 **Settings > Look.** The layout declares three choices of its own: **Pane gaps**
 (Off / 4 / 8 / 12, Off by default), **Space marks** (Color / Letter, Color by
 default) and **Helpers** (Show / Folded, Show by default). Off leaves the 1 px
-seam; the others widen the gap. Every pane stays an 11 px rounded card. Pane
+seam; the others widen the gap. Every pane stays a card at the one Omarchy radius. Pane
 gaps patches the pane frame's gap through the layout's `set` map; the other two
 are read live by the sidebar and its find sheet (`layoutOptions()`), so the
 marks change in both views — and in the bar's identity — without a restart, and
 a fold the person makes is kept.
 
+**Omarchy native follow.** Every mod maps `theme()` through its own `native.js`
+to Omarchy's shell control tokens: `background` surfaces, foreground over
+background at 4% (`raised`), 8% (hover/focus), 12% (hairline border), 18%
+(selected), 22% (pressed), 25% (hover edge) and 40% (control edge), plus the
+theme's `muted` and `accent`. Menus, popovers, dialogs and the find sheet open
+with `frame: "none"` and draw Omarchy's flat 1 px `accent` edge themselves,
+with no shadow, gradient or high-contrast white border; the search pill is a 4% raised control with the same 1 px `accent` edge. The command bar reads Hyprland's live `decoration:rounding` and
+publishes it as `shared("omarchy.radius")`, which every `.rounded()` and the
+pane corners use (0 squares every surface, pills and dots included), and syncs
+the `fc-match monospace` family into `settings.json`'s `font` and `ui_font` —
+the same sources `omarchy hyprland corners` and `omarchy font set` write.
+
 The whole window has no title bar; on macOS the traffic lights sit at (12, 16),
 and with the sidebar hidden the bar's left edge leaves them the same room.
 The sidebar's chrome drags the window, while its rows and buttons stop the
 press so a click stays a click. The sidebar's three parts are cut by no horizontal rule: the top row, list and
-footer share one `chrome` field. The one vertical divider between the sidebar
-and the work area is half a pixel of the theme's `border`, enough to say where
-the regions meet without drawing attention to itself.
+footer share one `background` field. The regions meet as one flat background,
+with the theme's hairline `border` available where a rule is needed.
 
 **Visual system.** The bar is 46 px with 35 px tabs, rows and controls sit on a
 4 px grid at
 28 px, and text uses only 10 / 11 / 12 / 13 px. Icons are Herdr's own set,
 copied whole into `mods/icons` from the app's `workspace-chrome`; refreshing
 them after a Herdr update is one copy, never a redraw.
-Corners are 4 px for chips, 8 px for controls and rows, 11 px for cards — the
-sidebar keeps its older, subtler 5 / 6 / 7 px radii. A space is marked by a
-colour chip by default (9 px, gently rounded, in the theme's palette); Settings
-> Look switches it to the lettered tile, whose white initials sit on its solid
-colour. Row and group counts are always the same quiet pill; the sidebar's
+Corners are one value, not a scale: Hyprland's live `decoration:rounding`,
+applied through `native.js` to every framed surface — chips, rows, controls,
+tabs, cards, menus and dialogs alike — and 0 turns every one of them square,
+status dots included. Type is one family, the fontconfig `monospace` alias
+`omarchy font set` writes (`JetBrainsMono Nerd Font` on this machine), for both
+`ui_font` and `font`. A space is marked by a colour chip by default (9 px, in
+the theme's palette); Settings > Look switches it to the lettered tile, whose
+white initials sit on its solid colour. Row and group counts are always the same quiet pill; the sidebar's
 total is quiet 10 px text beside `Spaces`. Selection is the filled focused agent
 row; the active space keeps its spine and heavier name.
 The only looping motion is the slow breath of a `Needs you` chip.
@@ -166,7 +180,7 @@ sort menu and no second list style: the sidebar draws the search sheet's tree,
 always on screen — one flat list of places,
 every space listed (the ones no agent runs in too), a worktree
 space under its checkout, and its agents nested under it. The rows are drawn the
-way Herdr's own spaces list draws them: a 9 px rounded colour chip from the
+way Herdr's own spaces list draws them: a 9 px colour chip at the one radius from the
 theme's palette (or, in Settings > Look, an 18 px tile with the space's initial),
 a branch icon for a worktree, the name as given, and right after
 it, only where it is unusual, one quiet branch badge in the find sheet's style —
@@ -361,7 +375,7 @@ and offers to make one.
   branch's, in the sheet; the sidebar row keeps the branch alone. The sheet
   draws the same row language at dialog scale: a 20 px mark, a 13 px name with
   its badges hard against it, the `↑ahead`/`↓behind` ticks at their own width,
-  and a pin/status slot at the row's end, in 36 px rows with a 9 px radius. The
+  and a pin/status slot at the row's end, in 36 px rows at the one Omarchy radius. The
   three marks are the sidebar's, not one colour reused: the row the keyboard is
   on takes the accent wash and nothing else — no border, so moving between rows
   never nudges their text; the focused agent keeps the neutral `selected` fill;
@@ -456,21 +470,21 @@ and offers to make one.
 The layout, `layouts/workspace.json` (a clone of Herdr's `main`, 0.1.14):
 
 ```
-row root                     background chrome · theme {light,dark: omarchy}
+row root                     background background · theme {light,dark: omarchy}
                              terminal_padding [6,18] · titlebar none
-                             traffic_lights [12,16]
-├─ column sidebar            223 px · min 160 · max 480 · background chrome ·
-│  │                         resizable false
+                             traffic_lights [12,16] · terminal_menu workspace-menu
+├─ column sidebar            223 px · min 160 · max 480 · background background ·
+│  │                         resizable false · no shadow
 │  ├─ block sidebar-top     mod sidebar-top · 46 px · window_drag
 │  ├─ block agents          mod agents-list · props {sidebar:true} · min 90
 │  └─ block sidebar-footer   mod footer · 32 px · window_drag
 └─ column work               resizable false
    ├─ block command-bar      mod command-bar · 46 px · window_drag
    ├─ row work-body          padding [0,8] · gap 8
-   │  ├─ block main          tab active · background chrome ·
-   │  │                      pane {gap 1, lone true, border 0.5 background,
-   │  │                      focus 0.5 accent, focus_lone false,
-   │  │                      corners 11 outside chrome,
+   │  ├─ block main          tab active · background background ·
+   │  │                      pane {gap 1, lone true, border 1 background,
+   │  │                      focus 1 accent, focus_lone false,
+   │  │                      corners 0 outside background (synced to Hyprland),
    │  │                      header glass-pane 5000 hover}
    │  └─ column panel        368 px · min 280 · max 900 · hidden
    │     └─ stack panel-body active changes
@@ -489,7 +503,10 @@ Mods, all `"place": "none"` (the layout decides where they draw):
 | `worktrees` | `{space?, folder?, machine?, action}` or `{agent}` | Dialogs: new, open, remove worktree; remove a space; stop an agent. Runs `git worktree list/add/remove` with `exec`, `spaces()`, `space.new/close`, `terminal.kill`; finds `$HOME` with `sh -c 'printf %s "$HOME"'` (PowerShell on Windows). |
 | `sidebar-menu` | overlay | The sidebar's right-click menu. `layout()`, `layout.set` (flip), `layout.resize` (collapse/expand), `keys()` for the hints. |
 | `sidebar-top` | — | The top-left row: the Herdr mark, the search pill that opens `agents-list` (`Alt+F`), and the one control that hides the sidebar. `layout()`, `layout.hide`, `shared` / `setShared` `sidebar.width`. |
-| `command-bar` | — | The 46 px bar: the current space, its folder tabs (live names, state marks, unzoom, close, drag, wheel, rename, tab menu, the `+`), and the Files/Changes panel buttons. It keeps the panel's per-space choice in `localStorage` (`panels`). Drags the window and owns the layout keys while the sidebar is hidden, relaying the sidebar-only ones. |
+| `command-bar` | — | The 46 px bar: the current space, its folder tabs (live names, state marks, unzoom, close, drag, wheel, rename, tab menu, the `+`), and the Files/Changes panel buttons. It keeps the panel's per-space choice in `localStorage` (`panels`). Drags the window and owns the layout keys while the sidebar is hidden, relaying the sidebar-only ones. Owns `command-bar.open_sheet` (Alt+F; opens the sheet with `frame: "none"`), and syncs `omarchy.radius` from Hyprland and `font`/`ui_font` from `fc-match monospace` into shared/settings live. |
+| `workspace-menu` | overlay | Personal native clone of Herdr's `menu`: tab/pane/space/terminal context menu with the flat Omarchy frame; opens `workspace-worktree`. Set as the layout's `terminal_menu`. |
+| `workspace-new-menu` | overlay | Personal native clone of Herdr's `new-menu`: the `+` tab menu, including the installed agent list; opens `workspace-worktree`. |
+| `workspace-worktree` | overlay | Personal native clone of Herdr's `worktree`: new/open/remove worktree dialogs with the flat Omarchy frame and native inputs. |
 | `glass-pane` | — | The pane header: a 30 px strip inside a pane-height transparent layer — program, folder, state, split, zoom, close. The layer runs `pane.focus` on pointer entry, so terminals follow the mouse; mod panes render nothing. |
 
 The keys are the repository's `keys.json`: `install.sh` updates its
@@ -506,8 +523,10 @@ the theme's colour; program marks come from the app's program table (`icons/`).
 No images, no fonts of our own.
 
 Settings the look assumes (the layout leaves them unset, so the Settings screen
-is the one owner): `font: "JetBrains Mono"`, `font_size: 16`, `ui_font: "Geist"`,
-`font_ligatures: false`, `terminal_line_height: 1.15`, and
+is the one owner; the command bar keeps the fonts synced to the Omarchy
+fontconfig alias): `font: "JetBrainsMono Nerd Font"`, `font_size: 16`,
+`ui_font: "JetBrainsMono Nerd Font"`, `font_ligatures: false`,
+`terminal_line_height: 1.15`, and
 `themes/omarchy.json` — the palette Omarchy writes for the current theme
 (background, foreground, selection and the 16 ANSI colours). It is generated,
 so read the file, never a copy of its hex values.
@@ -517,8 +536,15 @@ so read the file, never a copy of its hex values.
 - **Round panes with `corners`, not `radius`.** The pane style's `corners` cut
   is anti-aliased and smooth; the frame `radius` clips with a hard, aliased edge
   that reads as sharp, especially on a 1 px seam. The tab block must paint the
-  `outside` colour itself (`main` is `chrome` here) or the pane corners are
-  ignored.
+  `outside` colour itself (`main` is `background` here) or the pane corners are
+  ignored. The command bar updates the four `corners.radii` through `layout.set`
+  when Hyprland's `decoration:rounding` changes; keep the layout's authored
+  radii at 0 to match a sharp session.
+- **Native overlays open with `frame: "none"`.** Herdr's own overlay frame is
+  rounded and shadowed; the sheet, menus, new-tab menu and worktree dialogs draw
+  Omarchy's soft 1 px `accent` edge and one radius themselves. Herdr's
+  shipped mods (`menu`, `new-menu`, `worktree`, `toast`, etc.) are never edited:
+  the three native variants are personal clones in `workspace-*` folders.
 - **Ids are the contract.** `sidebar`, `agents`, `terminals`, `sidebar-footer`,
   `main`, `panel`, `panel-body`, `work-body`, `sidebar-lists` are all found by id
   from mods. Renaming one silently drops a panel or the flip half.
@@ -628,10 +654,15 @@ so read the file, never a copy of its hex values.
   is the only extra it shows. Where a shell starts is Herdr's own bookkeeping.
 - **`theme: "omarchy"` must exist.** Without `themes/omarchy.json` the window
   falls back to Herdr's own theme and the intended contrast is gone. Omarchy's
-  `omarchy-theme-set-herdr-app` rewrites that file on every theme switch.
-- **`mod.open` toggles.** `Alt+F` is `mod.open:agents-list`: with the sheet open,
-  pressing it again closes it — do not "open it again" to raise it. The layout
-  block is a second copy of the same mod, with `sidebar: true`.
+  `omarchy-theme-set-herdr-app` rewrites that file on every theme switch. The
+  command bar also follows Hyprland's live rounding and the fontconfig
+  `monospace` alias, so `omarchy hyprland corners` and `omarchy font set` reach
+  the whole window without a restart.
+- **`command-bar.open_sheet` toggles.** `Alt+F` is `command-bar.open_sheet`:
+  with the sheet open, pressing it again closes it through `search.close` — do
+  not "open it again" to raise it. It opens `agents-list` with `frame: "none"`
+  so the sheet draws Omarchy's flat border itself. The layout block is a second
+  copy of the same mod, with `sidebar: true`.
 - **No git, no worktrees.** On a folder that is not a checkout the worktree rows
   and dialogs have nothing to offer; a remote space's `git` runs over `exec`'s
   `on:` there, so a disconnected machine just leaves the dialog empty.

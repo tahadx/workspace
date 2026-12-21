@@ -63,7 +63,9 @@ disagree, stop and ask — do not pick one.
   Focus never resizes a sidebar that is already shown, and only a hidden one reopens at
   the remembered width.
 - The find sheet (`Alt+F`) exists in both states and never depends on the sidebar being
-  visible or focused.
+  visible or focused. `Alt+F` runs `command-bar.open_sheet`, which opens the sheet without
+  Herdr's rounded, shadowed frame so the mod draws Omarchy's flat, soft 1 px
+  `accent` edge itself; the sidebar pill and the hidden bar's mark run the same command.
 
 ## One list, two views
 
@@ -205,13 +207,23 @@ disagree, stop and ask — do not pick one.
 - The layout's own live choices are **Pane gaps** (Off / 4 / 8 / 12, Off by default),
   **Space marks** (Color / Letter, Color by default) and **Helpers** (Show / Folded, Show
   by default). No choice may be honoured in one view only; mods read `layoutOptions()`.
-- Every pane is an 11 px rounded card separated by the 1 px `chrome` seam. Focus is a
-  half-pixel `accent` ring on the focused card, following its corners. The resting border is
-  the same width in the pane background, so focus never moves text, nothing dims, and a
-  lone pane has no ring.
-- Read colours from `theme()`, write sizes in px at **zoom 1**, and take fonts and terminal
-  metrics from settings. Never hardcode a font family, a hex colour or a window-pixel size
-  that assumes the current zoom.
+- **Omarchy native chrome.** Every surface sits on the theme's `background`; controls use
+  the shell's foreground-over-background shades (4% resting fill, 8% hover/focus, 12%
+  hairline, 18% selected, 22% pressed, 25% hover edge, 40% control edge). Menus, popovers,
+  dialogs and the find sheet are flat `background` with a soft 1 px `accent` edge and no
+  shadow; tooltips use a 4% fill and the same 1 px `accent` edge. Every framed surface takes the one
+  radius published by the command bar as `shared("omarchy.radius")`, read live from
+  Hyprland's `decoration:rounding` (0 squares everything, dots and pills included); the
+  command bar also syncs the fontconfig `monospace` alias into `settings.json`'s `font` and
+  `ui_font`. Overlays open with `frame: "none"` and draw their own flat frame.
+- Every pane is a flat `background` card cut by the one Omarchy radius and separated by
+  the 1 px seam. Focus is a 1 px `accent` ring on the focused card, following its corners.
+  The resting border is the same 1 px in the pane background, so focus never moves text,
+  nothing dims, and a lone pane has no ring.
+- Read colours from `theme()` through each mod's `native.js`, write sizes in px at
+  **zoom 1**, and take fonts and terminal metrics from settings. Never hardcode a font
+  family, a hex colour, a corner radius or a window-pixel size that assumes the current
+  zoom.
 - **A value has one owner.** Fonts and terminal metrics belong to `settings.json`, so the
   layout leaves those fields unset and the Settings screen can change the window. The
   layout owns geometry, theme and colours.
@@ -272,6 +284,8 @@ disagree, stop and ask — do not pick one.
 | Sidebar drawing and keyboard | `mods/agents-list/sidebar.js` |
 | Find sheet drawing and keyboard | `mods/agents-list/palette.js` |
 | Sidebar visibility and control | `mods/sidebar-top/main.js` (hide), `mods/command-bar/main.js` (restore) |
+| Native chrome, Hyprland corners and font sync | `mods/*/native.js`, `mods/command-bar/main.js` (`syncOmarchy`, `open_sheet`) |
+| Native menus, new-tab menu and worktree dialog | `mods/workspace-menu/`, `mods/workspace-new-menu/`, `mods/workspace-worktree/` |
 | Hover-to-focus and pane header | `mods/glass-pane/main.js` |
 | Settings and look | `settings.json`, the layout's look fields, `themes/` |
 | Bindings | `keys.json`, `docs/bindings.md` |

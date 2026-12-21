@@ -2,11 +2,12 @@
 // surfaces on hover with the program, its place, its state and its controls.
 // The root stays pane-sized and transparent so focus still follows the pointer
 // (the job the old hoverfocus mod did); only the 30px strip at the top draws.
-// Every colour comes from theme(), so the strip follows the Omarchy theme.
+// Colours go through Omarchy's native chrome, so the strip follows the theme.
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home, window } from "herdr";
+import { native, radius } from "./native.js";
 
 // A theme colour with alpha, for the blocked chip's tint over the pane.
 const wash = (c, a = "14") => (/^#[0-9a-fA-F]{6}$/.test(c ?? "") ? c + a : c);
@@ -15,7 +16,7 @@ function programIcon(p, size, color) {
   if (!p?.icon) return null;
   return p.tint
     ? svg(p.icon).size(size).flex_none().text_color(color)
-    : image(p.icon).w(size).h(size).flex_none().rounded(4);
+    : image(p.icon).w(size).h(size).flex_none().rounded(radius());
 }
 
 function folder(cwd) {
@@ -45,7 +46,7 @@ export default class GlassPane extends View {
       .flex()
       .items_center()
       .justify_center()
-      .rounded(8)
+      .rounded(radius())
       .text_color(t.dim)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .tooltip(name)
@@ -58,7 +59,7 @@ export default class GlassPane extends View {
   }
 
   render(cx) {
-    const t = theme();
+    const t = native(theme());
     const p = this.me();
     // Mod panes have no terminal; leave them completely alone.
     if (!p?.terminal) return div();
@@ -88,7 +89,7 @@ export default class GlassPane extends View {
           .px(10)
           .gap(9)
           .items_center()
-          .rounded_t(12)
+          .rounded_t(radius())
           .bg(t.surface)
           .border_b(1)
           .border_color(t.border)
@@ -106,8 +107,8 @@ export default class GlassPane extends View {
           .when(st === "working", (el) =>
             el.child(svg("mods/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
           .when(st === "blocked", (el) =>
-            el.child(div().flex_none().px(7).h(20).flex().items_center().rounded(8).bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked).child("Needs you").loop("opacity", { from: 0.62, to: 1, period: 1600 })))
-          .when(st === "done", (el) => el.child(div().size(7).flex_none().rounded_full().bg(t.done)))
+            el.child(div().flex_none().px(7).h(20).flex().items_center().rounded(radius()).bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked).child("Needs you").loop("opacity", { from: 0.62, to: 1, period: 1600 })))
+          .when(st === "done", (el) => el.child(div().size(7).flex_none().rounded(radius()).bg(t.done)))
           .child(this.button(t, `gs-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
           .child(this.button(t, `gs-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))
           .child(this.button(t, `gs-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }))

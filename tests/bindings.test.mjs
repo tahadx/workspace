@@ -74,7 +74,7 @@ check("install.sh keeps no copy of the bindings itself",
 // layout promises have to be in its own section, or the install never applies
 // them. Alt+F and the tab/space numbering are the ones that were left behind.
 check("the layout section carries the search key",
-  keys["layout:workspace"]?.["alt-f"] === "mod.open:agents-list",
+  keys["layout:workspace"]?.["alt-f"] === "command-bar.open_sheet",
   "alt-f would only be a global key, which install.sh must not overwrite");
 check("the layout section carries its tab and space numbers",
   keys["layout:workspace"]?.["alt-1"] === "tab.select:1"

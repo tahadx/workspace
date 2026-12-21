@@ -100,7 +100,7 @@ cd workspace
 herdr-app do layout.switch --name workspace
 ```
 
-`install.sh` copies the layout, its eight mods and its theme into
+`install.sh` copies the layout, its eleven mods and its theme into
 `~/.config/herdr-app`, then merges this layout's keys into `keys.json`, adding
 only the bindings your file is missing. `HERDR_APP_HOME` installs elsewhere.
 
@@ -117,7 +117,11 @@ the command bar, so they keep working while it is hidden. Every binding is in
 pointing the layout's `theme` at a name in `themes/`. Omarchy rewrites that file
 from your current theme on every theme switch, so a local diff after switching
 is expected: the committed copy is the default for users without the Omarchy
-integration, and everyone else's is generated on their own machine.
+integration, and everyone else's is generated on their own machine. The chrome
+follows Omarchy natively: the shell's 4/8/12/18/22/25/40% control shades and
+soft 1 px accent-edged flat menus, Hyprland's live corner rounding (0 makes
+every surface square), and the fontconfig `monospace` alias `omarchy font set`
+writes for both UI and terminals.
 
 ## More
 

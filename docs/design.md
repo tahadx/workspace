@@ -1,50 +1,74 @@
 ---
 version: alpha
 name: Workspace
-description: "A keyboard-driven Herdr window with quiet chrome, one command bar, and a focused terminal card."
+description: "A keyboard-driven Herdr window that follows Omarchy's native chrome: the theme palette, the shell's control shades, Hyprland corners and the monospace font."
 colors:
-  background: "#142620"
-  foreground: "#dfede5"
-  selection: "#2b5147"
-  cursor: "#f0faf4"
-  accent: "#8bcbb1"
-  accent-foreground: "#142620"
-  solid: "#8bcbb1"
-  solid-foreground: "#142620"
+  background: "#201c16"
+  foreground: "#ebddc0"
+  selection: "#414d34"
+  cursor: "#fff4d9"
+  accent: "#eab869"
+  accent-foreground: "#201c16"
+  raised: "#28241d"
+  hover: "#302b24"
+  border: "#38332a"
+  selected: "#453f35"
+  muted: "#958770"
+  edge: "#71695a"
 typography:
-  sans:
-    fontFamily: Geist
+  ui:
+    fontFamily: JetBrainsMono Nerd Font
     fontSize: 13px
-  mono:
-    fontFamily: JetBrains Mono
-    fontSize: 15px
+  terminal:
+    fontFamily: JetBrainsMono Nerd Font
+    fontSize: 16px
 rounded:
-  chip: 4px
-  control: 8px
-  card: 11px
+  base: 0px
 ---
 
 ## Overview
 
 An Operate surface: the window is a place to work, not a showcase. Its chrome
-is quiet and its information is dense but scannable. Expression is spent on
-precise detail — one hairline, one accent, one status mark — never on
+is quiet and its information is dense but scannable. It is drawn as a native
+Omarchy application, the way T3 Code follows the shell: the active Omarchy
+theme supplies the palette, the shell's control tokens supply every fill and
+edge, Hyprland's live rounding supplies the one corner radius, and the
+fontconfig `monospace` alias supplies the font. Expression is spent on exact
+state — one hairline or frame, one accent, one status mark — never on
 decoration.
 
 ## Colors
 
-Every mod reads its colours from `theme()`, so the chrome follows the Omarchy
-theme instead of carrying its own palette. The accent marks the pane with the
-keyboard, the active row's spine, the working state, and the translucent wash on
-the row the keyboard is on; it is never an opaque surface. Space marks and
-program tiles are the only saturated fills: a colour chip by default, or a tile
-whose initials stay white on the solid colour, chosen in Settings.
+Every mod reads the active palette through `theme()` and maps it into Omarchy's
+native chrome (one `native.js` in each mod). Surfaces — window, sidebar,
+command bar, work area, panes, menus and sheets — sit on `background`. Foreground
+over background supplies the shell's control shades: `raised` at 4%, `hover` and
+focus at 8%, the hairline `border` at 12%, selected at 18%, pressed at 22%, the
+hover edge at 25% and the control edge at 40%. `muted` is the palette's muted
+stop and `dim` is a 44% foreground mix. Text selection is the theme's
+`selection` with the bright foreground.
+
+`accent` marks focus, the active place's spine, the keyboard row's wash, the
+working state and the focused split's ring; it is never an opaque surface.
+Menus, popovers, dialogs and the find sheet are flat `background` framed with a
+soft 1 px `accent` edge, and tooltips are a 4% raised fill with the same 1 px
+`accent` edge. There are no shadows, gradients or translucent chrome. Space marks and
+program tiles are the only saturated fills — a colour chip by default, or a
+tile whose initials stay white on the solid colour, chosen in Settings — and
+they keep their identity colours from the theme or program table.
+
+Space marks, program tiles and status colours follow the theme palette;
+`working`, `blocked`, `done` and `idle` are the theme's own semantic colours,
+never a second accent.
 
 ## Typography
 
-The UI font carries labels and rows; the mono face carries terminals and data.
-Control labels and counts stay in the UI font's small scale, which is recorded
-in `RECIPE.md`. Weight, not size, separates an active row from the rest; the row
+One family carries the whole window: the monospace family the fontconfig alias
+`omarchy font set` writes. The command bar syncs `font` and `ui_font` in
+`settings.json` from `fc-match monospace`, so changing the Omarchy font lands in
+the UI and terminals together. There is no sans face of its own. Control labels
+and counts stay in the UI font's small scale, recorded in `RECIPE.md`; weight,
+not a second family or size, separates an active row from the rest. The row
 under the keyboard is separated by its wash, never by weight.
 
 ## Layout
@@ -67,25 +91,33 @@ list kept in view, never a second copy of it.
 
 ## Elevation & Depth
 
-A half-pixel, low-alpha hairline and a soft shadow are the whole depth language.
-Focus is carried by the active tab, and inside a split by a half-pixel `accent`
-ring on the focused pane. Every pane is an 11 px rounded card cut smoothly by
-the app, and the ring follows that curve. Its resting border is the same half-pixel in the pane's
-background, so gaining focus never moves or reflows the text, and nothing dims.
-Split panes are joined by a 1 px seam where the `chrome` field shows through —
-the default's divider, never a gutter. Hairlines are either the
-theme's `border` (the sidebar/work divider) or a low-alpha foreground wash (the
-find sheet's section rules), so they stay quiet on every surface. A selected row is a wash, never a border:
-changing the selection must not move the row's text by a pixel.
+Flatness is the native depth language. There are no soft shadows, blur or
+gradients: depth is carried by the shell's 4/8/12/18/22/40% foreground mixes
+and by soft 1 px `accent` edges on controls, menus, popovers, dialogs and the
+find sheet, with 12% foreground hairlines for rules. Never a high-contrast white
+frame. Every overlay opens without Herdr's own rounded, shadowed frame so
+the mod draws that flat soft edge itself. Focus is carried by the active tab,
+and inside a split by a 1 px `accent` ring on the focused pane. Every pane's
+corners follow the one Omarchy radius, and the ring follows that curve. Its
+resting border is the same 1 px in the pane's background, so gaining focus
+never moves or reflows the text, and nothing dims. Split panes are joined by a
+1 px seam where the shared background shows through. A selected row is a wash,
+never a border: changing the selection must not move the row's text by a pixel.
 
 ## Shapes
 
-Corners follow the `rounded` roles: chips, then controls and rows, then cards.
-The sidebar keeps 7 px corners and its older, subtler geometry; the find sheet
-uses 9 px corners, 36 px space/agent rows and a 20 px mark. Both share one 18 px child
-step: a worktree or checkout row uses its branch mark as the tree mark, and an
-agent row carries the quiet `↳`. Icons are Herdr's own set, drawn and never font glyphs,
-copied whole from the app so a refresh after a Herdr update is one copy.
+Corners follow one source, not a scale: Hyprland's live
+`decoration:rounding`, read by the command bar and published as
+`shared("omarchy.radius")` just as Omarchy's T3 Code stylesheet follows it.
+Every framed surface — controls, rows, tabs, chips, keycaps, menus, dialogs,
+the find sheet and pane cards — takes that one radius. When the rounding is 0,
+every surface is square, including pills and status dots; when it is N, the
+same N rounds them all and small dots clamp to circles. The sidebar keeps its
+two states at its remembered width; the find sheet uses 36 px space/agent rows
+and a 20 px mark. Both share one 18 px child step: a worktree or checkout row
+uses its branch mark as the tree mark, and an agent row carries the quiet `↳`.
+Icons are Herdr's own set, drawn and never font glyphs, copied whole from the
+app so a refresh after a Herdr update is one copy.
 
 ## Do's and Don'ts
 
@@ -107,5 +139,13 @@ copied whole from the app so a refresh after a Herdr update is one copy.
   preferring Ctrl when both Ctrl and Alt are bound.
 - Do keep the sidebar's two states — shown at its remembered width, or hidden —
   reachable from one control and from the same key.
-- Don't add floating tabs, a second accent, a selected-row border, or looping
-  motion beyond the slow breath of a `Needs you` chip.
+- Do keep every colour on `theme()` and the shell's 4/8/12/18/22/25/40% mixes,
+  every framed surface on the one Omarchy radius, and every popup on its flat
+  1 px `accent` edge with no shadow — never a high-contrast white border.
+- Do let the Omarchy theme, `omarchy font set` and Hyprland's corners land
+  live: the shell and T3 Code already follow them, and this window must too.
+- Don't add floating tabs, a second accent, a selected-row border, a second
+  font, hardcoded radii or colours, shadows, gradients, or looping motion
+  beyond the slow breath of a `Needs you` chip.
+- Don't edit `themes/omarchy.json` or Herdr's shipped mods; Omarchy and Herdr
+  rewrite them, and this layout owns its copies.

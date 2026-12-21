@@ -68,7 +68,7 @@ try {
   check("install.sh copies every mod the layout names", missing.length === 0, missing.join(", "));
 
   check("Alt+F is installed in the layout's own section",
-    layout["alt-f"] === "mod.open:agents-list", JSON.stringify(layout["alt-f"]));
+    layout["alt-f"] === "command-bar.open_sheet", JSON.stringify(layout["alt-f"]));
   check("the tab and space numbers are installed",
     layout["alt-1"] === "tab.select:1" && layout["ctrl-1"] === "space.select:1");
   check("the walk is installed on the always-mounted command bar",
@@ -107,7 +107,7 @@ try {
   check("a fresh install seeds the terminal map",
     keys.terminal?.["ctrl-shift-c"] === "terminal.copy");
   check("a fresh install still has the layout's own keys",
-    keys["layout:workspace"]?.["alt-f"] === "mod.open:agents-list");
+    keys["layout:workspace"]?.["alt-f"] === "command-bar.open_sheet");
 } finally {
   rmSync(empty, { recursive: true, force: true });
 }

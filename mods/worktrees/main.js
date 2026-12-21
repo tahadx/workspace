@@ -4,6 +4,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, agents, exec, home, setShared, shared, layout, window, notify, readTextFile, appHome } from "herdr";
+import { native, radius } from "./native.js";
 
 const wash = (c, a = "14") => (/^#[0-9a-fA-F]{6}$/.test(c ?? "") ? c + a : c);
 
@@ -123,7 +124,7 @@ const forgetCheckout = (path) => {
   return true;
 };
 
-const keycap = (t, label) => div().flex_none().h(18).px(5).rounded(4)
+const keycap = (t, label) => div().flex_none().h(18).px(5).rounded(radius())
   .bg(wash(t.foreground, "0a")).border(1).border_color(wash(t.foreground, "0e"))
   .text_size(9.5).font_medium().text_color(t.dim).flex().items_center().child(label);
 
@@ -630,7 +631,7 @@ export default class Worktree extends View {
         .h(46)
         .px(10)
         .justify_center()
-        .rounded(8)
+        .rounded(radius())
         .cursor_pointer()
         .when(on, (el) => el.bg(wash(t.accent, "16")))
         .when(!on, (el) => el.hover((s) => s.bg(wash(t.foreground, "0b"))))
@@ -641,7 +642,7 @@ export default class Worktree extends View {
             .items_center()
             .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.foreground).child(c.branch ?? "detached"))
             .when(c.main, (el) => el.child(div().flex_none().text_size(9.5).text_color(t.dim).child("main checkout")))
-            .when(Boolean(there), (el) => el.child(div().flex_none().px(5).h(16).rounded(4).bg(wash(t.accent, "18")).text_size(9.5).text_color(t.accent).flex().items_center().child("open")))
+            .when(Boolean(there), (el) => el.child(div().flex_none().px(5).h(16).rounded(radius()).bg(wash(t.accent, "18")).text_size(9.5).text_color(t.accent).flex().items_center().child("open")))
             .when(!there && c.at > 0, (el) => el.child(div().flex_none().text_size(9.5).text_color(t.dim).child(ago(c.at)))),
         )
         .child(div().truncate().text_size(10).text_color(t.dim).child(tilde(c.path, this.userHome ?? "")));
@@ -655,9 +656,10 @@ export default class Worktree extends View {
       .p(18)
       .gap(11)
       .bg(t.popover)
+      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
       .text_size(13)
       .child(h_flex().gap(9).items_center()
-        .child(div().size(26).flex_none().rounded(8).bg(wash(t.accent, "16")).flex().items_center().justify_center()
+        .child(div().size(26).flex_none().rounded(radius()).bg(wash(t.accent, "16")).flex().items_center().justify_center()
           .child(svg("mods/icons/branch.svg").size(14).text_color(t.accent)))
         .child(v_flex().flex_1().min_w(0).gap(1)
           .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(`Open worktree${r ? ` of ${r.name}` : ""}`))
@@ -666,8 +668,8 @@ export default class Worktree extends View {
       .when(r === null, (el) => el.child(div().text_color(t.muted).child(`${this.folder ? tilde(this.folder, this.userHome ?? "") : "This folder"} is not in a git repository.`)))
       .when(Boolean(r && this.list), (el) =>
         el
-          .child(Input.new(this.input).h(34).px(11).items_center().rounded(8)
-            .border(1).border_color(this.inputFocused ? wash(t.accent, "88") : wash(t.border, "88")).bg(t.background).text_color(t.foreground))
+          .child(Input.new(this.input).h(34).px(11).items_center().rounded(radius())
+            .border(1).border_color(this.inputFocused ? t.accent : t.accent).bg(t.background).text_color(t.foreground))
           .child(
             div()
               .relative()
@@ -706,9 +708,10 @@ export default class Worktree extends View {
       .p(18)
       .gap(10)
       .bg(t.popover)
+      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
       .text_size(12.5)
       .child(h_flex().gap(9).items_center()
-        .child(div().size(26).flex_none().rounded(8).bg(wash(t.blocked, "16")).flex().items_center().justify_center()
+        .child(div().size(26).flex_none().rounded(radius()).bg(wash(t.blocked, "16")).flex().items_center().justify_center()
           .child(svg("mods/icons/x.svg").size(13).text_color(t.blocked)))
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_size(13.5).text_color(t.foreground).child(`Stop agent ${name}?`)))
       .child(div().text_size(11.5).text_color(t.muted).child(state))
@@ -725,7 +728,7 @@ export default class Worktree extends View {
   }
 
   render(cx) {
-    const t = theme();
+    const t = native(theme());
     if (props()?.agent) return this.renderStop(t);
     if (this.opening) return this.renderOpen(t);
     const remove = props()?.action === "remove";
@@ -778,29 +781,30 @@ export default class Worktree extends View {
       .p(18)
       .gap(10)
       .bg(t.popover)
+      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
       .text_size(12.5)
       .child(h_flex().gap(9).items_center()
-        .child(div().size(26).flex_none().rounded(8)
+        .child(div().size(26).flex_none().rounded(radius())
           .bg(warn ? wash(t.blocked, "16") : wash(t.accent, "16")).flex().items_center().justify_center()
           .child(svg("mods/icons/branch.svg").size(14).text_color(warn ? t.blocked : t.accent)))
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_size(13.5).text_color(t.foreground).child(title)))
       .child(div().text_size(11.5).text_color(t.muted).child(this.detail || detail))
-      .when(remove && this.dirty, (el) => el.child(div().px(8).py(6).rounded(6).bg(wash(t.blocked, "12")).text_size(10.5).text_color(t.blocked).child("It has uncommitted changes: they will be lost.")))
-      .when(remove && this.unpushed.length > 0, (el) => el.child(div().px(8).py(6).rounded(6).bg(wash(t.blocked, "12")).text_size(10.5).text_color(t.blocked).child(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`)))
+      .when(remove && this.dirty, (el) => el.child(div().px(8).py(6).rounded(radius()).bg(wash(t.blocked, "12")).text_size(10.5).text_color(t.blocked).child("It has uncommitted changes: they will be lost.")))
+      .when(remove && this.unpushed.length > 0, (el) => el.child(div().px(8).py(6).rounded(radius()).bg(wash(t.blocked, "12")).text_size(10.5).text_color(t.blocked).child(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`)))
       .when(!remove && !closeSpace && !blocked, (el) =>
         el.child(
           Input.new(this.input)
             .h(34)
             .px(11)
             .items_center()
-            .rounded(8)
+            .rounded(radius())
             .border(1)
-            .border_color(this.inputFocused ? wash(t.accent, "88") : wash(t.border, "88"))
+            .border_color(this.inputFocused ? t.accent : t.accent)
             .bg(t.background)
             .text_color(t.foreground),
         ),
       )
-      .when(Boolean(this.error), (el) => el.child(div().px(8).py(6).rounded(6).bg(wash(t.blocked, "12")).text_size(10.5).text_color(t.blocked).child(this.error)))
+      .when(Boolean(this.error), (el) => el.child(div().px(8).py(6).rounded(radius()).bg(wash(t.blocked, "12")).text_size(10.5).text_color(t.blocked).child(this.error)))
       .child(div().flex_1())
       .child(
         h_flex()

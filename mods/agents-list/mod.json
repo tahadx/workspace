@@ -8,6 +8,7 @@
   "overlay": {
     "kind": "dialog",
     "width": 720,
-    "height": 560
+    "height": 560,
+    "frame": "none"
   }
 }

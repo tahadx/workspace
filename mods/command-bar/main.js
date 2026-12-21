@@ -3,11 +3,13 @@
 // sidebar is shown; with the sidebar hidden this bar carries the mark that
 // opens it. Agent state lives on the sidebar's Spaces row; with the sidebar
 // hidden the bar carries the same live agents as a compact presence rail.
-// Every colour is read from theme(), so this follows the Omarchy theme.
+// Every colour goes through Omarchy's native chrome (native.js), so this
+// follows the active theme, its corners and its font.
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, agents, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand } from "herdr";
+import { spaces, panes, agents, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand, exec, checking, readTextFile, writeTextFile, appHome } from "herdr";
+import { native, radius } from "./native.js";
 
 // The palette and the sidebar both resolve a place's stored colour through
 // this table (workspace-engine.js's MARK), not through theme().ansiN — keep
@@ -243,6 +245,50 @@ function relay(command) {
   return n;
 }
 
+// The find sheet opens without Herdr's rounded, shadowed frame: the sheet
+// draws Omarchy's own flat 2px foreground border over the theme background.
+// Alt+F and every mark run this through the always-mounted bar, so it toggles
+// the same way mod.open did.
+function toggleSheet() {
+  if (shared("search.open")) { setShared("search.close", Date.now()); return; }
+  openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
+}
+
+// Omarchy native follow: Hyprland's live rounding gives every surface its one
+// corner radius, and fontconfig's monospace alias gives the window its font.
+// Both are read from the same sources the Omarchy shell and T3 Code follow, so
+// `omarchy hyprland corners` and `omarchy font set` land here too.
+async function syncOmarchy() {
+  if (checking() || !window()?.visible) return;
+  try {
+    const res = await exec("hyprctl", ["-j", "getoption", "decoration:rounding"], { timeout: 4000 });
+    const parsed = JSON.parse(res?.stdout ?? "");
+    const next = Number.isInteger(parsed?.int) && parsed.int >= 0 ? parsed.int : 0;
+    if (shared("omarchy.radius") !== next) setShared("omarchy.radius", next);
+    const pane = find(layout(), "main")?.content?.pane;
+    const radii = pane?.corners?.radii;
+    if (Array.isArray(radii) && radii.length === 4 && radii.some((v) => v !== next)) {
+      const tree = JSON.parse(JSON.stringify(layout() ?? {}));
+      const target = find(tree, "main")?.content?.pane;
+      if (target?.corners) {
+        target.corners.radii = [next, next, next, next];
+        run("layout.set", { layout: tree });
+      }
+    }
+  } catch {}
+  try {
+    const res = await exec("fc-match", ["-f", "%{family}", "monospace"], { timeout: 4000 });
+    const family = (res?.stdout ?? "").split(",")[0].trim();
+    if (!family) return;
+    const path = appHome() + "/settings.json";
+    const raw = await readTextFile(path);
+    if (!raw) return;
+    const doc = JSON.parse(raw);
+    if (doc.font === family && doc.ui_font === family) return;
+    await writeTextFile(path, JSON.stringify({ ...doc, font: family, ui_font: family }, null, 2) + "\n", raw);
+  } catch {}
+}
+
 
 export default class CommandBar extends View {
   init(_props, cx) {
@@ -285,6 +331,10 @@ export default class CommandBar extends View {
           const c = await nextCommand();
           if (c === "cycle_sidebar") {
             toggleSidebar();
+            cx.notify();
+          }
+          if (c === "open_sheet") {
+            toggleSheet();
             cx.notify();
           }
           // Alt+B always asks for the list. Open a folded sidebar in this same
@@ -408,6 +458,10 @@ export default class CommandBar extends View {
       .min_h(0)
       .p(5)
       .bg(t.popover)
+      .border(1)
+      .border_color(t.accent)
+      .rounded(radius())
+      .overflow_hidden()
       .text_size(12)
       .when(scrolls, (el) => el.h(410).overflow_y_scrollbar().mode("hover").track_scroll(this.agentMenu.scroll))
       .on_key_down((e, cx) => {
@@ -441,7 +495,7 @@ export default class CommandBar extends View {
           .h(31)
           .px(8)
           .gap(8)
-          .rounded(7)
+          .rounded(radius())
           .items_center()
           .flex_none()
           .when(i === this.agentMenu.at, (el) => el.bg(t.selected))
@@ -457,12 +511,12 @@ export default class CommandBar extends View {
           .on_mouse_down("right", (_e, cx) => {
             cx.stop_propagation();
             close();
-            openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "agent", id: a.address } } });
+            openOverlay({ mod: "agents-list", kind: "popup", width: 234, frame: "none", props: { menu: { kind: "agent", id: a.address } } });
           })
           .child(marks === "letter"
-            ? div().size(16).flex_none().rounded(5).bg(fill).flex().items_center().justify_center()
+            ? div().size(16).flex_none().rounded(radius()).bg(fill).flex().items_center().justify_center()
               .text_size(9).font_bold().text_color("#ffffff").child(initial)
-            : div().size(7).flex_none().rounded(2).bg(fill))
+            : div().size(7).flex_none().rounded(radius()).bg(fill))
           .child(h_flex().flex_1().min_w(0).gap(7).items_center()
             .child(div().flex_1().min_w(0).truncate().text_size(12)
               .when(a.focused, (el) => el.font_medium())
@@ -479,7 +533,8 @@ export default class CommandBar extends View {
     const allPanes = panes();
     const tabs = (spaces().find((s) => s.active)?.tabs ?? []).filter((tab) => this.hiddenMenu.ids.includes(tab.id));
     const pick = (tab) => { close(); run("tab.select", { id: tab.id }); };
-    return v_flex().id("hidden-tabs").track_focus(this.hiddenMenu.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
+    return v_flex().id("hidden-tabs").track_focus(this.hiddenMenu.focus).w_full().min_h(0).p(5).bg(t.popover)
+      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden().text_size(12.8)
       .when(tabs.length > 9, (el) => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.hiddenMenu.scroll))
       .on_key_down((e, cx) => {
         if (e.key === "escape") close();
@@ -494,13 +549,13 @@ export default class CommandBar extends View {
       .children(tabs.map((tab, i) => {
         const lead = allPanes.find((p) => p.tab === tab.id && p.program?.agent) ?? allPanes.find((p) => p.tab === tab.id);
         const program = lead?.program;
-        return h_flex().id(`hidden-tab-${tab.id}`).h(31).px(8).gap(9).rounded(7).items_center().flex_none()
+        return h_flex().id(`hidden-tab-${tab.id}`).h(31).px(8).gap(9).rounded(radius()).items_center().flex_none()
           .text_color(t.foreground).when(i === this.hiddenMenu.at, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).cursor_pointer()
           .on_click(() => pick(tab))
           .child(div().size(14).flex_none().when(Boolean(program?.icon), (el) => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14))))
           .child(div().flex_1().min_w(0).truncate().child(tabLabel(tab, lead)))
           .when(tab.status === "working", (el) => el.child(svg("mods/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-          .when(tab.status === "blocked" || tab.status === "done", (el) => el.child(div().size(6).flex_none().rounded(3).bg(t[tab.status])));
+          .when(tab.status === "blocked" || tab.status === "done", (el) => el.child(div().size(6).flex_none().rounded(radius()).bg(t[tab.status])));
       }));
   }
 
@@ -533,7 +588,7 @@ export default class CommandBar extends View {
   }
 
   button(id, label, action, tip) {
-    const t = theme();
+    const t = native(theme());
     return div()
       .id(id)
       .h(28)
@@ -542,7 +597,7 @@ export default class CommandBar extends View {
       .flex()
       .items_center()
       .gap(6)
-      .rounded(8)
+      .rounded(radius())
       .text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .when(tip, (el) => el.tooltip(tip))
@@ -582,14 +637,14 @@ export default class CommandBar extends View {
       return svg("mods/icons/spinner.svg").size(9).flex_none().text_color(t.working).spin(900).tooltip("Working");
     }
     if (a.status === "blocked") {
-      return div().size(12).flex_none().rounded(4).bg(wash(t.blocked, "24"))
+      return div().size(12).flex_none().rounded(radius()).bg(wash(t.blocked, "24"))
         .text_size(8.5).font_bold().text_color(t.blocked).flex().items_center().justify_center()
         .tooltip("Needs you").loop("opacity", { from: 0.6, to: 1, period: 1600 }).child("!");
     }
     if (a.status === "done") {
-      return div().size(6).flex_none().rounded_full().bg(t.done).tooltip("Finished");
+      return div().size(6).flex_none().rounded(radius()).bg(t.done).tooltip("Finished");
     }
-    return div().size(6).flex_none().rounded_full().border(1.5).border_color(t.idle ?? t.dim).opacity(0.75).tooltip("Idle");
+    return div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim).opacity(0.75).tooltip("Idle");
   }
 
   // One agent, one chip: its space's own mark and name, its program, then its
@@ -615,7 +670,7 @@ export default class CommandBar extends View {
       .px(5)
       .gap(3)
       .flex_none()
-      .rounded(6)
+      .rounded(radius())
       .border(1)
       .border_color("#00000000")
       .when(a.focused, (el) => el.bg(t.selected).border_color(wash(t.accent, "66")))
@@ -631,12 +686,12 @@ export default class CommandBar extends View {
       })
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
-        openOverlay({ mod: "agents-list", kind: "popup", width: 234, props: { menu: { kind: "agent", id: a.address } } });
+        openOverlay({ mod: "agents-list", kind: "popup", width: 234, frame: "none", props: { menu: { kind: "agent", id: a.address } } });
       })
       .child(marks === "letter"
-        ? div().size(14).flex_none().rounded(4).bg(fill).flex().items_center().justify_center()
+        ? div().size(14).flex_none().rounded(radius()).bg(fill).flex().items_center().justify_center()
           .text_size(8).font_bold().text_color("#ffffff").child(initial)
-        : div().size(6).flex_none().rounded(2).bg(fill))
+        : div().size(6).flex_none().rounded(radius()).bg(fill))
       .when(Boolean(pic), (el) => el.child(pic))
       .when(!pic, (el) => el.child(div().text_size(9.5).font_semibold().text_color(tone).child(glyph)))
       .child(div().min_w(0).max_w(80).truncate().text_size(10.5)
@@ -676,7 +731,7 @@ export default class CommandBar extends View {
           .flex()
           .items_center()
           .gap(4)
-          .rounded(4)
+          .rounded(radius())
           .bg(wash(t.foreground, "0a"))
           .border(1)
           .border_color(wash(t.foreground, "18"))
@@ -695,7 +750,7 @@ export default class CommandBar extends View {
           .flex()
           .items_center()
           .gap(5)
-          .rounded(11)
+          .rounded(radius())
           .border(1)
           .border_color("#00000000")
           .bg(hiddenBlocked ? wash(t.blocked, "18") : wash(t.foreground, "0b"))
@@ -712,10 +767,11 @@ export default class CommandBar extends View {
               kind: "popup",
               width: 300,
               height: Math.min(420, hidden.length * 31 + 10),
+              frame: "none",
               props: { agents: hidden.map((a) => a.address) },
             });
           })
-          .when(hiddenBlocked || hiddenDone, (el) => el.child(div().size(6).flex_none().rounded_full()
+          .when(hiddenBlocked || hiddenDone, (el) => el.child(div().size(6).flex_none().rounded(radius())
             .bg(hiddenBlocked ? t.blocked : t.done)
             .when(hiddenBlocked, (dot) => dot.loop("opacity", { from: 0.5, to: 1, period: 1600 }))))
           .child(`+${more}`),
@@ -724,9 +780,14 @@ export default class CommandBar extends View {
   }
 
   render(cx) {
-    const t = theme();
+    const t = native(theme());
     if (this.agentMenu) return this.renderAgentMenu(t);
     if (this.hiddenMenu) return this.renderHidden(t);
+    if (!this.nativeSync && !checking()) {
+      this.nativeSync = true;
+      cx.spawn(async () => { await syncOmarchy(); });
+      cx.timer.every(4000, () => { if (window()?.visible) syncOmarchy(); });
+    }
     const shown = sidebarShown();
     // The agent marks exist only while the sidebar is hidden; with it shown the
     // fixed Spaces row carries the same readout. The order is the app's own
@@ -755,7 +816,7 @@ export default class CommandBar extends View {
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return div().id(`cb-panel-${id}`).size(28).flex_none().mb(4)
-        .flex().items_center().justify_center().rounded(8)
+        .flex().items_center().justify_center().rounded(radius())
         .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .tooltip(label)
@@ -807,7 +868,7 @@ export default class CommandBar extends View {
         .h(35)
         .px(13)
         .gap(7)
-        .rounded_t(9)
+        .rounded_t(radius())
         .items_center()
         .flex_none()
         .text_size(12.5)
@@ -827,14 +888,14 @@ export default class CommandBar extends View {
         })
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: here.id } } });
+          openOverlay({ mod: "workspace-menu", kind: "popup", width: 200, frame: "none", props: { tab: "tab", target: { id: c.id, space: here.id } } });
         })
         .when(Boolean(program?.icon), (el) => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
         .child(div().min_w(0).max_w(170).truncate().child(name))
         .when(Boolean(c.zoomed), (el) => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(c.status === "working", (el) => el.child(svg("mods/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-        .when(c.status === "blocked" || c.status === "done", (el) => el.child(div().size(6).flex_none().rounded(3).bg(t[c.status])))
+        .when(c.status === "blocked" || c.status === "done", (el) => el.child(div().size(6).flex_none().rounded(radius()).bg(t[c.status])))
         .when(c.active, (el) =>
           el.child(
             div()
@@ -874,12 +935,12 @@ export default class CommandBar extends View {
     // How many tabs are off that side; a click lists them.
     const more = (side, hidden) => div().h(35).self_end().flex_none().flex().items_center()
       .when(side === "left", (el) => el.mr(4)).when(side === "right", (el) => el.ml(4).mr(6))
-      .child(h_flex().id(`cb-more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
+      .child(h_flex().id(`cb-more-${side}`).h(22).px(7).items_center().rounded(radius()).text_size(11.5).font_medium()
         .bg(t.raised).text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
         .tooltip(`${hidden.length} more tabs`)
         .on_mouse_down("left", stop)
         .on_click(() => openOverlay({ mod: "command-bar", kind: "popup", width: 220,
-          height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
+          height: Math.min(310, hidden.length * 31 + 10), frame: "none", props: { hidden } }))
         .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
 
     return h_flex()
@@ -919,15 +980,15 @@ export default class CommandBar extends View {
               .flex()
               .items_center()
               .justify_center()
-              .rounded(8)
+              .rounded(radius())
               .hover((s) => s.bg(t.hover))
               .tooltip("Search · alt F")
               .on_mouse_down("left", stop)
               .on_click((_e, cx) => {
                 cx.stop_propagation();
-                run("mod.open", { name: "agents-list" });
+                run("command-bar.open_sheet");
               })
-              .child(image("frame/welcome/herdr.png").size(18).rounded(5)),
+              .child(image("frame/welcome/herdr.png").size(18).rounded(radius())),
           )
           .child(
             div()
@@ -937,7 +998,7 @@ export default class CommandBar extends View {
               .flex()
               .items_center()
               .justify_center()
-              .rounded(8)
+              .rounded(radius())
               .text_color(t.dim)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .tooltip("Show the sidebar")
@@ -963,7 +1024,7 @@ export default class CommandBar extends View {
             ? div()
               .size(20)
               .flex_none()
-              .rounded(8)
+              .rounded(radius())
               .bg(fill)
               .flex()
               .items_center()
@@ -981,7 +1042,7 @@ export default class CommandBar extends View {
               .flex()
               .items_center()
               .justify_center()
-              .child(div().size(9).flex_none().rounded(3).bg(fill)))
+              .child(div().size(9).flex_none().rounded(radius()).bg(fill)))
           .child(div().max_w(180).truncate().font_medium().text_color(t.foreground).child(hereName ?? "Workspace"))
       )
 
@@ -1035,14 +1096,14 @@ export default class CommandBar extends View {
                   .flex()
                   .items_center()
                   .justify_center()
-                  .rounded(8)
+                  .rounded(radius())
                   .text_color(t.dim)
                   .hover((s) => s.bg(t.hover).text_color(t.foreground))
                   .tooltip("New tab")
                   .on_mouse_down("left", stop)
                   .on_click((_e, cx) => {
                     cx.stop_propagation();
-                    openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 });
+                    openOverlay({ mod: "workspace-new-menu", kind: "popup", width: 250, frame: "none" });
                   })
                   .child(svg("mods/icons/plus.svg").size(14)),
               ),

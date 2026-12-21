@@ -23,7 +23,7 @@ export default class Workspace extends View {
   init(_initial, cx) {
     const p = props() ?? {};
     // A block with "sidebar": true is the panel. A menu and the sort menu are
-    // the panel's own popups. Everything else — mod.open, Alt+F — is the sheet.
+    // the panel's own popups. Everything else — Alt+F — is the sheet.
     this.mode = p.sidebar || p.menu ? "sidebar" : "palette";
     const Which = this.mode === "sidebar" ? Sidebar : Palette;
     this.inner = new Which();
