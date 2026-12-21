@@ -1,6 +1,6 @@
 // Omarchy native chrome. Every mod draws on the active Omarchy palette from
 // theme(), using the shell's own control shades: foreground over background at
-// 4% (resting fill), 8% (hover/focus), 7% (hairline), 18% (selected), 22%
+// 3% (resting fill), 5% (hover/focus), 7% (hairline), 10% (selected), 14%
 // (pressed), 25% (hover edge) and 40% (control edge). Surfaces stay on the
 // theme background; menus, popovers and dialogs frame that background with a
 // muted 1 px accent-tinted edge (18% accent over background) so borders sit back
@@ -37,10 +37,10 @@ export function native(t = theme()) {
     surface: bg,
     popover: bg,
     canvas: bg,
-    raised: mix(bg, fg, 0.04),
-    hover: mix(bg, fg, 0.08),
-    selected: mix(bg, fg, 0.18),
-    pressed: mix(bg, fg, 0.22),
+    raised: mix(bg, fg, 0.03),
+    hover: mix(bg, fg, 0.05),
+    selected: mix(bg, fg, 0.10),
+    pressed: mix(bg, fg, 0.14),
     border: mix(bg, fg, 0.07),
     input: mix(bg, fg, 0.40),
     edge: mix(bg, fg, 0.40),

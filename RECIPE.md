@@ -120,8 +120,8 @@ a fold the person makes is kept.
 
 **Omarchy native follow.** Every mod maps `theme()` through its own `native.js`
 to Omarchy's shell control tokens: `background` surfaces, foreground over
-background at 4% (`raised`), 8% (hover/focus), 7% (hairline border), 18%
-(selected), 22% (pressed), 25% (hover edge) and 40% (control edge), plus the
+background at 3% (`raised`), 5% (hover/focus), 7% (hairline border), 10%
+(selected), 14% (pressed), 25% (hover edge) and 40% (control edge), plus the
 theme's `muted` and `accent`. Menus, popovers, dialogs and the find sheet open
 with `frame: "none"` and draw Omarchy's flat 1 px accent-tinted edge (18% accent
 over background) themselves, with no shadow, gradient, full-strength accent or
@@ -192,9 +192,8 @@ the branch with its branch mark — with `↑ahead`/`↓behind` in fixed slots a
 so a branch coming and going never moves the counts. The name keeps its room up to
 120 px, then truncates rather than run under them. The folder name rides beside
 the branch in the find sheet, which has the room for both; a sidebar row keeps
-the branch alone. A worktree or unopened checkout wears the branch mark itself
-as its tree mark; a nested agent carries the quiet `↳` in front of its program
-mark. Both views use one 18 px child step, and the sidebar's worktree/checkout
+the branch alone. A worktree or unopened checkout carries the quiet `↳` in front of its branch
+mark, and a nested agent carries the same `↳` in front of its program mark. Both views use one 18 px child step, and the sidebar's worktree/checkout
 rows sit 22 px in so the branch mark still reads as one step. The sidebar's
 agent rows use a 5 px gap, an 18 px program mark and a 22 px age slot, which is
 what keeps `OpenCode` whole at 223 px. The space in use wears a 2 px accent
@@ -372,7 +371,7 @@ and offers to make one.
 
 - Pinned places first, in the order the pins were made (a place whose space is
   gone keeps its line), then every space, with worktrees nested under their space
-  on their branch mark and agents under theirs behind a `↳`. The active space wears the 2 px accent
+  carrying a `↳` before their branch mark, and agents under theirs behind a `↳`. The active space wears the 2 px accent
   spine wherever it appears — no separate `current` pill on top of it; a pinned
   row also carries its state dot, since no section name says the state. A space the person named something other
   than its folder shows the real folder name in the same quiet badge, beside the

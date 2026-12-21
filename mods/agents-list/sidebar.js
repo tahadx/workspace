@@ -1873,7 +1873,7 @@ export class Sidebar extends Workspace {
       .gap(0)
       .items_center()
       .text_size(12)
-      .when(this.kbPaint && this.sel === `sub-${k.address}`, (el) => el.bg(wash(t.accent, "26")))
+      .when(this.kbPaint && this.sel === `sub-${k.address}`, (el) => el.bg(wash(t.accent, "14")))
       .hover((s) => s.bg(wash(t.foreground, "0b")))
       .on_click(() => this.focusAgent(k))
       .child(this.childMark(t))
@@ -2112,7 +2112,7 @@ const when = this.since(a);
         .overflow_hidden()
         .cursor_pointer()
         .when(a.focused, (el) => el.bg(t.selected))
-        .when(this.kbPaint && this.sel === `ag-${a.address}`, (el) => el.bg(wash(t.accent, "26")))
+        .when(this.kbPaint && this.sel === `ag-${a.address}`, (el) => el.bg(wash(t.accent, "14")))
         .when(!a.focused, (el) => el.hover((x) => x.bg(wash(t.foreground, "0b"))))
         .on_click(() => this.focusAgent(a))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.agentMenu(a); })
@@ -2337,7 +2337,7 @@ const when = this.since(a);
         // The row's background while the pointer is on it, so an overlay control
         // covers its own stretch instead of the badges showing through.
         const rowBg = s.active && !focusedIn(s) ? t.selected
-          : this.kbPaint && this.sel === id ? wash(t.accent, "26")
+          : this.kbPaint && this.sel === id ? wash(t.accent, "14")
             : t.hover;
         return h_flex()
           .id(id)
@@ -2352,7 +2352,7 @@ const when = this.since(a);
           .rounded(radius())
           .overflow_hidden()
           .when(s.active && !focusedIn(s), (el) => el.bg(t.selected))
-          .when(this.kbPaint && this.sel === id, (el) => el.bg(wash(t.accent, "26")))
+          .when(this.kbPaint && this.sel === id, (el) => el.bg(wash(t.accent, "14")))
           .when(removal?.status === "removing", (el) => el.opacity(0.7))
           .when(!s.active, (el) => el.hover((x) => x.bg(t.hover)))
           .when(this.pressed === s.id && this.over !== s.id, (el) => el.opacity(0.45))
@@ -2449,8 +2449,9 @@ const when = this.since(a);
           // The one the window shows: a spine down its edge, the way the app
           // marks the pane you are in, and a name that steps forward.
           .when(s.active, (el) => el.child(div().absolute().left(0).top(6).bottom(6).w(2).rounded(radius()).bg(t.accent)))
-          // The branch mark is the tree mark for a worktree row: one glyph in
-          // the gutter, not a glyph and an indent before the name.
+          // Worktree rows carry the same quiet child arrow as agent rows, then
+          // their branch mark.
+          .when(tree || linked, (el) => el.child(this.childMark(t)))
           .when(tree, (el) => el.child(svg("mods/icons/branch.svg").size(12).flex_none().text_color(t.dim)))
           .when(linked, (el) => el.child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted)))
           .when(!tree && !linked, (el) => el.child(
@@ -2561,13 +2562,14 @@ const when = this.since(a);
           .items_center()
           .rounded(radius())
           .overflow_hidden()
-          .when(this.kbPaint && this.sel === `ck-${s.machine ?? ""}-${c.path}`, (x) => x.bg(wash(t.accent, "26")))
+          .when(this.kbPaint && this.sel === `ck-${s.machine ?? ""}-${c.path}`, (x) => x.bg(wash(t.accent, "14")))
           .when(removal?.status === "removing", (x) => x.opacity(0.7))
           .hover((x) => x.bg(t.hover))
           .cursor_pointer()
           .tooltip(removal?.status === "failed" ? removal.error : `${c.path} · click to open it as a space`)
           .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.checkoutMenu(c.path, s.machine); })
           .on_click(() => { if (removal?.status === "removing") return; this.openCheckout({ path: c.path, on: s.machine ?? null, c }); })
+          .child(this.childMark(t))
           .child(svg("mods/icons/branch.svg").size(12).flex_none().text_color(t.muted))
           .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12).text_color(wash(t.foreground, "e6")).child(c.branch ?? base(c.path)))
           .when(!removal, (el) => el.child(div().flex_1()))
@@ -2621,7 +2623,7 @@ const when = this.since(a);
           .items_center()
           .rounded(radius())
           .overflow_hidden()
-          .when(this.kbPaint && this.sel === key, (x) => x.bg(wash(t.accent, "26")))
+          .when(this.kbPaint && this.sel === key, (x) => x.bg(wash(t.accent, "14")))
           .hover((x) => x.bg(t.hover))
           .cursor_pointer()
           .tooltip(`${p.folder} · click to open a shell there`)
@@ -2987,7 +2989,7 @@ const when = this.since(a);
             .child("A space is a place to work: a repo, a folder. Make one here, or find anything with Alt+F."))
           .child(h_flex().id("empty-new-space").mt(6).h(28).px(10).gap(6).rounded(radius()).items_center()
             .bg(wash(t.accent, "16")).text_color(t.accent).cursor_pointer()
-            .hover((x) => x.bg(wash(t.accent, "26")).text_color(t.foreground))
+            .hover((x) => x.bg(wash(t.accent, "14")).text_color(t.foreground))
             .on_hover((over, cx) => {
               const next = over ? "empty-new-space" : null;
               if (this.hoverRow !== next) { this.hoverRow = next; cx.notify(); }

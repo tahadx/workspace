@@ -58,7 +58,7 @@ beside it hides the sidebar, which reappears at the width it remembered.
   needs a login says the command to run.
 - **Worktrees.** Nested under their repo with branch, ahead/behind and
   uncommitted marks; the row's menu makes, opens and removes them. A worktree
-  row's branch mark is its tree mark, and children sit one 18 px step in, so
+  row carries the quiet `↳` before its branch mark, and children sit one 18 px step in, so
   `feat/share-exports` and `OpenCode` stay readable at 223 px.
 - **New space is a place.** Made while you are in a worktree it starts in the
   repo's main checkout — or goes to the space already open there — instead of

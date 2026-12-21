@@ -9,10 +9,10 @@ colors:
   cursor: "#fff4d9"
   accent: "#eab869"
   accent-foreground: "#201c16"
-  raised: "#28241d"
-  hover: "#302b24"
+  raised: "#26221b"
+  hover: "#2a261f"
   border: "#2e2a24"
-  selected: "#453f35"
+  selected: "#342f27"
   muted: "#958770"
   edge: "#71695a"
 typography:
@@ -42,8 +42,8 @@ decoration.
 Every mod reads the active palette through `theme()` and maps it into Omarchy's
 native chrome (one `native.js` in each mod). Surfaces — window, sidebar,
 command bar, work area, panes, menus and sheets — sit on `background`. Foreground
-over background supplies the shell's control shades: `raised` at 4%, `hover` and
-focus at 8%, the hairline `border` at 7%, selected at 18%, pressed at 22%, the
+over background supplies the shell's control shades: `raised` at 3%, `hover` and
+focus at 5%, the hairline `border` at 7%, selected at 10%, pressed at 14%, the
 hover edge at 25% and the control edge at 40%. `muted` is the palette's muted
 stop and `dim` is a 44% foreground mix. Text selection is the theme's
 `selection` with the bright foreground.
@@ -120,7 +120,7 @@ every surface is square, including pills and status dots; when it is N, the
 same N rounds them all and small dots clamp to circles. The sidebar keeps its
 two states at its remembered width; the find sheet uses 36 px space/agent rows
 and a 20 px mark. Both share one 18 px child step: a worktree or checkout row
-uses its branch mark as the tree mark, and an agent row carries the quiet `↳`.
+carries the quiet `↳` before its branch mark, and an agent row carries the same `↳` before its program mark.
 Icons are Herdr's own set, drawn and never font glyphs, copied whole from the
 app so a refresh after a Herdr update is one copy.
 
@@ -128,11 +128,12 @@ app so a refresh after a Herdr update is one copy.
 
 - Do keep row and group counts in the same pill; the sidebar's total is quiet
   text beside `Spaces`. Keep the three marks distinct: the
-  keyboard's row takes the accent wash, the focused agent the neutral selected
+  keyboard's row takes the quiet accent wash, the focused agent the neutral selected
   fill, and the active place only its spine and heavier name (its fill returns
   only when no agent inside it has the window). The sheet opens with its first
-  highlight on the current place. A worktree or checkout row's branch mark is
-  its tree mark; an agent row uses one quiet `↳`. There is no hairline gutter.
+  highlight on the current place. A worktree or checkout row carries the quiet
+  `↳` before its branch mark, and an agent row carries the same `↳` before its
+  program mark. There is no hairline gutter.
 - Do keep the hidden sidebar's agents in the command bar's presence rail:
   the app's order, one chip per agent that names its space, the state inline, and
   a click that lands on the agent it drew. Fill and ring only the agent on screen,

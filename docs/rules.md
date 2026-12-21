@@ -77,7 +77,7 @@ disagree, stop and ask — do not pick one.
 - A view may abbreviate presentation (a chip instead of a full title); it may never change
   which rows exist, their order or what an action does. “Update the view” means both.
 - Tree depth is the same in both views: one **18 px step** per level. A worktree or
-  checkout row uses its branch mark as the tree mark; an agent uses the quiet `↳`.
+  checkout row carries the quiet `↳` before its branch mark; an agent carries the same `↳`.
   No hairline gutter or branch ladder. The sidebar's worktree/checkout rows keep a 22 px
   gutter so their branch mark still reads as one step in.
 
@@ -207,8 +207,8 @@ disagree, stop and ask — do not pick one.
   **Space marks** (Color / Letter, Color by default) and **Helpers** (Show / Folded, Show
   by default). No choice may be honoured in one view only; mods read `layoutOptions()`.
 - **Omarchy native chrome.** Every surface sits on the theme's `background`; controls use
-  the shell's foreground-over-background shades (4% resting fill, 8% hover/focus, 7%
-  hairline, 18% selected, 22% pressed, 25% hover edge, 40% control edge). Menus, popovers,
+  the shell's foreground-over-background shades (3% resting fill, 5% hover/focus, 7%
+  hairline, 10% selected, 14% pressed, 25% hover edge, 40% control edge). Menus, popovers,
   dialogs and the find sheet are flat `background` with a muted 1 px accent-tinted edge
   (18% accent over background) and no shadow; tooltips use a 4% fill and the same
   edge, and focused inputs use a 45% accent tint. Every framed surface takes the one
@@ -271,7 +271,7 @@ disagree, stop and ask — do not pick one.
   leftover text: the branch when it says something the name does not; the folder in the
   sheet, or when a pinned place's shell moved. The tag sits against the name, never at the
   row's end. The sidebar shows the branch alone; the sheet has room for both.
-- **Three row marks, never reused.** The keyboard's row takes the accent wash (`26`), the
+- **Three row marks, never reused.** The keyboard's row takes the quiet accent wash (`14`), the
   focused agent the neutral selected fill, and the active place its 2 px accent spine with
   a medium name (its fill returns only when no agent inside it has the window). A selected
   row carries no border — changing the selection must not shift its text by a pixel. The

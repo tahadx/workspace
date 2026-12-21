@@ -1092,7 +1092,7 @@ export class Palette extends Workspace {
         return h_flex().id(rowKey).relative().mx(1).pl(10 + (r.depth ?? 0) * 18).pr(8).h(36).rounded(radius()).gap(9).items_center()
           .on_hover(hoverOn(rowKey))
           .when(s.active && !focusSpaces.has(s.id), (el) => el.bg(t.selected))
-          .when(on, (el) => el.bg(wash(t.accent, "26")))
+          .when(on, (el) => el.bg(wash(t.accent, "14")))
           .when(!s.active, (el) => el.hover((x) => x.bg(t.hover)))
           .when(removal?.status === "removing", (el) => el.opacity(0.7))
           .when(this.pressed === s.id, (el) => el.opacity(0.55))
@@ -1130,7 +1130,7 @@ export class Palette extends Workspace {
             cx.notify();
           })
           .when(s.active, (el) => el.child(div().absolute().left(0).top(7).bottom(7).w(2).rounded(radius()).bg(t.accent)))
-          .when(Boolean(r.depth) && !this.isWorktree(s), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
+          .when(Boolean(r.depth) || this.isWorktree(s), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
           // A worktree space reads as a branch, not as a space of its own.
           .when(!this.isWorktree(s), (el) => el.child(this.avatar(t, s, Boolean(r.inPins), shown)
             .when(s.active, (a) => a.border_color(wash(t.accent, "b0")))))
@@ -1165,7 +1165,7 @@ export class Palette extends Workspace {
         const g = this.git?.[`${r.machine ?? ""}${SEP}${tidyPath(r.folder ?? "")}`] ?? null;
         return h_flex().id(rowKey).relative().mx(1).pl(10).pr(8).h(34).rounded(radius()).gap(9).items_center()
           .on_hover(hoverOn(rowKey))
-          .when(on, (el) => el.bg(wash(t.accent, "26")))
+          .when(on, (el) => el.bg(wash(t.accent, "14")))
           .hover((x) => x.bg(t.hover))
           .on_click(() => this.openRow(this.paletteRow(r)))
           .child(lettersOn()
@@ -1190,10 +1190,11 @@ export class Palette extends Workspace {
         const c = r.c;
         const removal = this.removalForRow(r);
         return h_flex().id(`pal-wt-${r.inPins ? "pin-" : ""}${c.path}`).relative().mx(1).pl(10 + (r.depth ?? 0) * 18).pr(8).h(32).rounded(radius()).gap(9).items_center()
-          .when(on, (el) => el.bg(wash(t.accent, "26")))
+          .when(on, (el) => el.bg(wash(t.accent, "14")))
           .hover((x) => x.bg(t.hover))
           .when(removal?.status === "removing", (el) => el.opacity(0.7))
           .on_click(() => this.openRow(this.paletteRow(r)))
+          .child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳"))
           .child(div().w(20).flex_none().flex().items_center().justify_center()
             .child(svg("mods/icons/branch.svg").size(12).flex_none().text_color(t.muted)))
           .child(this.label(c.branch ?? c.path.split("/").pop(), t, 13, t.muted, false, false).max_w(230))
@@ -1207,7 +1208,7 @@ export class Palette extends Workspace {
         const a = r.a, p = a.program;
         return h_flex().id(`pal-agent-${r.inPins ? "pin-" : ""}${a.address}`).relative().mx(1).pl(10 + (r.depth ?? 0) * 18).pr(8).h(36).rounded(radius()).gap(9).items_center()
           .when(a.focused, (el) => el.bg(t.selected))
-          .when(on, (el) => el.bg(wash(t.accent, "26")))
+          .when(on, (el) => el.bg(wash(t.accent, "14")))
           .when(!a.focused, (el) => el.hover((x) => x.bg(t.hover)))
           .on_click(() => this.openRow(this.paletteRow(r)))
           // A child of a space, marked the way a worktree child is.
