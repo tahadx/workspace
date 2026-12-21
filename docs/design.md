@@ -76,7 +76,8 @@ under the keyboard is separated by its wash, never by weight.
 
 ## Layout
 
-One command bar carries the place and its folder tabs; the sidebar's top row
+One command bar carries the place and its folder tabs, each tab separated by a
+smooth 1 px hairline; the sidebar's top row
 holds the search pill that opens the find sheet and the control that hides the
 sidebar; the work area frames the active tab as a card. A very muted 1 px
 `border` separates the sidebar from the work column and the top bar from the
@@ -91,8 +92,7 @@ the active tab's filled card; the rest are plain text until hovered. The chips
 are the only count — no label, no aggregate pill. Seven fit on a wide bar; `+N`
 opens a scrollable list of the rest. `Alt+J` / `Alt+K` step the focused agent in the
 rail's order (`Alt+N` / `Alt+P` are aliases); its chip is filled and ringed in
-`accent`, and one small `ALT J/K` keycap sits before the chips. It is the sidebar's
-list kept in view, never a second copy of it.
+`accent`. It is the sidebar's list kept in view, never a second copy of it.
 
 ## Elevation & Depth
 
@@ -136,9 +136,9 @@ app so a refresh after a Herdr update is one copy.
   program mark. There is no hairline gutter.
 - Do keep the hidden sidebar's agents in the command bar's presence rail:
   the app's order, one chip per agent that names its space, the state inline, and
-  a click that lands on the agent it drew. Fill and ring only the agent on screen,
-  and name the step keys in one small keycap beside the rail. It leaves when the
-  sidebar returns, so the Spaces row is still the one aggregate there.
+  a click that lands on the agent it drew. Fill and ring only the agent on screen.
+  It leaves when the sidebar returns, so the Spaces row is still the one aggregate
+  there.
 - Do show the search binding in the top-left pill as quiet text (`Alt F`, or
   `⌥F` on mac), the way the app's own search does. The label shortens first, then
   the hint drops. The find sheet shows its New space binding as a keycap,

@@ -31,7 +31,7 @@ themselves, only while they hold the keyboard, so they never shadow a terminal.
 | `ctrl-shift-pageup` / `alt-up` | Show the previous space |
 | `ctrl-shift-n` / `alt-shift-n` | Make a space (from a worktree: the repo's main checkout) |
 | `shift-f2` | Rename the space |
-| `alt-j` / `alt-k` (also `alt-n` / `alt-p`) | Step agents. With the sidebar hidden, the focused chip on the agent rail is filled and ringed, with a quiet `Alt+J/K` hint beside the chips; with the sidebar shown it steps agents in the sidebar's order |
+| `alt-j` / `alt-k` (also `alt-n` / `alt-p`) | Step agents. With the sidebar hidden, the focused chip on the agent rail is filled and ringed; with the sidebar shown it steps agents in the sidebar's order |
 
 ## Panes
 

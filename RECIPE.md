@@ -54,7 +54,8 @@ lettered tile in Settings > Look — and the space's name. Then the space's
 tabs, drawn as folder tabs: 35 px tall, flush with the bar's lower edge,
 rounded at the top by the one Omarchy radius, the active one filled with the
 terminal's `background` (or the colour a full-screen program paints) and lifted
-by small feet at its base; inactive tabs are quiet text. A tab carries the program's tile, its live
+by small feet at its base; inactive tabs are quiet text. Adjacent tabs are
+separated by a smooth 1 px 10% foreground hairline. A tab carries the program's tile, its live
 name, a working spinner or a blocked/done dot, an `accent` unzoom mark when
 zoomed, and a close button on the active one; the `+` after them opens the
 New-tab menu. Click selects, the wheel switches, a drag reorders, a double
@@ -350,8 +351,7 @@ and offers to make one.
   another space's terminal.
 - `Alt+J` / `Alt+K` step agents in the presence rail's order while the sidebar is
   hidden (`Alt+N` / `Alt+P` are aliases). The focused chip is filled and ringed in
-  `accent`, and one small `ALT J/K` keycap sits before the chips; an agent past the
-  chip cap takes the last slot instead of disappearing. With the sidebar shown the
+  `accent`; an agent past the chip cap takes the last slot instead of disappearing. With the sidebar shown the
   same keys step agents in its order.
 - `Ctrl+J` / `Ctrl+K` move focus down/up through panes (`pane.go`), or move the
   highlight in the search sheet while it is open.

@@ -720,26 +720,6 @@ export default class CommandBar extends View {
       .gap(4)
       .items_center()
       .flex_none()
-      // The step keys are part of the rail's contract. A small keycap pair, in
-      // the app's own keycap language, reads as a shortcut instead of a label.
-      .when(list.length > 1, (el) => el.child(
-        div()
-          .id("cb-agent-keys")
-          .h(18)
-          .px(6)
-          .flex_none()
-          .flex()
-          .items_center()
-          .gap(4)
-          .rounded(radius())
-          .bg(wash(t.foreground, "0a"))
-          .border(1)
-          .border_color(wash(t.foreground, "18"))
-          .tooltip("Step agents · Alt+J next · Alt+K previous")
-          .child(div().text_size(8).font_semibold().text_color(t.dim)
-            .child(window()?.platform === "macos" ? "⌥" : "ALT"))
-          .child(div().text_size(9.5).font_semibold().text_color(t.muted).child("J/K")),
-      ))
       .children(shown.map((a) => this.presenceChip(t, a, marks)))
       .when(more > 0, (el) => el.child(
         div()
@@ -925,6 +905,7 @@ export default class CommandBar extends View {
           if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
           this.measure(cx);
         })
+        .child(div().absolute().left(0).top(9).bottom(9).w(1).rounded(radius()).bg(wash(t.foreground, "1a")))
         .child(tab)
         .when(c.active, (el) => el.child(svg("mods/icons/foot-left.svg").size(9).absolute().bottom(0).left(0).text_color(sheetColor ?? t.background)))
         .when(c.active, (el) => el.child(svg("mods/icons/foot-right.svg").size(9).absolute().bottom(0).right(0).text_color(sheetColor ?? t.background)));
