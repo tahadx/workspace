@@ -5,11 +5,12 @@ tabs in a quiet command bar, the find sheet at the top left, and every action on
 a key, from anywhere in the window.
 
 <p align="center">
-  <img src="preview.png?v=8" alt="The workspace with a full-screen terminal in the active tab" width="49%">
-  <img src="preview-find.png?v=1" alt="The find sheet over the workspace" width="49%">
+  <img src="preview.png?v=9" alt="The workspace with the sidebar shown, a music player in the active tab, and the space list beside it" width="32%">
+  <img src="preview-find.png?v=2" alt="The find sheet over the workspace" width="32%">
+  <img src="preview-hidden.png?v=1" alt="The workspace with the sidebar hidden and the presence rail in the command bar" width="32%">
 </p>
 
-*Left: a full-screen terminal in the active tab, with the space list, worktrees and agents beside it. Right: the find sheet over the workspace.*
+*Left: the sidebar shown with the active tab's workspace. Middle: the find sheet over the workspace. Right: the sidebar hidden, with the presence rail carrying the live agents in the command bar.*
 
 ## The search sheet — `Alt+F`
 
