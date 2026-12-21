@@ -1808,7 +1808,7 @@ export class Sidebar extends Workspace {
     };
     let seen = -1;
     return v_flex().id(menu.kind === "agent" ? "agent-menu" : "space-menu").w_full().p(6).gap(1).bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden().text_size(13)
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden().text_size(13)
       .when(Boolean(handle), (el) => el.track_focus(handle).on_key_down((e, cx) => {
         if (e.key === "escape" || e.key === "q") { close(); cx.stop_propagation(); }
         else if (e.key === "down") step(1, cx);

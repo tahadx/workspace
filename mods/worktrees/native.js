@@ -3,7 +3,8 @@
 // 4% (resting fill), 8% (hover/focus), 12% (hairline), 18% (selected), 22%
 // (pressed), 25% (hover edge) and 40% (control edge). Surfaces stay on the
 // theme background; menus, popovers and dialogs frame that background with a
-// soft 1 px accent edge instead of a high-contrast foreground line. One radius comes from
+// muted 1 px accent-tinted edge (35% accent over background) so borders sit back
+// instead of pulling attention. One radius comes from
 // Hyprland's live decoration:rounding and is
 // published as shared("omarchy.radius"); 0 squares every surface, dots included.
 import { shared, theme } from "herdr";
@@ -29,6 +30,7 @@ export function native(t = theme()) {
   if (!six(t?.background) || !six(t?.foreground)) return t;
   const bg = t.background;
   const fg = t.foreground;
+  const acc = six(t.accent) ? t.accent : fg;
   return {
     ...t,
     chrome: bg,
@@ -43,8 +45,10 @@ export function native(t = theme()) {
     input: mix(bg, fg, 0.40),
     edge: mix(bg, fg, 0.40),
     hoverEdge: mix(bg, fg, 0.25),
+    frame: mix(bg, acc, 0.35),
+    frameHover: mix(bg, acc, 0.55),
     muted: six(t.ansi8) ? t.ansi8 : mix(bg, fg, 0.58),
     dim: mix(bg, fg, 0.44),
-    focus: six(t.accent) ? t.accent : fg,
+    focus: mix(bg, acc, 0.75),
   };
 }

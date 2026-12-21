@@ -66,7 +66,7 @@ export default class LayoutMenu extends View {
       .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(label))
       .when(Boolean(hint), (el) => el.child(keycap(t, hint)));
     return v_flex().id("sidebar-menu").w_full().min_w(224).p(6).gap(1).bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden().text_size(13)
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden().text_size(13)
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "enter") move();

@@ -175,7 +175,7 @@ export default class Menu extends View {
       .min_h(0)
       .p(5)
       .bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
       .text_size(12.8)
       .on_key_down((e, cx) => {
         if (e.key === "down") this.at = (this.at + 1) % list.length;

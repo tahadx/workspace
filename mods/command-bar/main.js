@@ -459,7 +459,7 @@ export default class CommandBar extends View {
       .p(5)
       .bg(t.popover)
       .border(1)
-      .border_color(t.accent)
+      .border_color(t.frame)
       .rounded(radius())
       .overflow_hidden()
       .text_size(12)
@@ -534,7 +534,7 @@ export default class CommandBar extends View {
     const tabs = (spaces().find((s) => s.active)?.tabs ?? []).filter((tab) => this.hiddenMenu.ids.includes(tab.id));
     const pick = (tab) => { close(); run("tab.select", { id: tab.id }); };
     return v_flex().id("hidden-tabs").track_focus(this.hiddenMenu.focus).w_full().min_h(0).p(5).bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden().text_size(12.8)
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden().text_size(12.8)
       .when(tabs.length > 9, (el) => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.hiddenMenu.scroll))
       .on_key_down((e, cx) => {
         if (e.key === "escape") close();
@@ -952,6 +952,8 @@ export default class CommandBar extends View {
       .gap(12)
       .items_center()
       .bg(t.chrome)
+      .border_b(1)
+      .border_color(t.border)
       .text_size(12)
       .on_size_change((size, cx) => {
         // Window px in, layout px out: the chip cap is written at zoom 1.
@@ -981,14 +983,15 @@ export default class CommandBar extends View {
               .items_center()
               .justify_center()
               .rounded(radius())
-              .hover((s) => s.bg(t.hover))
+              .text_color(t.dim)
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .tooltip("Search · alt F")
               .on_mouse_down("left", stop)
               .on_click((_e, cx) => {
                 cx.stop_propagation();
                 run("command-bar.open_sheet");
               })
-              .child(image("frame/welcome/herdr.png").size(18).rounded(radius())),
+              .child(svg("mods/icons/search.svg").size(14)),
           )
           .child(
             div()

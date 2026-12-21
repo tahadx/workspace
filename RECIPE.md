@@ -1,7 +1,7 @@
 # Workspace
 
 A Herdr window driven entirely from the keyboard: folder tabs in a quiet
-command bar, the mark and the way into the find sheet at the top left, and a
+command bar, the find sheet at the top left, and a
 pane that reveals a quiet header on hover. Alt+F is the
 search sheet: pinned places, spaces, worktrees and agents in one tree, matched
 on name, branch, folder, title or state, and acting there — switch, pin,
@@ -19,10 +19,9 @@ Left to right:
 **The sidebar**, 223 px wide, `background` surface, no divider of its own (the
 window edge is its edge), not resizable by its edge — it collapses instead.
 
-- **The top row**, 46 px, `background` surface, dragging the window: the Herdr
-  mark inside the search pill — "Search anything", `Alt F` at the
-  right — which opens the find sheet, then one 28 px button that hides the
-  sidebar. The key hint is quiet text, not a keycap. Under 240 px the label
+- **The top row**, 46 px, `background` surface, dragging the window: the search
+  pill — "Search anything", `Alt F` at the right — which opens the find sheet,
+  then one 28 px button that hides the sidebar. The key hint is quiet text, not a keycap. Under 240 px the label
   becomes "Search"; below 200 px the hint goes too and the pill keeps the label.
   The pill and the button stop the press, so a click stays a click.
 - **The list header** (top, 2.15 weight, min 90 px): a 38 px row — 3 px above the
@@ -74,8 +73,8 @@ icon buttons with tooltips — which open the panel and remember the choice per
 space. There is no palette, new-space or sidebar button in the
 bar: the palette lives in the footer, the quiet row at the end of the list,
 with its key in dim type, creates spaces, and the hide control sits in the
-sidebar's top row (with the sidebar hidden, the bar's left edge shows the mark
-and a button that brings it back). Every colour is read from `theme()` through
+sidebar's top row (with the sidebar hidden, the bar's left edge shows a button
+that brings it back). Every colour is read from `theme()` through
 the mod's `native.js`, so the bar follows the Omarchy theme and both
 appearances.
 
@@ -107,8 +106,8 @@ when it leaves. Both the bar and the strip use theme colours only.
 lower edge, and nowhere else. The sidebar has two states, toggled from its own
 top row or with `Ctrl+Shift+B`: shown at its remembered width, and hidden. A
 hidden sidebar gives the terminal the whole window; the bar still carries the
-space and its tabs and the panel buttons, the mark at its left opens the sheet,
-and a button beside it brings the sidebar back at its last width.
+space and its tabs and the panel buttons, and a button at its left brings the
+sidebar back at its last width.
 Agent activity lives on the fixed `Spaces` row in the sidebar, not in the bar.
 **Settings > Look.** The layout declares three choices of its own: **Pane gaps**
 (Off / 4 / 8 / 12, Off by default), **Space marks** (Color / Letter, Color by
@@ -124,8 +123,10 @@ to Omarchy's shell control tokens: `background` surfaces, foreground over
 background at 4% (`raised`), 8% (hover/focus), 12% (hairline border), 18%
 (selected), 22% (pressed), 25% (hover edge) and 40% (control edge), plus the
 theme's `muted` and `accent`. Menus, popovers, dialogs and the find sheet open
-with `frame: "none"` and draw Omarchy's flat 1 px `accent` edge themselves,
-with no shadow, gradient or high-contrast white border; the search pill is a 4% raised control with the same 1 px `accent` edge. The command bar reads Hyprland's live `decoration:rounding` and
+with `frame: "none"` and draw Omarchy's flat 1 px accent-tinted edge (35% accent
+over background) themselves, with no shadow, gradient, full-strength accent or
+high-contrast white border; the search pill is a 4% raised control with the
+same edge, and focused inputs step up to 75% accent. The command bar reads Hyprland's live `decoration:rounding` and
 publishes it as `shared("omarchy.radius")`, which every `.rounded()` and the
 pane corners use (0 squares every surface, pills and dots included), and syncs
 the `fc-match monospace` family into `settings.json`'s `font` and `ui_font` —
@@ -135,8 +136,10 @@ The whole window has no title bar; on macOS the traffic lights sit at (12, 16),
 and with the sidebar hidden the bar's left edge leaves them the same room.
 The sidebar's chrome drags the window, while its rows and buttons stop the
 press so a click stays a click. The sidebar's three parts are cut by no horizontal rule: the top row, list and
-footer share one `background` field. The regions meet as one flat background,
-with the theme's hairline `border` available where a rule is needed.
+footer share one `background` field, divided from the work area by a very
+muted 1 px theme `border`; the command bar carries the same 1 px `border` along
+its bottom edge, so the sidebar and top bar separate cleanly without drawing
+attention.
 
 **Visual system.** The bar is 46 px with 35 px tabs, rows and controls sit on a
 4 px grid at
@@ -502,7 +505,7 @@ Mods, all `"place": "none"` (the layout decides where they draw):
 | `icons` | — | Icons every other mod loads (`mods/icons/*.svg`), plus a top bar used by other layouts: space chip (`git worktree list --porcelain` for the repo's name), search, settings, sidebar toggle, window buttons where the OS draws none. |
 | `worktrees` | `{space?, folder?, machine?, action}` or `{agent}` | Dialogs: new, open, remove worktree; remove a space; stop an agent. Runs `git worktree list/add/remove` with `exec`, `spaces()`, `space.new/close`, `terminal.kill`; finds `$HOME` with `sh -c 'printf %s "$HOME"'` (PowerShell on Windows). |
 | `sidebar-menu` | overlay | The sidebar's right-click menu. `layout()`, `layout.set` (flip), `layout.resize` (collapse/expand), `keys()` for the hints. |
-| `sidebar-top` | — | The top-left row: the Herdr mark, the search pill that opens `agents-list` (`Alt+F`), and the one control that hides the sidebar. `layout()`, `layout.hide`, `shared` / `setShared` `sidebar.width`. |
+| `sidebar-top` | — | The top-left row: the search pill that opens `agents-list` (`Alt+F`), and the one control that hides the sidebar. `layout()`, `layout.hide`, `shared` / `setShared` `sidebar.width`. |
 | `command-bar` | — | The 46 px bar: the current space, its folder tabs (live names, state marks, unzoom, close, drag, wheel, rename, tab menu, the `+`), and the Files/Changes panel buttons. It keeps the panel's per-space choice in `localStorage` (`panels`). Drags the window and owns the layout keys while the sidebar is hidden, relaying the sidebar-only ones. Owns `command-bar.open_sheet` (Alt+F; opens the sheet with `frame: "none"`), and syncs `omarchy.radius` from Hyprland and `font`/`ui_font` from `fc-match monospace` into shared/settings live. |
 | `workspace-menu` | overlay | Personal native clone of Herdr's `menu`: tab/pane/space/terminal context menu with the flat Omarchy frame; opens `workspace-worktree`. Set as the layout's `terminal_menu`. |
 | `workspace-new-menu` | overlay | Personal native clone of Herdr's `new-menu`: the `+` tab menu, including the installed agent list; opens `workspace-worktree`. |
@@ -542,7 +545,7 @@ so read the file, never a copy of its hex values.
   radii at 0 to match a sharp session.
 - **Native overlays open with `frame: "none"`.** Herdr's own overlay frame is
   rounded and shadowed; the sheet, menus, new-tab menu and worktree dialogs draw
-  Omarchy's soft 1 px `accent` edge and one radius themselves. Herdr's
+  Omarchy's muted 1 px accent-tinted edge and one radius themselves. Herdr's
   shipped mods (`menu`, `new-menu`, `worktree`, `toast`, etc.) are never edited:
   the three native variants are personal clones in `workspace-*` folders.
 - **Ids are the contract.** `sidebar`, `agents`, `terminals`, `sidebar-footer`,

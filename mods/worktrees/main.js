@@ -656,7 +656,7 @@ export default class Worktree extends View {
       .p(18)
       .gap(11)
       .bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
       .text_size(13)
       .child(h_flex().gap(9).items_center()
         .child(div().size(26).flex_none().rounded(radius()).bg(wash(t.accent, "16")).flex().items_center().justify_center()
@@ -669,7 +669,7 @@ export default class Worktree extends View {
       .when(Boolean(r && this.list), (el) =>
         el
           .child(Input.new(this.input).h(34).px(11).items_center().rounded(radius())
-            .border(1).border_color(this.inputFocused ? t.accent : t.accent).bg(t.background).text_color(t.foreground))
+            .border(1).border_color(this.inputFocused ? t.focus : t.frame).bg(t.background).text_color(t.foreground))
           .child(
             div()
               .relative()
@@ -708,7 +708,7 @@ export default class Worktree extends View {
       .p(18)
       .gap(10)
       .bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
       .text_size(12.5)
       .child(h_flex().gap(9).items_center()
         .child(div().size(26).flex_none().rounded(radius()).bg(wash(t.blocked, "16")).flex().items_center().justify_center()
@@ -781,7 +781,7 @@ export default class Worktree extends View {
       .p(18)
       .gap(10)
       .bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
       .text_size(12.5)
       .child(h_flex().gap(9).items_center()
         .child(div().size(26).flex_none().rounded(radius())
@@ -799,7 +799,7 @@ export default class Worktree extends View {
             .items_center()
             .rounded(radius())
             .border(1)
-            .border_color(this.inputFocused ? t.accent : t.accent)
+            .border_color(this.inputFocused ? t.focus : t.frame)
             .bg(t.background)
             .text_color(t.foreground),
         ),

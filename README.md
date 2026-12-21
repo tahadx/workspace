@@ -1,8 +1,8 @@
 # Herdr Workspace
 
 A [Herdr](https://herdr.dev) window driven entirely from the keyboard: folder
-tabs in a quiet command bar, the Herdr mark and the find sheet at the top left,
-and every action on a key, from anywhere in the window.
+tabs in a quiet command bar, the find sheet at the top left, and every action on
+a key, from anywhere in the window.
 
 <p align="center">
   <img src="preview.png?v=8" alt="The workspace with a full-screen terminal in the active tab" width="49%">
@@ -119,7 +119,7 @@ from your current theme on every theme switch, so a local diff after switching
 is expected: the committed copy is the default for users without the Omarchy
 integration, and everyone else's is generated on their own machine. The chrome
 follows Omarchy natively: the shell's 4/8/12/18/22/25/40% control shades and
-soft 1 px accent-edged flat menus, Hyprland's live corner rounding (0 makes
+muted 1 px accent-tinted-edged flat menus, Hyprland's live corner rounding (0 makes
 every surface square), and the fontconfig `monospace` alias `omarchy font set`
 writes for both UI and terminals.
 

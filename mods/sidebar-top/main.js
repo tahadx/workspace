@@ -1,11 +1,10 @@
-// The window's top-left: the Herdr mark, the way into the find sheet and the
-// control that tucks the sidebar away, as in the app's own default. The find
-// sheet is this layout's own (Alt+F), so the pill says what it finds and
-// carries the key, while the mark holds the window's identity. A press stops
+// The window's top-left: the search pill that opens the find sheet and the
+// control that tucks the sidebar away. The find sheet is this layout's own
+// (Alt+F), so the pill says what it finds and carries the key. A press stops
 // here so the row still drags the window. Colours go through Omarchy's native
 // chrome, so the row follows the active theme.
 
-import { View, div, image, svg } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, run, layout, shared, setShared, settings, window } from "herdr";
 import { native, radius } from "./native.js";
@@ -72,16 +71,16 @@ export default class SidebarTop extends View {
           .rounded(radius())
           .bg(t.raised)
           .border(1)
-          .border_color(t.accent)
+          .border_color(t.frame)
           .text_color(t.dim)
           .tooltip(`Spaces, agents, worktrees · ${shortcut}`)
-          .hover((s) => s.bg(t.hover).border_color(t.accent).text_color(t.foreground))
+          .hover((s) => s.bg(t.hover).border_color(t.frameHover).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => {
             cx.stop_propagation();
             run("command-bar.open_sheet");
           })
-          .child(image("frame/welcome/herdr.png").size(16).rounded(radius()).flex_none())
+          .child(svg("mods/icons/search.svg").size(14).flex_none().text_color(t.dim))
           .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(label))
           // A keycap here read as a button inside the pill; the app's own
           // search shows the binding as quiet text, so this does too.

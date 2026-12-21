@@ -48,12 +48,11 @@ disagree, stop and ask — do not pick one.
 - **One layout** (`layouts/workspace.json`). The sidebar has two states: shown at its
   remembered width (223 px by default) or hidden. There is no compact rail. Switching
   states never restarts a mod, resets a list or loses a selection.
-- **Shown** — a 46 px top row with the Herdr mark, the find-sheet pill and the hide
-  control; the list below it; the 46 px command bar beside it. The sidebar is not
+- **Shown** — a 46 px top row with the find-sheet pill and the hide control; the list below it; the 46 px command bar beside it. The sidebar is not
   resizable; its width comes from `shared("sidebar.width")`. A remembered width below
   160 px is ignored when showing.
-- **Hidden** — the command bar only, with the mark and a control that restores the
-  sidebar at its left edge. Every layout key still works from the bar, and the bar's
+- **Hidden** — the command bar only, with a control that restores the sidebar at
+  its left edge. Every layout key still works from the bar, and the bar's
   right edge carries the presence rail, so no live agent disappears with the list.
 - The search pill's hint is quiet text, not a keycap: `Alt F` on Linux, `⌥F` on mac.
   The label shortens first (`Search anything` → `Search` at 240 px), then the hint drops
@@ -64,8 +63,8 @@ disagree, stop and ask — do not pick one.
   the remembered width.
 - The find sheet (`Alt+F`) exists in both states and never depends on the sidebar being
   visible or focused. `Alt+F` runs `command-bar.open_sheet`, which opens the sheet without
-  Herdr's rounded, shadowed frame so the mod draws Omarchy's flat, soft 1 px
-  `accent` edge itself; the sidebar pill and the hidden bar's mark run the same command.
+  Herdr's rounded, shadowed frame so the mod draws Omarchy's flat 1 px
+  accent-tinted edge (35% accent over background) itself; the sidebar pill and the hidden bar's mark run the same command.
 
 ## One list, two views
 
@@ -210,12 +209,16 @@ disagree, stop and ask — do not pick one.
 - **Omarchy native chrome.** Every surface sits on the theme's `background`; controls use
   the shell's foreground-over-background shades (4% resting fill, 8% hover/focus, 12%
   hairline, 18% selected, 22% pressed, 25% hover edge, 40% control edge). Menus, popovers,
-  dialogs and the find sheet are flat `background` with a soft 1 px `accent` edge and no
-  shadow; tooltips use a 4% fill and the same 1 px `accent` edge. Every framed surface takes the one
+  dialogs and the find sheet are flat `background` with a muted 1 px accent-tinted edge
+  (35% accent over background) and no shadow; tooltips use a 4% fill and the same
+  edge, and focused inputs use a 75% accent tint. Every framed surface takes the one
   radius published by the command bar as `shared("omarchy.radius")`, read live from
   Hyprland's `decoration:rounding` (0 squares everything, dots and pills included); the
   command bar also syncs the fontconfig `monospace` alias into `settings.json`'s `font` and
   `ui_font`. Overlays open with `frame: "none"` and draw their own flat frame.
+- The sidebar and the work area are divided by a very muted 1 px `border`, and
+  the command bar carries the same 1 px `border` along its bottom edge: clean
+  separation, no frame.
 - Every pane is a flat `background` card cut by the one Omarchy radius and separated by
   the 1 px seam. Focus is a 1 px `accent` ring on the focused card, following its corners.
   The resting border is the same 1 px in the pane background, so focus never moves text,

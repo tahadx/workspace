@@ -326,7 +326,7 @@ export default class Worktree extends View {
       .p(16)
       .gap(10)
       .bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
       .text_size(13)
       .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(`Open worktree${r ? ` of ${r.name}` : ""}`)).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
       .when(r === undefined || (r && this.list === undefined), (el) => el.child(div().text_color(t.muted).child("\u2026")))
@@ -334,7 +334,7 @@ export default class Worktree extends View {
       .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))
       .when(Boolean(r && this.list), (el) =>
         el
-          .child(Input.new(this.input).h(32).px(10).items_center().rounded(radius()).border(1).border_color(this.inputFocused ? t.accent : t.accent).bg(t.background).text_color(t.foreground))
+          .child(Input.new(this.input).h(32).px(10).items_center().rounded(radius()).border(1).border_color(this.inputFocused ? t.focus : t.frame).bg(t.background).text_color(t.foreground))
           .child(
             div()
               .relative()
@@ -380,7 +380,7 @@ export default class Worktree extends View {
       .p(16)
       .gap(10)
       .bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
       .text_size(13)
       .child(div().font_semibold().text_color(t.foreground).child(title))
       .when(r !== null || !this.error, (el) => el.child(div().text_color(t.muted).child(detail)))
@@ -394,7 +394,7 @@ export default class Worktree extends View {
             .items_center()
             .rounded(radius())
             .border(1)
-            .border_color(this.inputFocused ? t.accent : t.accent)
+            .border_color(this.inputFocused ? t.focus : t.frame)
             .bg(t.background)
             .text_color(t.foreground),
         ),

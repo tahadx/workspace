@@ -1296,7 +1296,7 @@ export class Palette extends Workspace {
     };
 
     return v_flex().id("palette").track_focus(this.handle).on_click((_e, cx) => { this.handle.focus(); this.note = null; cx.notify(); }).w_full().h_full().min_h(0).p(16).gap(12).bg(t.popover)
-      .border(1).border_color(t.accent).rounded(radius()).overflow_hidden().text_size(13)
+      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden().text_size(13)
       // A drag released outside the list never reaches its own mouse-up; clear
       // it here so the next hover cannot draw a drop line for an old press.
       .on_mouse_up("left", (_e, cx) => {
@@ -1341,7 +1341,7 @@ export class Palette extends Workspace {
       })
       .child(h_flex().gap(11).items_center()
         .child(div().size(30).flex_none().rounded(radius()).bg(t.raised)
-          .border(1).border_color(t.accent)
+          .border(1).border_color(t.frame)
           .flex().items_center().justify_center()
           .child(svg("mods/agents-list/layers.svg").size(15).text_color(t.accent)))
         .child(v_flex().flex_1().min_w(0).gap(2)
@@ -1358,7 +1358,7 @@ export class Palette extends Workspace {
           .child(keycap(t, shortcutOf("command-bar.new_space") || shortcutOf("agents-list.new_space") || shortcutOf("space.new")))
           .child(div().text_size(10).text_color(t.muted).child("new space"))))
       .child(h_flex().h(42).flex_none().px(12).gap(9).items_center().rounded(radius())
-        .border(1).border_color(live ? t.accent : t.accent)
+        .border(1).border_color(live ? t.focus : t.frame)
         .bg(t.background)
         .child(svg("mods/icons/search.svg").size(15).flex_none().text_color(live ? t.accent : wash(t.muted, "cc")))
         .child(h_flex().flex_1().min_w(0).h_full().items_center()
