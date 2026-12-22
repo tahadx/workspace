@@ -90,21 +90,21 @@ function toggleSidebar() {
   run("layout.hide", { id: "sidebar" });
 }
 
-// The sidebar's two pages: the spaces/agents list or the saved/live threads.
+// The sidebar's two pages: the spaces/agents list or the saved/live sessions.
 function sidebarView() {
   const stack = find(layout(), "sidebar-body");
-  return stack?.active === "threads" ? "threads" : "agents";
+  return stack?.active === "sessions" ? "sessions" : "agents";
 }
 
 function openSheetOverlay(kind) {
   sheetKind = kind;
-  sheetOverlay = kind === "threads"
-    ? openOverlay({ mod: "threads", kind: "dialog", width: 720, height: 560, frame: "none", props: { search: true } })
+  sheetOverlay = kind === "sessions"
+    ? openOverlay({ mod: "sessions", kind: "dialog", width: 720, height: 560, frame: "none", props: { search: true } })
     : openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
 }
 
 function toggleSidebarView() {
-  const next = sidebarView() === "threads" ? "agents" : "threads";
+  const next = sidebarView() === "sessions" ? "agents" : "sessions";
   run("layout.select", { stack: "sidebar-body", child: next });
   setShared("sidebar.view", next);
   showSidebar();
@@ -113,7 +113,7 @@ function toggleSidebarView() {
   // it is closed. The sheet copies tag shared("search.kind") so an old copy's
   // teardown cannot clear the new sheet's open flag.
   if (shared("search.open")) {
-    const want = next === "threads" ? "threads" : "agents";
+    const want = next === "sessions" ? "sessions" : "agents";
     if (sheetKind !== want) {
       const stale = sheetOverlay;
       sheetOverlay = null;
@@ -331,13 +331,13 @@ let keysOverlay = null;
 let paletteOverlay = null;
 let settingsOverlay = null;
 
-// The Threads page is the sidebar's other page, so its search pill and Alt+F
-// open the threads sheet; the Spaces page (and a hidden sidebar) keep the
+// The Sessions page is the sidebar's other page, so its search pill and Alt+F
+// open the sessions sheet; the Spaces page (and a hidden sidebar) keep the
 // spaces/worktrees sheet.
-function showingThreads() {
+function showingSessions() {
   const side = find(layout(), "sidebar");
   const body = find(layout(), "sidebar-body");
-  return Boolean(side && !side.hidden && body?.active === "threads");
+  return Boolean(side && !side.hidden && body?.active === "sessions");
 }
 
 function toggleSheet() {
@@ -349,7 +349,7 @@ function toggleSheet() {
     sheetKind = null;
     return;
   }
-  openSheetOverlay(showingThreads() ? "threads" : "agents");
+  openSheetOverlay(showingSessions() ? "sessions" : "agents");
 }
 
 // The workspace's own keybinds sheet: the same toggle from Ctrl+?, the footer's
@@ -575,10 +575,10 @@ export default class CommandBar extends View {
           // turn and leave the token now; a copy that mounts after it treats a
           // fresh token as pending and answers on its first frame.
           if (c === "focus_sidebar") {
-            const threadsOn = find(layout(), "sidebar-body")?.active === "threads";
+            const sessionsOn = find(layout(), "sidebar-body")?.active === "sessions";
             showSidebar();
-            if (!threadsOn) setShared("sidebar.focus", Date.now());
-            else setShared("threads.focus", Date.now());
+            if (!sessionsOn) setShared("sidebar.focus", Date.now());
+            else setShared("sessions.focus", Date.now());
           }
           if (c === "agent_prev" || c === "agent_next") this.stepAgent(c === "agent_next" ? 1 : -1, cx);
           else if (c === "dir_down" || c === "dir_up") walk(c === "dir_down" ? "down" : "up");

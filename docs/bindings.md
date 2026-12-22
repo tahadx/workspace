@@ -63,7 +63,7 @@ pane follows the worktree, not the shell.
 | --- | --- |
 | `ctrl-shift-l` | Show the next layout |
 | `ctrl-shift-p` | The command palette |
-| `alt-f` | Find: spaces, agents, worktrees and branches — or the threads sheet when the Threads page is shown |
+| `alt-f` | Find: spaces, agents, worktrees and branches — or the sessions sheet when the Sessions page is shown |
 | `ctrl-?` / `ctrl-shift-/` / `ctrl-shift-?` | The workspace's keybinds sheet (Herdr's own `app.help` in the other layouts; `keys.json` overrides it for this layout) |
 | `ctrl-,` | Settings |
 | `ctrl-+` / `ctrl-=` | Bigger |
@@ -83,7 +83,7 @@ the sidebar is shown or hidden.
 | `ctrl-shift-m` | Move the sidebar to the other side |
 | `ctrl-shift-d` | Make a worktree in the active space's repo |
 | `alt-b` | Put the keyboard in the sidebar, and back |
-| `alt-t` | Switch the sidebar between Spaces & agents and Threads (an open find sheet swaps with it) |
+| `alt-t` | Switch the sidebar between Spaces & agents and Sessions (an open find sheet swaps with it) |
 | `alt-shift-n` / `ctrl-shift-n` | Make a space (from a worktree: the repo's main checkout) |
 | `alt-shift-q` | Close the active space |
 | `alt-w` | Make a worktree |

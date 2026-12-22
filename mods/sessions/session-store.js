@@ -1,13 +1,13 @@
-// Saved threads for the T3 Code-style sidebar.
+// Saved sessions for the T3 Code-style sidebar.
 //
-// Live terminals are the source of truth while they run. A thread is the
+// Live terminals are the source of truth while they run. A session is the
 // durable record of an agent session: what it was called, where it lived, how
 // it was started and how to open it again. Shells stay live-only; the saved
 // records keep the last open agent and its place across app and core restarts,
-// and reopen it the way T3 Code reopens its last thread.
+// and reopen it the way T3 Code reopens its last session.
 
-export const STORE_KEY = "threads.store";
-export const MAX_THREADS = 200;
+export const STORE_KEY = "sessions.store";
+export const MAX_SESSIONS = 200;
 
 const SHELLS = new Set([
   "sh", "bash", "zsh", "fish", "nu", "nushell", "dash", "ksh", "tcsh", "csh",
@@ -39,7 +39,7 @@ export const AGENT_RUN = {
 };
 
 export function emptyDoc() {
-  return { v: 1, threads: [], open: null, hidden: [] };
+  return { v: 1, sessions: [], open: null, hidden: [] };
 }
 
 const strings = (value) =>
@@ -68,9 +68,9 @@ export function programSnapshot(program) {
   };
 }
 
-// A thread is an agent session, not a shell, editor or build runner. A stale
+// A session is an agent session, not a shell, editor or build runner. A stale
 // `app` left on another program is not a live agent either.
-export function isAgentThread(row) {
+export function isAgentSession(row) {
   if (!row) return false;
   const program = row.program ?? null;
   if (program?.shell) return Boolean(row.status);
@@ -78,7 +78,7 @@ export function isAgentThread(row) {
 }
 
 // The session id an agent reports (OSC 7501/7577 records), so a reopened
-// thread can resume the same conversation instead of starting a new one.
+// session can resume the same conversation instead of starting a new one.
 function fieldString(term, names) {
   for (const source of [term, term?.report]) {
     if (!source || typeof source !== "object") continue;
@@ -183,7 +183,7 @@ export function originalArgv(term, program) {
 }
 
 // How each agent Herdr supports resumes a session. These follow Herdr's own
-// agent_resume table and the CLIs' resume flags, so reopening a thread lands
+// agent_resume table and the CLIs' resume flags, so reopening a session lands
 // in the same conversation rather than starting a new one.
 function agentKind(key, command, program, app) {
   const names = [key, command, program?.key, program?.name, app]
@@ -370,12 +370,14 @@ export function parseDoc(raw) {
   const out = emptyDoc();
   if (!doc || typeof doc !== "object") return out;
   const ids = new Set();
-  for (const rec of Array.isArray(doc.threads) ? doc.threads : []) {
+  // Older saves called the records "threads"; keep reading them once.
+  const records = Array.isArray(doc.sessions) ? doc.sessions : Array.isArray(doc.threads) ? doc.threads : [];
+  for (const rec of records) {
     if (!rec || typeof rec !== "object") continue;
     const id = typeof rec.id === "string" && rec.id ? rec.id : null;
     if (!id || ids.has(id)) continue;
     ids.add(id);
-    out.threads.push({ ...rec, id });
+    out.sessions.push({ ...rec, id });
   }
   for (const entry of Array.isArray(doc.hidden) ? doc.hidden : []) {
     if (!entry || typeof entry !== "object") continue;
@@ -384,7 +386,7 @@ export function parseDoc(raw) {
     if (!session && !address) continue;
     out.hidden.push({ session, address, at: Number(entry.at) || 0 });
   }
-  out.hidden = out.hidden.slice(-MAX_THREADS);
+  out.hidden = out.hidden.slice(-MAX_SESSIONS);
   if (typeof doc.open === "string" && ids.has(doc.open)) out.open = doc.open;
   return out;
 }
@@ -395,10 +397,10 @@ function isHidden(hidden, session, address) {
   return hidden.some((entry) => entry.address === address);
 }
 
-// Remove a thread from the list for good: hide the saved record and any live
+// Remove a session from the list for good: hide the saved record and any live
 // terminal still carrying this session (or, for a plain shell card, this
 // address). A later agent with a new session in the same terminal shows again.
-export function removeThread(doc, { session, address } = {}, now = Date.now()) {
+export function removeSession(doc, { session, address } = {}, now = Date.now()) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
   const hidden = (Array.isArray(base.hidden) ? base.hidden : []).map((entry) => ({ ...entry }));
   const sid = typeof session === "string" && session ? session : null;
@@ -407,11 +409,11 @@ export function removeThread(doc, { session, address } = {}, now = Date.now()) {
   const exists = hidden.some((entry) =>
     sid ? entry.session === sid : (!entry.session && entry.address === addr));
   if (!exists) hidden.push({ session: sid, address: addr, at: now });
-  const trimmed = hidden.slice(-MAX_THREADS);
-  const threads = (Array.isArray(base.threads) ? base.threads : [])
+  const trimmed = hidden.slice(-MAX_SESSIONS);
+  const sessions = (Array.isArray(base.sessions) ? base.sessions : [])
     .filter((rec) => !isHidden(trimmed, rec.session ?? null, rec.address ?? null));
-  const open = threads.some((rec) => rec.id === base.open) ? base.open : null;
-  return { ...base, v: 1, hidden: trimmed, threads, open: open ?? null };
+  const open = sessions.some((rec) => rec.id === base.open) ? base.open : null;
+  return { ...base, v: 1, hidden: trimmed, sessions, open: open ?? null };
 }
 
 const sameFolder = (a, b) => {
@@ -421,7 +423,7 @@ const sameFolder = (a, b) => {
 };
 
 // A terminal's title before the agent has named its session reads as the
-// program or a bare shell; a saved thread keeps its real title over that.
+// program or a bare shell; a saved session keeps its real title over that.
 export function genericTitle(title, program, app) {
   const text = String(title ?? "").trim().toLowerCase();
   if (!text) return true;
@@ -432,9 +434,9 @@ export function genericTitle(title, program, app) {
   return false;
 }
 
-function newId(threads, row, now) {
-  const ids = new Set(threads.map((t) => t.id));
-  const seed = row.session ? `s:${row.session}` : `a:${row.address ?? "thread"}`;
+function newId(sessions, row, now) {
+  const ids = new Set(sessions.map((t) => t.id));
+  const seed = row.session ? `s:${row.session}` : `a:${row.address ?? "session"}`;
   if (!ids.has(seed)) return seed;
   let n = 2;
   while (ids.has(`${seed}:${n}`)) n++;
@@ -471,7 +473,7 @@ function updateFromRow(rec, row, now) {
   rec.app = row.app ?? rec.app ?? null;
   if (row.status) rec.status = row.status;
   if (row.argv?.length) rec.argv = strings(row.argv);
-  // Reopening a saved thread in a new terminal must not move its row: keep
+  // Reopening a saved session in a new terminal must not move its row: keep
   // the time it already had, and only follow activity while it stays in the
   // same terminal.
   if (rec.when == null || (wasAddress === row.address && !reopening)) rec.when = row.when ?? rec.when ?? now;
@@ -484,7 +486,7 @@ function updateFromRow(rec, row, now) {
 function recordRow(rec, shell) {
   return {
     id: rec.address ?? rec.id,
-    tid: rec.id,
+    sid: rec.id,
     address: rec.address ?? null,
     session: rec.session ?? null,
     space: null,
@@ -509,17 +511,17 @@ function recordRow(rec, shell) {
   };
 }
 
-function trimThreads(threads, keep, now) {
-  if (threads.length <= MAX_THREADS) return threads;
-  const ordered = [...threads].sort((a, b) => {
+function trimSessions(sessions, keep, now) {
+  if (sessions.length <= MAX_SESSIONS) return sessions;
+  const ordered = [...sessions].sort((a, b) => {
     const ka = keep.has(a.id) || a.pinned ? 1 : 0;
     const kb = keep.has(b.id) || b.pinned ? 1 : 0;
     return kb - ka || (b.updatedAt ?? b.when ?? 0) - (a.updatedAt ?? a.when ?? 0);
   });
-  return ordered.slice(0, MAX_THREADS);
+  return ordered.slice(0, MAX_SESSIONS);
 }
 
-// Find an already-open thread row for a saved thread: same session, path,
+// Find an already-open session row for a saved session: same session, path,
 // terminal slot, or the same meaningful title in the same program/place.
 // Opening that row takes priority over starting a duplicate session.
 export function matchingLiveRow(rec, rows) {
@@ -528,7 +530,7 @@ export function matchingLiveRow(rec, rows) {
   let fallback = null;
   for (const row of rows) {
     if (!row || row.dormant || !row.agent) continue;
-    if (row.tid && row.tid === rec.id) return row;
+    if (row.sid && row.sid === rec.id) return row;
     if (rec.session && row.session === rec.session) return row;
     if (rec.sessionPath && row.sessionPath === rec.sessionPath) return row;
     if (rec.session && row.session && rec.session !== row.session) continue;
@@ -539,8 +541,8 @@ export function matchingLiveRow(rec, rows) {
       && ((rec.spaceId ?? null) === (row.spaceId ?? null) || sameFolder(rec.cwd, row.cwd))) {
       return row;
     }
-    // A thread saved before its session id was captured is the same open
-    // thread as a live agent of that program in that place.
+    // A session saved before its session id was captured is the same open
+    // session as a live agent of that program in that place.
     if (!rec.session && !rec.sessionPath && !fallback
       && rec.programKey && rec.programKey === (row.program?.key ?? "")
       && ((rec.spaceId ?? null) === (row.spaceId ?? null) || sameFolder(rec.cwd, row.cwd))) {
@@ -550,7 +552,7 @@ export function matchingLiveRow(rec, rows) {
   return fallback;
 }
 
-function mergeThread(keep, drop) {
+function mergeSession(keep, drop) {
   if (!keep.session && drop.session) keep.session = drop.session;
   if (!keep.sessionPath && drop.sessionPath) keep.sessionPath = drop.sessionPath;
   if (!keep.program?.agent && drop.program?.agent) keep.program = drop.program;
@@ -575,10 +577,10 @@ function mergeThread(keep, drop) {
   if (drop.pinned) keep.pinned = true;
 }
 
-// One thread per session and per meaningful thread title: duplicates left by
+// One session per session and per meaningful session title: duplicates left by
 // a double open, a restarted resume, or an older build collapse into the best
 // record instead of showing or opening twice.
-function dedupeThreads(threads, openId) {
+function dedupeSessions(sessions, openId) {
   const score = (rec) => (rec.id === openId ? 1000 : 0)
     + (rec.session ? 100 : 0)
     + (rec.sessionPath ? 50 : 0)
@@ -586,7 +588,7 @@ function dedupeThreads(threads, openId) {
     + (Number(rec.updatedAt ?? rec.when ?? 0) / 1e15);
   const bySession = new Map();
   let out = [];
-  for (const rec of threads) {
+  for (const rec of sessions) {
     const sid = rec.session;
     if (!sid) {
       out.push(rec);
@@ -599,12 +601,12 @@ function dedupeThreads(threads, openId) {
       continue;
     }
     if (score(rec) > score(prev)) {
-      mergeThread(rec, prev);
+      mergeSession(rec, prev);
       const at = out.indexOf(prev);
       if (at >= 0) out[at] = rec;
       bySession.set(sid, rec);
     } else {
-      mergeThread(prev, rec);
+      mergeSession(prev, rec);
     }
   }
   const byTitle = new Map();
@@ -627,42 +629,42 @@ function dedupeThreads(threads, openId) {
       continue;
     }
     if (score(rec) > score(prev)) {
-      mergeThread(rec, prev);
+      mergeSession(rec, prev);
       const at = kept.indexOf(prev);
       if (at >= 0) kept[at] = rec;
       byTitle.set(key, rec);
     } else {
-      mergeThread(prev, rec);
+      mergeSession(prev, rec);
     }
   }
   return kept;
 }
 
 // Fold this frame's live terminals into the saved document and return the rows
-// both views draw: live agents, unsaved shells, and saved threads whose
-// terminal is gone (or now only holds a recovered shell). One row per thread.
-export function syncThreads(doc, liveRows, now = Date.now()) {
+// both views draw: live agents, unsaved shells, and saved sessions whose
+// terminal is gone (or now only holds a recovered shell). One row per session.
+export function syncSessions(doc, liveRows, now = Date.now()) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
   const hidden = Array.isArray(base.hidden) ? base.hidden : [];
-  const loaded = (Array.isArray(base.threads) ? base.threads : [])
+  const loaded = (Array.isArray(base.sessions) ? base.sessions : [])
     .map((rec) => ({ ...rec }))
     .filter((rec) => !(rec.program?.shell && !rec.session && (!rec.programKey || rec.programKey === "shell")))
     .filter((rec) => rec.program?.agent || rec.session || Boolean(AGENT_RUN[String(rec.programKey ?? "").toLowerCase()]))
     .filter((rec) => !isHidden(hidden, rec.session ?? null, rec.address ?? null));
-  const threads = dedupeThreads(loaded, base.open ?? null);
+  const sessions = dedupeSessions(loaded, base.open ?? null);
   const rows = Array.isArray(liveRows) ? liveRows : [];
   const claimed = new Set();
   const suppressed = new Set();
 
   for (const row of rows) {
-    row.tid = row.id;
+    row.sid = row.id;
     row.dormant = false;
     row.saved = false;
     row.shellAt = false;
-    row.agent = isAgentThread(row);
+    row.agent = isAgentSession(row);
   }
 
-  // Two terminals attached to the same agent session are one thread; keep the
+  // Two terminals attached to the same agent session are one session; keep the
   // focused/active one and hide the duplicate row.
   const rowWeight = (row) => (row.focused ? 2 : 0) + (row.space?.active ? 1 : 0);
   const liveBySession = new Map();
@@ -676,23 +678,23 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
     } else row.duplicate = true;
   }
 
-  for (const rec of threads) {
+  for (const rec of sessions) {
     if (rec.openingAt && now - rec.openingAt > 120000) delete rec.openingAt;
   }
 
   const findRecord = (row) => {
     if (row.session) {
-      const bySession = threads.find((rec) => rec.session === row.session && !claimed.has(rec.id));
+      const bySession = sessions.find((rec) => rec.session === row.session && !claimed.has(rec.id));
       if (bySession) return bySession;
     }
     if (row.address) {
-      const byAddress = threads.find((rec) =>
+      const byAddress = sessions.find((rec) =>
         rec.address === row.address
         && !claimed.has(rec.id)
         && (!rec.session || !row.session || rec.session === row.session));
       if (byAddress) return byAddress;
     }
-    for (const rec of threads) {
+    for (const rec of sessions) {
       if (!rec.openingAt || claimed.has(rec.id)) continue;
       if (now - rec.openingAt > 120000) continue;
       if (rec.programKey && row.program?.key && rec.programKey !== row.program.key) continue;
@@ -702,7 +704,7 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
     }
     if (row.agent && typeof row.title === "string" && !genericTitle(row.title, row.program, row.app)) {
       const title = row.title.trim().toLowerCase();
-      const byTitle = threads.find((rec) =>
+      const byTitle = sessions.find((rec) =>
         !claimed.has(rec.id)
         && rec.programKey === (row.program?.key ?? "")
         && (!rec.session || !row.session || rec.session === row.session)
@@ -724,7 +726,7 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
     let rec = findRecord(row);
     if (!rec) {
       rec = {
-        id: newId(threads, row, now),
+        id: newId(sessions, row, now),
         createdAt: now,
         updatedAt: now,
         title: row.title || "Agent",
@@ -746,13 +748,13 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
         pinned: Boolean(row.pinned),
         status: row.status ?? null,
       };
-      threads.push(rec);
+      sessions.push(rec);
       updateFromRow(rec, row, now);
     } else {
       updateFromRow(rec, row, now);
     }
     claimed.add(rec.id);
-    row.tid = rec.id;
+    row.sid = rec.id;
     row.title = rec.title;
     row.saved = true;
   }
@@ -764,12 +766,12 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
   }
 
   const dormant = [];
-  for (const rec of threads) {
+  for (const rec of sessions) {
     if (claimed.has(rec.id)) continue;
     const shell = rec.address ? shellsByAddress.get(rec.address) : null;
     if (shell && !suppressed.has(shell.id)) {
       // A core restart turns a kept agent terminal into a shell at the same
-      // address. Keep the saved thread in that slot; opening it runs the
+      // address. Keep the saved session in that slot; opening it runs the
       // agent again in this shell.
       suppressed.add(shell.id);
       rec.spaceId = shell.spaceId ?? rec.spaceId ?? null;
@@ -796,33 +798,33 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
 
   for (const row of out) {
     if (row.dormant) continue;
-    if (row.tid == null) row.tid = row.id;
+    if (row.sid == null) row.sid = row.id;
   }
 
-  // Clicking a thread only moves the focused mark, never its row: order by
-  // pinned, then the thread's own time, then identity.
+  // Clicking a session only moves the focused mark, never its row: order by
+  // pinned, then the session's own time, then identity.
   out.sort((a, b) =>
     Number(b.pinned) - Number(a.pinned)
     || (b.when ?? 0) - (a.when ?? 0)
     || String(a.id).localeCompare(String(b.id)));
 
   const keep = new Set([...claimed, base.open].filter(Boolean));
-  const kept = trimThreads(threads, keep, now);
+  const kept = trimSessions(sessions, keep, now);
   const open = kept.some((rec) => rec.id === base.open) ? base.open : null;
-  return { doc: { v: 1, threads: kept, open, hidden: hidden.slice(-MAX_THREADS) }, rows: out };
+  return { doc: { v: 1, sessions: kept, open, hidden: hidden.slice(-MAX_SESSIONS) }, rows: out };
 }
 
-// The focused live agent is the open thread, as T3 Code's active thread. A
+// The focused live agent is the open session, as T3 Code's active session. A
 // focused shell clears it, unless that shell is the recovered slot of the open
-// thread itself; nothing opens in the background when a shell is focused.
+// session itself; nothing opens in the background when a shell is focused.
 export function noteOpen(doc, focusedTerminal, rows) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
   if (!focusedTerminal) return base;
   const row = (Array.isArray(rows) ? rows : []).find((r) =>
     !r.dormant && r.address === focusedTerminal && r.agent);
-  if (row?.tid) return base.open === row.tid ? base : { ...base, open: row.tid };
+  if (row?.sid) return base.open === row.sid ? base : { ...base, open: row.sid };
   if (!base.open) return base;
   const slot = (Array.isArray(rows) ? rows : []).find((r) =>
-    r.dormant && r.shellAt && r.tid === base.open && r.address === focusedTerminal);
+    r.dormant && r.shellAt && r.sid === base.open && r.address === focusedTerminal);
   return slot ? base : { ...base, open: null };
 }

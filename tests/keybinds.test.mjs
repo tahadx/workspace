@@ -47,7 +47,7 @@ check("the sheet says what the sidebar key does, not its raw action",
 check("the find sheet key is in the workspace's words",
   row("Find spaces, agents and worktrees")?.keys.includes("Alt F"));
 check("the sidebar mode toggle is in the workspace's words",
-  JSON.stringify(row("Switch Spaces & agents / Threads")?.keys) === JSON.stringify(["Alt T"])
+  JSON.stringify(row("Switch Spaces & agents / Sessions")?.keys) === JSON.stringify(["Alt T"])
   && keys["layout:workspace"]?.["alt-t"] === "command-bar.toggle_sidebar_view");
 check("the keybinds sheet names its own key",
   (row("Show this keybinds sheet")?.keys ?? []).includes("Ctrl ?"));
@@ -87,9 +87,9 @@ check("switching sidebar mode swaps an open find sheet immediately",
   /function toggleSidebarView\(\)[\s\S]{0,1800}if \(shared\("search\.open"\)\)[\s\S]{0,800}openSheetOverlay\(want\)/.test(bar)
   && /function openSheetOverlay\(kind\)/.test(bar)
   && /setShared\("search\.kind", "agents"\)/.test(read("mods/agents-list/palette.js"))
-  && /setShared\("search\.kind", "threads"\)/.test(read("mods/threads/main.js"))
+  && /setShared\("search\.kind", "sessions"\)/.test(read("mods/sessions/main.js"))
   && /shared\("search\.kind"\) === "agents"/.test(read("mods/agents-list/main.js"))
-  && /shared\("search\.kind"\) === "threads"/.test(read("mods/threads/main.js")));
+  && /shared\("search\.kind"\) === "sessions"/.test(read("mods/sessions/main.js")));
 check("the command bar toggles the sheet",
   /function toggleKeys\(\)[\s\S]{0,240}mod: "workspace-keys"/.test(bar)
   && /if \(c === "open_keys"\)[\s\S]{0,80}toggleKeys\(\)/.test(bar));

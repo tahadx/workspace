@@ -1,10 +1,10 @@
-// Threads search: the fuzzy matching the threads sheet uses, and the place
+// Sessions search: the fuzzy matching the sessions sheet uses, and the place
 // family every match brings with it.
 //
-// A thread is one agent session. The sheet searches its session title, its
+// A session is one agent session. The sheet searches its session title, its
 // agent/program, its space, its worktree branch and folder, and its session
-// id. A match is never drawn bare: the thread's repo space and its worktree
-// siblings come along as related rows, so searching "volt" shows the threads in
+// id. A match is never drawn bare: the session's repo space and its worktree
+// siblings come along as related rows, so searching "volt" shows the sessions in
 // volt and in its other worktrees, and searching one worktree branch shows the
 // other checkouts it belongs to. The matching rule mirrors the spaces sheet
 // (workspace-engine.js), so the two sheets rank the same way.
@@ -79,10 +79,10 @@ function mainOfKey(key) {
   return i >= 0 ? s.slice(i + 1) : s;
 }
 
-// One entry per thread with the place facts the sheet draws and searches.
+// One entry per session with the place facts the sheet draws and searches.
 // `spacesList` and `state` are the live spaces() and shared("workspace.state")
 // snapshots, passed in so this stays pure and testable.
-export function buildThreadIndex(rows, spacesList = [], state = {}) {
+export function buildSessionIndex(rows, spacesList = [], state = {}) {
   const list = Array.isArray(rows) ? rows : [];
   const allSpaces = Array.isArray(spacesList) ? spacesList.filter(Boolean) : [];
   const byId = new Map(allSpaces.map((s) => [s.id, s]));
@@ -152,7 +152,7 @@ export function buildThreadIndex(rows, spacesList = [], state = {}) {
     const parentName = parentSpace?.name || (isWorktree ? (repoNameHint || base(main) || "Herdr") : spaceName);
     const familyLabel = isWorktree ? parentName : (spaceName || repoNameHint || "Herdr");
     const placeLabel = isWorktree ? (branch || base(folder) || spaceName) : spaceName;
-    const familyKey = groupKey || `space:${space?.id ?? row?.spaceId ?? row?.address ?? row?.tid ?? row?.id ?? row?.title}`;
+    const familyKey = groupKey || `space:${space?.id ?? row?.spaceId ?? row?.address ?? row?.sid ?? row?.id ?? row?.title}`;
     const markId = space?.id ?? row?.spaceId ?? null;
     const fields = [
       [row?.title, 1],
@@ -226,7 +226,7 @@ export function buildThreadIndex(rows, spacesList = [], state = {}) {
 
   // What a family is called and where it lives — parent space, every worktree
   // space under it, and the unopened checkouts its repo lists. A query that
-  // names any of them brings this family's threads with it.
+  // names any of them brings this family's sessions with it.
   for (const fam of families.values()) {
     const fields = [];
     const add = (v, w) => { if (v) fields.push([v, w]); };
@@ -272,14 +272,14 @@ export function buildThreadIndex(rows, spacesList = [], state = {}) {
   return entries;
 }
 
-// The sheet's rows: thread rows and, while filtering, a non-selectable head per
-// place family. A matching thread brings its whole family; a matching space or
-// worktree brings every thread in that repo's group (other worktrees too).
-export function searchThreadEntries(entries, query) {
+// The sheet's rows: session rows and, while filtering, a non-selectable head per
+// place family. A matching session brings its whole family; a matching space or
+// worktree brings every session in that repo's group (other worktrees too).
+export function searchSessionEntries(entries, query) {
   const all = Array.isArray(entries) ? entries : [];
   const terms = termsOf(query);
   if (!terms.length) {
-    const rows = all.map((entry) => ({ kind: "thread", entry, row: entry.row, hit: false, related: false }));
+    const rows = all.map((entry) => ({ kind: "session", entry, row: entry.row, hit: false, related: false }));
     return {
       terms,
       rows,
@@ -323,7 +323,7 @@ export function searchThreadEntries(entries, query) {
     rows.push({
       kind: "head",
       key: group.key,
-      label: group.family?.label ?? "Threads",
+      label: group.family?.label ?? "Sessions",
       count: group.members.length,
       hitCount: group.hits.length,
       placeHit: group.placeHit,
@@ -342,7 +342,7 @@ export function searchThreadEntries(entries, query) {
       if (hit) hits++;
       else related++;
       rows.push({
-        kind: "thread",
+        kind: "session",
         entry: m.entry,
         row: m.entry.row,
         hit,
@@ -351,7 +351,7 @@ export function searchThreadEntries(entries, query) {
       });
     }
   }
-  const pick = rows.filter((r) => r.kind === "thread");
+  const pick = rows.filter((r) => r.kind === "session");
   return {
     terms,
     rows,

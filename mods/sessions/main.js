@@ -1,13 +1,13 @@
-// Herdr threads in the T3 Code sidebar style.
+// Herdr sessions in the T3 Code sidebar style.
 //
 // One card per live Herdr terminal: the space as the project line (its colour
 // tile, name and age), the terminal/agent title, and the place it runs (laptop
 // mark, folder/branch, program, state). Clicking a card switches to that
 // terminal; the list windows its rows and keeps its scrollbar hidden.
 //
-// Agents are also saved as threads, like T3 Code: the last open agent is
+// Agents are also saved as sessions, like T3 Code: the last open agent is
 // remembered across app and core restarts and reopened on start (resuming its
-// session when the agent reports one), and threads stay in the list after
+// session when the agent reports one), and sessions stay in the list after
 // their terminal is gone so clicking one opens the agent again.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -32,14 +32,14 @@ import {
   layoutOptions,
 } from "herdr";
 import { native, radius } from "./native.js";
-import { buildThreadIndex, searchThreadEntries, markParts } from "./thread-search.js";
+import { buildSessionIndex, searchSessionEntries, markParts } from "./session-search.js";
 import {
   STORE_KEY,
   emptyDoc,
   parseDoc,
-  syncThreads,
+  syncSessions,
   noteOpen,
-  removeThread,
+  removeSession,
   matchingLiveRow,
   sessionOf,
   sessionPathOf,
@@ -47,8 +47,8 @@ import {
   launchArgv,
   commandString,
   shellQuote,
-  isAgentThread,
-} from "./thread-store.js";
+  isAgentSession,
+} from "./session-store.js";
 
 const ROW_H = 74;
 const HEADER_H = 38;
@@ -66,7 +66,7 @@ function activityReadout(t) {
     .bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked)
     .child(`!  ${blocked} need${blocked === 1 ? "s" : ""} you`);
   if (working) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.working)
-    .child(svg("mods/icons/spinner.svg").id("spin-threads-activity").size(11).spin(900)).child(String(working));
+    .child(svg("mods/icons/spinner.svg").id("spin-sessions-activity").size(11).spin(900)).child(String(working));
   if (done) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.done)
     .child(div().size(6).rounded(radius()).bg(t.done)).child(String(done));
   return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
@@ -100,7 +100,7 @@ function find(node, id) {
 
 function sidebarView() {
   const stack = find(layout(), "sidebar-body");
-  return stack?.active === "threads" ? "threads" : "agents";
+  return stack?.active === "sessions" ? "sessions" : "agents";
 }
 
 function base(path) {
@@ -116,7 +116,7 @@ function hashColor(text) {
   return PALETTE[n] ?? PALETTE[11];
 }
 
-function threadSpace(th) {
+function sessionSpace(th) {
   if (th?.space) return th.space;
   const all = typeof spaces === "function" ? spaces() : [];
   return all.find((s) => th?.spaceId && s.id === th.spaceId)
@@ -173,7 +173,7 @@ function promptTitle(s) {
     || /^t\d/i.test(s);
 }
 
-function threadTitle(term, pane, tab, program, app, status) {
+function sessionTitle(term, pane, tab, program, app, status) {
   let raw = clean(term?.title ?? pane?.title ?? "");
   if (promptTitle(raw) || raw === term?.address) raw = "";
   if (raw) raw = raw.replace(/^[^|]{1,24}\|\s*/, "").trim() || clean(term?.title ?? pane?.title ?? "");
@@ -206,7 +206,7 @@ function searchFill(t, entry, letters) {
   return letters ? (MARK[raw] ?? t?.[raw] ?? fallback) : (t?.[raw] ?? MARK[raw] ?? fallback);
 }
 
-function collectThreads(runs) {
+function collectSessions(runs) {
   const allSpaces = typeof spaces === "function" ? spaces() : [];
   const allPanes = typeof panes === "function" ? panes() : [];
   const allTerms = typeof terminals === "function" ? terminals() : [];
@@ -258,7 +258,7 @@ function collectThreads(runs) {
     const session = sessionOf(term);
     const sessionPath = sessionPathOf(term);
     const programSnap = program ?? null;
-    const agent = isAgentThread({
+    const agent = isAgentSession({
       program: programSnap,
       app,
       status: derivesStatus ? status : null,
@@ -283,7 +283,7 @@ function collectThreads(runs) {
       spaceFolder: space?.folder ?? null,
       spaceName: project,
       monogram: initials(project),
-      title: threadTitle(term, pane, tab, program, app, status),
+      title: sessionTitle(term, pane, tab, program, app, status),
       status: derivesStatus ? status : null,
       program,
       app,
@@ -305,7 +305,7 @@ function collectThreads(runs) {
     || (b.when ?? 0) - (a.when ?? 0) || a.id.localeCompare(b.id));
 }
 
-export default class Threads extends View {
+export default class Sessions extends View {
   init(_props, cx) {
     const p = props() ?? {};
     this.menu = p.menu ?? null;
@@ -332,13 +332,17 @@ export default class Threads extends View {
       this.runs = {};
       let raw = null;
       if (!checking()) {
-        try { raw = localStorage.getItem(STORE_KEY); } catch { raw = null; }
+        try { raw = localStorage.getItem(STORE_KEY) ?? localStorage.getItem("threads.store"); } catch { raw = null; }
       }
       this.doc = parseDoc(raw);
+      const legacyShared = shared("sessions.document") ?? shared("threads.document");
+      if (legacyShared && typeof legacyShared === "object") {
+        this.doc = parseDoc(JSON.stringify(legacyShared));
+      }
       this.docJson = JSON.stringify(this.doc);
       if (checking()) return;
       setShared("search.open", true);
-      setShared("search.kind", "threads");
+      setShared("search.kind", "sessions");
       this.searchHandle.focus();
       cx.timer.after(0, (cx) => {
         if (this.searchHandle?.is_focused?.()) { this.searchEverFocused = true; return; }
@@ -378,7 +382,7 @@ export default class Threads extends View {
       });
       return;
     }
-    this.threads = [];
+    this.sessions = [];
     this.sel = -1;
     this.scrollTop = 0;
     this.viewH = 0;
@@ -391,14 +395,20 @@ export default class Threads extends View {
     this.runs = {};
     this.restored = false;
     this.docJson = "";
-    this.actionAt = shared("threads.action")?.at ?? 0;
+    this.actionAt = shared("sessions.action")?.at ?? 0;
     let raw = null;
     if (!checking()) {
-      try { raw = localStorage.getItem(STORE_KEY); } catch { raw = null; }
+      try { raw = localStorage.getItem(STORE_KEY) ?? localStorage.getItem("threads.store"); } catch { raw = null; }
     }
     this.doc = parseDoc(raw);
+    // Carry a pre-rename saved document (shared state or localStorage) into
+    // the sessions store once, so no saved agent sessions are lost.
+    const legacyShared = shared("sessions.document") ?? shared("threads.document");
+    if ((!raw || !this.doc.sessions.length) && legacyShared && typeof legacyShared === "object") {
+      this.doc = parseDoc(JSON.stringify(legacyShared));
+    }
     this.docJson = JSON.stringify(this.doc);
-    this.focusAt = shared("threads.focus");
+    this.focusAt = shared("sessions.focus");
     if (checking()) return;
     cx.spawn(async (cx) => {
       try {
@@ -413,14 +423,14 @@ export default class Threads extends View {
     });
     cx.timer.every(180, (cx) => {
       if (checking()) return;
-      const asked = shared("threads.focus");
+      const asked = shared("sessions.focus");
       if (asked !== this.focusAt) {
         this.focusAt = asked;
         this.focusList(cx);
       }
       const side = find(layout(), "sidebar");
       if (this.kbd && Date.now() > this.pendingUntil
-        && (!side || side.hidden || sidebarView() !== "threads")) this.leave(cx);
+        && (!side || side.hidden || sidebarView() !== "sessions")) this.leave(cx);
       if (!this.restored) this.restoreOpen(cx);
     });
     cx.timer.after(80, (cx) => {
@@ -437,21 +447,24 @@ export default class Threads extends View {
     }
     // The sidebar's copy owns the saved document; publish it so another copy
     // (the search sheet, which has its own props and therefore its own
-    // localStorage) sees every saved and live thread, not just its own slice.
-    if (JSON.stringify(shared("threads.document") ?? null) !== json) {
-      setShared("threads.document", this.doc);
+    // localStorage) sees every saved and live session, not just its own slice.
+    if (JSON.stringify(shared("sessions.document") ?? null) !== json) {
+      setShared("sessions.document", this.doc);
     }
+    if (shared("threads.document") != null) setShared("threads.document", null);
+    if (shared("threads.focus") != null) setShared("threads.focus", null);
+    if (shared("threads.action") != null) setShared("threads.action", null);
   }
 
-  openThreadMenu(th) {
+  openSessionMenu(th) {
     openOverlay({
-      mod: "threads",
+      mod: "sessions",
       kind: "popup",
       width: 190,
       frame: "none",
       props: {
         menu: {
-          tid: th?.tid ?? th?.id ?? null,
+          sid: th?.sid ?? th?.id ?? null,
           session: th?.session ?? null,
           address: th?.address ?? null,
           title: th?.title ?? "",
@@ -461,7 +474,7 @@ export default class Threads extends View {
   }
 
   nextAction() {
-    const action = shared("threads.action");
+    const action = shared("sessions.action");
     if (!action || typeof action !== "object") return null;
     const at = Number(action.at) || 0;
     if (!at || at === this.actionAt) return null;
@@ -474,9 +487,9 @@ export default class Threads extends View {
     const close = () => closeOverlay(props()?.overlay);
     const trigger = (kind) => {
       const at = Date.now();
-      setShared("threads.action", {
+      setShared("sessions.action", {
         kind,
-        tid: menu.tid ?? null,
+        sid: menu.sid ?? null,
         session: menu.session ?? null,
         address: menu.address ?? null,
         at,
@@ -510,7 +523,7 @@ export default class Threads extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(13).child(it.label));
     };
     let seen = -1;
-    return v_flex().id("thread-menu").w_full().p(6).gap(1).bg(t.popover)
+    return v_flex().id("session-menu").w_full().p(6).gap(1).bg(t.popover)
       .border(1).border_color(t.border).rounded(radius()).overflow_hidden().text_size(13)
       .when(Boolean(handle), (el) => el.track_focus(handle).on_key_down((e, cx) => {
         if (e.key === "escape" || e.key === "q") {
@@ -534,14 +547,14 @@ export default class Threads extends View {
       .children(items.map((it) => (it.sep ? div().h(1).mx(4).my(3).bg(wash(t.foreground, "09")) : row(it, ++seen))));
   }
 
-  setOpen(tid) {
-    if (!tid || this.doc.open === tid) return;
-    this.doc = { ...this.doc, open: tid };
+  setOpen(sid) {
+    if (!sid || this.doc.open === sid) return;
+    this.doc = { ...this.doc, open: sid };
     this.persist();
   }
 
-  // Fold live terminals and saved threads into the rows both the list and the
-  // open-thread restore read. Persist only when the document actually changed.
+  // Fold live terminals and saved sessions into the rows both the list and the
+  // open-session restore read. Persist only when the document actually changed.
   decorateRows(rows) {
     for (const row of rows) {
       if (row.dormant) {
@@ -556,32 +569,32 @@ export default class Threads extends View {
   }
 
   sync(persist = true) {
-    const live = collectThreads(this.runs);
-    const result = syncThreads(this.doc, live, Date.now());
+    const live = collectSessions(this.runs);
+    const result = syncSessions(this.doc, live, Date.now());
     const focusedTerm = focused()?.terminal ?? null;
     this.doc = noteOpen(result.doc, focusedTerm, result.rows);
-    this.threads = this.decorateRows(result.rows);
+    this.sessions = this.decorateRows(result.rows);
     if (persist) this.persist();
-    return this.threads;
+    return this.sessions;
   }
 
   // The search sheet is a second copy of this mod (different props, so its own
   // localStorage): read the sidebar's published document and merge it with the
   // live rows this copy sees, without writing either store.
   searchRows() {
-    const live = collectThreads(this.runs);
-    const sharedDoc = shared("threads.document");
+    const live = collectSessions(this.runs);
+    const sharedDoc = shared("sessions.document") ?? shared("threads.document");
     const doc = sharedDoc && typeof sharedDoc === "object"
       ? parseDoc(JSON.stringify(sharedDoc))
       : this.doc;
-    const result = syncThreads(doc, live, Date.now());
+    const result = syncSessions(doc, live, Date.now());
     // Keep the search copy's document and rows in step with what it draws:
     // opening a saved result needs its record, and matchingLiveRow needs the
     // live rows, not the search copy's own (empty/scoped) localStorage.
     this.doc = result.doc;
     this.docJson = JSON.stringify(this.doc);
-    this.threads = this.decorateRows(result.rows);
-    return this.threads;
+    this.sessions = this.decorateRows(result.rows);
+    return this.sessions;
   }
 
   argvFor(rec) {
@@ -609,26 +622,26 @@ export default class Threads extends View {
     else run("terminal.peek", { terminal: th.address });
   }
 
-  focusThread(th) {
+  focusSession(th) {
     if (!th) return;
     if (th.dormant) {
       this.openSaved(th);
       return;
     }
     this.focusRow(th);
-    if (th.agent) this.setOpen(th.tid ?? th.address);
+    if (th.agent) this.setOpen(th.sid ?? th.address);
   }
 
-  // A saved thread with no live agent: run its command again in the shell that
+  // A saved session with no live agent: run its command again in the shell that
   // replaced its terminal, else open a fresh tab in its space, else a new space.
   openSaved(th) {
-    if (!th?.tid) return;
-    const rec = this.doc.threads.find((r) => r.id === th.tid);
+    if (!th?.sid) return;
+    const rec = this.doc.sessions.find((r) => r.id === th.sid);
     if (!rec) return;
     if (rec.openingAt && Date.now() - rec.openingAt < 8000) return;
-    const existing = matchingLiveRow(rec, this.threads);
+    const existing = matchingLiveRow(rec, this.sessions);
     if (existing) {
-      this.focusThread(existing);
+      this.focusSession(existing);
       return;
     }
     if (th.shellAt && rec.address) {
@@ -663,9 +676,9 @@ export default class Threads extends View {
   spawnSaved(rec) {
     if (!rec) return;
     if (rec.openingAt && Date.now() - rec.openingAt < 8000) return;
-    const existing = matchingLiveRow(rec, this.threads);
+    const existing = matchingLiveRow(rec, this.sessions);
     if (existing) {
-      this.focusThread(existing);
+      this.focusSession(existing);
       return;
     }
     const argv = this.argvFor(rec);
@@ -692,22 +705,22 @@ export default class Threads extends View {
   }
 
   // App start: open the agent that was open, like T3 Code reopening its last
-  // thread. Already focused by Herdr means nothing to do; a recovered shell
+  // session. Already focused by Herdr means nothing to do; a recovered shell
   // gets its agent command again; a gone terminal gets a tab in its space.
   restoreOpen(cx) {
     if (this.restored || checking()) return;
     this.restored = true;
     const rows = this.sync();
-    const rec = this.doc.threads.find((r) => r.id === this.doc.open);
+    const rec = this.doc.sessions.find((r) => r.id === this.doc.open);
     if (!rec) return;
-    const liveRow = rows.find((r) => r.tid === rec.id && !r.dormant && r.agent)
+    const liveRow = rows.find((r) => r.sid === rec.id && !r.dormant && r.agent)
       ?? matchingLiveRow(rec, rows);
     if (liveRow) {
-      if (!liveRow.focused) this.focusThread(liveRow);
+      if (!liveRow.focused) this.focusSession(liveRow);
       cx?.notify?.();
       return;
     }
-    const savedRow = rows.find((r) => r.tid === rec.id && r.dormant);
+    const savedRow = rows.find((r) => r.sid === rec.id && r.dormant);
     if (savedRow?.shellAt && rec.address) {
       this.reopenInShell(rec, savedRow);
       cx?.notify?.();
@@ -754,7 +767,7 @@ export default class Threads extends View {
       run("layout.resize", { id: "sidebar", px: wide });
     }
     this.blurred = false;
-    if (!(this.sel >= 0) || this.sel >= this.threads.length) this.sel = 0;
+    if (!(this.sel >= 0) || this.sel >= this.sessions.length) this.sel = 0;
     this.kbd = true;
     this.kbdSeen = false;
     this.pendingUntil = Date.now() + 1000;
@@ -793,7 +806,7 @@ export default class Threads extends View {
     const m = e.modifiers ?? {};
     if (m.control || m.alt || m.platform) return;
     cx.stop_propagation();
-    const rows = this.threads;
+    const rows = this.sessions;
     if (!rows.length) {
       if (e.key === "escape" || e.key === "q") this.leave(cx);
       return;
@@ -803,7 +816,7 @@ export default class Threads extends View {
     else if (e.key === "up" || e.key === "k") next = Math.max(0, this.sel - 1);
     else if (e.key === "home") next = 0;
     else if (e.key === "end") next = rows.length - 1;
-    else if (e.key === "enter") this.focusThread(rows[this.sel]);
+    else if (e.key === "enter") this.focusSession(rows[this.sel]);
     else if (e.key === "escape" || e.key === "q") this.leave(cx);
     if (next !== null) {
       this.sel = next;
@@ -817,7 +830,7 @@ export default class Threads extends View {
     const width = side?.size?.px ?? 223;
     const roomy = width >= 210;
     return h_flex()
-      .id("threads-header")
+      .id("sessions-header")
       .h(HEADER_H)
       .flex_none()
       .px(11)
@@ -825,13 +838,13 @@ export default class Threads extends View {
       .pb(4)
       .gap(7)
       .items_center()
-      .child(div().flex_none().text_size(12).text_color(t.dim).child("Threads"))
+      .child(div().flex_none().text_size(12).text_color(t.dim).child("Sessions"))
       .when(roomy, (el) => el.child(div().flex_none().text_size(10).text_color(t.dim)
         .child(String(rows.length))))
       .child(activityReadout(t))
       .child(div().flex_1())
       .child(div()
-        .id("threads-new")
+        .id("sessions-new")
         .size(28)
         .flex_none()
         .rounded(radius())
@@ -840,7 +853,7 @@ export default class Threads extends View {
         .justify_center()
         .text_color(t.muted)
         .hover((x) => x.bg(wash(t.foreground, "0e")).text_color(t.foreground))
-        .tooltip("New thread")
+        .tooltip("New session")
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
@@ -851,7 +864,7 @@ export default class Threads extends View {
 
   statusMark(t, status, key = "row") {
     if (status === "working") {
-      return svg("mods/icons/spinner.svg").id(`spin-threads-${key}`).size(11.5).mx(1).flex_none().text_color(t.accent).spin(900);
+      return svg("mods/icons/spinner.svg").id(`spin-sessions-${key}`).size(11.5).mx(1).flex_none().text_color(t.accent).spin(900);
     }
     if (status === "blocked") {
       return div().flex_none().px(4).h(15).rounded(radius()).bg(wash(t.blocked, "22"))
@@ -862,8 +875,8 @@ export default class Threads extends View {
     return null;
   }
 
-  threadRow(t, th, index) {
-    const space = threadSpace(th);
+  sessionRow(t, th, index) {
+    const space = sessionSpace(th);
     const color = spaceColor(t, space);
     const letters = (layoutOptions().space_marks ?? "color") === "letter";
     const focusedRow = this.kb() && this.sel === index;
@@ -883,7 +896,7 @@ export default class Threads extends View {
       .px(7)
       .py(3)
       .child(v_flex()
-        .id(`thread-${th.id}`)
+        .id(`session-${th.id}`)
         .size_full()
         .px(7)
         .py(5)
@@ -894,10 +907,10 @@ export default class Threads extends View {
         .when(focusedRow, (el) => el.bg(wash(t.accent, "14")))
         .when(!th.focused && !focusedRow, (el) => el.hover((x) => x.bg(wash(t.foreground, "07"))))
         .tooltip(tip)
-        .on_click(() => this.focusThread(th))
+        .on_click(() => this.focusSession(th))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          this.openThreadMenu(th);
+          this.openSessionMenu(th);
         })
         .child(h_flex().h(18).flex_none().items_center().gap(7)
           .child(letters
@@ -914,7 +927,7 @@ export default class Threads extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(13).font_medium()
             .text_color(th.dormant ? t.muted : t.foreground).child(th.title)))
         .child(h_flex().h(16).flex_none().items_center().gap(5)
-          .child(svg("mods/threads/laptop.svg").size(11.5).flex_none().text_color(wash(t.muted, "cc")))
+          .child(svg("mods/sessions/laptop.svg").size(11.5).flex_none().text_color(wash(t.muted, "cc")))
           .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(wash(t.muted, "cc")).child(th.place))
           .when(Boolean(prog), (el) => el.child(prog))));
   }
@@ -922,11 +935,11 @@ export default class Threads extends View {
   // The search sheet's own teardown: the host calls this when the overlay or
   // block goes, and closing by Esc/Enter calls closeSearch itself.
   close(cx) {
-    if (this.search && shared("search.open") && shared("search.kind") === "threads") setShared("search.open", false);
+    if (this.search && shared("search.open") && shared("search.kind") === "sessions") setShared("search.open", false);
   }
 
   closeSearch(overlay) {
-    if (shared("search.open") && shared("search.kind") === "threads") setShared("search.open", false);
+    if (shared("search.open") && shared("search.kind") === "sessions") setShared("search.open", false);
     const id = overlay ?? this.searchOverlay ?? props()?.overlay;
     if (id) closeOverlay(id);
   }
@@ -965,7 +978,7 @@ export default class Threads extends View {
       if (row?.row) {
         const th = row.row;
         this.closeSearch(this.searchOverlay);
-        this.focusThread(th);
+        this.focusSession(th);
       }
       return;
     }
@@ -994,9 +1007,9 @@ export default class Threads extends View {
   }
 
   searchStatus(t, th) {
-    const key = th.tid ?? th.address ?? th.title ?? "row";
+    const key = th.sid ?? th.address ?? th.title ?? "row";
     if (th.status === "working") {
-      return svg("mods/icons/spinner.svg").id(`spin-threads-search-${key}`).size(11.5).flex_none()
+      return svg("mods/icons/spinner.svg").id(`spin-sessions-search-${key}`).size(11.5).flex_none()
         .text_color(t.accent).spin(900);
     }
     if (th.status === "blocked") {
@@ -1016,8 +1029,8 @@ export default class Threads extends View {
     const rowsNow = this.searchRows();
     const allSpaces = typeof spaces === "function" ? spaces() : [];
     const state = shared("workspace.state") ?? {};
-    const entries = buildThreadIndex(rowsNow, allSpaces, state);
-    const result = searchThreadEntries(entries, this.searchQuery);
+    const entries = buildSessionIndex(rowsNow, allSpaces, state);
+    const result = searchSessionEntries(entries, this.searchQuery);
     const letters = (layoutOptions().space_marks ?? "color") === "letter";
     const pick = result.pick;
     if (this.searchAt == null) {
@@ -1034,11 +1047,11 @@ export default class Threads extends View {
     if (pick.length) this.searchAt = Math.max(0, Math.min(this.searchAt ?? 0, pick.length - 1));
     else this.searchAt = 0;
     const sel = pick[this.searchAt] ?? null;
-    const H = { thread: 56 };
-    const listRows = result.rows.filter((r) => r.kind === "thread");
+    const H = { session: 56 };
+    const listRows = result.rows.filter((r) => r.kind === "session");
     const tops = [];
     let y = 0;
-    listRows.forEach((r) => { tops.push(y); y += H.thread; });
+    listRows.forEach((r) => { tops.push(y); y += H.session; });
     const total = y;
     const height = Math.max(36, this.searchListHeight ?? 380);
     const fixed = total > height;
@@ -1079,7 +1092,7 @@ export default class Threads extends View {
         cx.notify();
       })
       .child(word === "working"
-        ? svg("mods/icons/spinner.svg").id("spin-threads-search-working").size(11).flex_none().text_color(tone).spin(900)
+        ? svg("mods/icons/spinner.svg").id("spin-sessions-search-working").size(11).flex_none().text_color(tone).spin(900)
         : word === "idle"
           ? div().size(6).flex_none().rounded(radius()).border(1.5).border_color(tone)
           : div().size(4).flex_none().rounded(radius()).bg(tone))
@@ -1089,7 +1102,7 @@ export default class Threads extends View {
       ? (result.hits
         ? `${result.hits} ${result.hits === 1 ? "match" : "matches"}${result.related ? ` · ${result.related} related` : ""}`
         : `${result.related} related`)
-      : `${result.total} ${result.total === 1 ? "thread" : "threads"}`;
+      : `${result.total} ${result.total === 1 ? "session" : "sessions"}`;
 
     const titleLabel = (text, color, strong) => {
       const parts = markParts(text, terms);
@@ -1130,11 +1143,11 @@ export default class Threads extends View {
       const progName = prog?.name || th.app || "";
       const title = th.title || progName || "Agent";
       const titleColor = on || th.focused || r.hit ? t.foreground : t.muted;
-      // Like the threads sidebar cards: the thread's space name sits above its
+      // Like the sessions sidebar cards: the session's space name sits above its
       // session title, never as a badge on the right.
       const spaceTitle = (worktree ? (entry.branch || entry.placeLabel) : (th.spaceName || entry.placeLabel)) || entry.familyLabel;
       return h_flex()
-        .id(`ts-row-${th.tid ?? th.address ?? i}`)
+        .id(`ts-row-${th.sid ?? th.address ?? i}`)
         .relative().mx(1).pl(10 + (worktree ? 18 : 0)).pr(8).h(56).rounded(radius()).gap(8).items_center()
         .when(th.focused, (el) => el.bg(t.selected))
         .when(on, (el) => el.bg(wash(t.accent, "14")))
@@ -1142,7 +1155,7 @@ export default class Threads extends View {
         .cursor_pointer()
         .on_click(() => {
           this.closeSearch(this.searchOverlay);
-          this.focusThread(th);
+          this.focusSession(th);
         })
         .when(worktree, (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
         .child(mark)
@@ -1161,7 +1174,7 @@ export default class Threads extends View {
     };
 
     return v_flex()
-      .id("threads-search")
+      .id("sessions-search")
       .track_focus(this.searchHandle)
       .on_key_down((e, cx) => this.searchKey(e, cx))
       .on_click((_e, cx) => { this.searchHandle?.focus(); cx.notify(); })
@@ -1171,9 +1184,9 @@ export default class Threads extends View {
         .child(div().size(30).flex_none().rounded(radius()).bg(t.raised)
           .border(1).border_color(t.border)
           .flex().items_center().justify_center()
-          .child(svg("mods/threads/threads.svg").size(15).text_color(t.accent)))
+          .child(svg("mods/sessions/sessions.svg").size(15).text_color(t.accent)))
         .child(v_flex().flex_1().min_w(0).gap(2)
-          .child(div().text_size(16).font_semibold().text_color(t.foreground).child("Threads"))
+          .child(div().text_size(16).font_semibold().text_color(t.foreground).child("Sessions"))
           .child(h_flex().gap(9).items_center()
             .child(div().flex_none().text_size(10).text_color(t.muted).child(subtitle))
             .when(tally.blocked > 0, (el) => el.child(chip("needs you", `${tally.blocked} need${tally.blocked === 1 ? "s" : ""} you`, t.blocked, tally.blocked)))
@@ -1187,7 +1200,7 @@ export default class Threads extends View {
         .child(h_flex().flex_1().min_w(0).h_full().items_center()
           .child(div().flex_1().min_w(0).flex().items_center()
             .child(div().min_w(0).truncate().text_size(13).text_color(this.searchQuery ? t.foreground : wash(t.muted, "e6"))
-              .child(this.searchQuery || "Search threads, spaces, worktrees, agents…"))))
+              .child(this.searchQuery || "Search sessions, spaces, worktrees, agents…"))))
         .when(Boolean(this.searchQuery), (el) => el.child(div().id("ts-clear").size(20).flex_none().rounded(radius())
           .flex().items_center().justify_center().text_color(t.muted)
           .hover((s) => s.bg(wash(t.foreground, "12")).text_color(t.foreground))
@@ -1199,7 +1212,7 @@ export default class Threads extends View {
             cx.notify();
           })
           .child(svg("mods/icons/x.svg").size(12)))))
-      .child(v_flex().id("threads-search-list")
+      .child(v_flex().id("sessions-search-list")
         .on_size_change((size, cx) => {
           const next = size.height / (settings().zoom || 1);
           if (this.searchListHeight != null && Math.abs(this.searchListHeight - next) < 0.5) return;
@@ -1218,9 +1231,9 @@ export default class Threads extends View {
           .child(div().size(34).rounded(radius()).bg(wash(t.foreground, "08")).border(1).border_color(wash(t.foreground, "0e"))
             .flex().items_center().justify_center()
             .child(svg("mods/icons/search.svg").size(16).text_color(t.muted)))
-          .child(div().text_size(13.5).font_medium().text_color(t.foreground).child(filter ? "No threads match" : "No threads yet"))
+          .child(div().text_size(13.5).font_medium().text_color(t.foreground).child(filter ? "No sessions match" : "No sessions yet"))
           .child(div().text_size(11.5).text_color(wash(t.muted, "cc"))
-            .child(filter ? "Try a space, a worktree, an agent, or a session title." : "Open an agent in a space and its thread is kept here."))))
+            .child(filter ? "Try a space, a worktree, an agent, or a session title." : "Open an agent in a space and its session is kept here."))))
         .children(listRows.map((r, i) => (visible(i) ? at(row(r, i), i) : null)).filter(Boolean))
         .when(this.searchScroll > 0, (el) => el
           .child(div().absolute().top(0).left(0).right(0).h(5).bg(wash(t.popover, "cc")))
@@ -1249,21 +1262,21 @@ export default class Threads extends View {
     if (this.search) return this.searchView(t, cx);
     const action = this.nextAction();
     if (action?.kind === "remove") {
-      this.doc = removeThread(this.doc, { session: action.session, address: action.address }, Number(action.at) || Date.now());
+      this.doc = removeSession(this.doc, { session: action.session, address: action.address }, Number(action.at) || Date.now());
       this.docJson = "";
       this.persist();
     }
     const rows = this.sync();
     if (action?.kind === "open") {
       const row = rows.find((r) =>
-        (action.tid && r.tid === action.tid)
+        (action.sid && r.sid === action.sid)
         || (action.session && r.session === action.session)
         || (action.address && r.address === action.address));
-      if (row) this.focusThread(row);
+      if (row) this.focusSession(row);
     }
     if (this.sel < 0 || this.sel >= rows.length) {
       const focusedAt = rows.findIndex((r) => r.focused);
-      const openAt = rows.findIndex((r) => r.tid === this.doc.open);
+      const openAt = rows.findIndex((r) => r.sid === this.doc.open);
       this.sel = focusedAt >= 0 ? focusedAt : Math.max(0, openAt);
     }
 
@@ -1276,8 +1289,8 @@ export default class Threads extends View {
     let body;
     if (!rows.length) {
       body = [v_flex().absolute().left(0).right(0).top(HEADER_H + 30).px(18).gap(5).items_center()
-        .child(div().text_size(12.5).font_medium().text_color(t.foreground).child("No threads"))
-        .child(div().text_size(11).text_color(t.dim).text_center().child("Open an agent in a space and its thread is kept here."))];
+        .child(div().text_size(12.5).font_medium().text_color(t.foreground).child("No sessions"))
+        .child(div().text_size(11).text_color(t.dim).text_center().child("Open an agent in a space and its session is kept here."))];
     } else {
       const top = this.scrollTop - OVERSCAN;
       const bottom = this.scrollTop + viewH + OVERSCAN;
@@ -1286,12 +1299,12 @@ export default class Threads extends View {
         const y = PAD_TOP + i * ROW_H;
         if (y + ROW_H <= top) continue;
         if (y >= bottom) break;
-        body.push(this.threadRow(t, rows[i], i));
+        body.push(this.sessionRow(t, rows[i], i));
       }
     }
 
     return v_flex()
-      .id("threads")
+      .id("sessions")
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx))
       .on_mouse_down_out((_e, cx) => {

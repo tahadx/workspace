@@ -157,27 +157,27 @@ disagree, stop and ask — do not pick one.
 - Opening the sheet shows the current truth on the first frame — the same live data as the
   sidebar, no stale snapshot and no git call of its own before the first paint.
 
-## Threads search (`Alt+F` on the Threads page)
+## Sessions search (`Alt+F` on the Sessions page)
 
-- The Threads page's search pill and `Alt+F` open a **threads sheet** drawn like
+- The Sessions page's search pill and `Alt+F` open a **sessions sheet** drawn like
   the spaces sheet: same frame, header, 42 px search well, keyboard row and
-  footer. It searches **threads**: session titles, agent and program names,
+  footer. It searches **sessions**: session titles, agent and program names,
   spaces, worktree branches and folders, machine names, status words and
   session ids. Terms are ANDed and fuzzy (exact, prefix, word-start, substring).
-- **Every available thread is in the sheet**: the sidebar publishes its saved
-  thread document (saved, dormant and live rows together), and the sheet reads
+- **Every available session is in the sheet**: the sidebar publishes its saved
+  session document (saved, dormant and live rows together), and the sheet reads
   that full document from shared state instead of keeping its own partial copy.
-- **A matched thread brings its repo family**: its space, the other worktrees
-  of that repo on the workspace, and their threads. Searching a space or
-  worktree branch brings the threads in every worktree of that repo, not just
+- **A matched session brings its repo family**: its space, the other worktrees
+  of that repo on the workspace, and their sessions. Searching a space or
+  worktree branch brings the sessions in every worktree of that repo, not just
   the main checkout; an unopened checkout's branch still brings its family's
-  threads as related results.
-- The first highlight is the focused thread when the query is empty, else the
-  first match. `Enter` opens the selected thread (focusing a live terminal or
-  reopening a saved thread), `Esc` closes, `Ctrl+J/K` and arrows walk the rows.
-  The matching lives in `mods/threads/thread-search.js`, covered by
-  `tests/thread-search.test.mjs`. Switching the sidebar between Spaces & agents
-  and Threads with `Alt+T` while either find sheet is open swaps the sheet
+  sessions as related results.
+- The first highlight is the focused session when the query is empty, else the
+  first match. `Enter` opens the selected session (focusing a live terminal or
+  reopening a saved session), `Esc` closes, `Ctrl+J/K` and arrows walk the rows.
+  The matching lives in `mods/sessions/session-search.js`, covered by
+  `tests/session-search.test.mjs`. Switching the sidebar between Spaces & agents
+  and Sessions with `Alt+T` while either find sheet is open swaps the sheet
   immediately to the new page's sheet (`search.kind`), never keeping the old
   one until it is closed.
 

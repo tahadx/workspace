@@ -28,11 +28,11 @@ function hideSidebar() {
 }
 
 // The sidebar holds one of two pages: the spaces/agents list or Herdr's live
-// terminals drawn as T3 Code-style thread cards. The stack's active child is
+// terminals drawn as T3 Code-style session cards. The stack's active child is
 // the source of truth; the shared value only nudges every mod to redraw.
 function sidebarView() {
   const stack = find(layout(), "sidebar-body");
-  return stack?.active === "threads" ? "threads" : "agents";
+  return stack?.active === "sessions" ? "sessions" : "agents";
 }
 
 function toggleSidebarView() {
@@ -98,7 +98,7 @@ export default class SidebarTop extends View {
               .border(1)
               .border_color(t.border)
               .text_color(t.dim)
-              .tooltip(`${view === "threads" ? "Threads, spaces, agents" : "Spaces, agents, worktrees"} · ${shortcut}`)
+              .tooltip(`${view === "sessions" ? "Sessions, spaces, agents" : "Spaces, agents, worktrees"} · ${shortcut}`)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
               .on_click((_e, cx) => {
@@ -112,7 +112,7 @@ export default class SidebarTop extends View {
               .when(hint, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(shortcut)))
           )
           // Switch the sidebar's page: Spaces (the agents/worktrees list) or
-          // Threads (Herdr terminals as T3 Code-style cards). The layout keeps
+          // Sessions (Herdr terminals as T3 Code-style cards). The layout keeps
           // the chosen page per window.
           .child(
             div()
@@ -125,13 +125,13 @@ export default class SidebarTop extends View {
               .rounded(radius())
               .text_color(t.dim)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .tooltip(`${view === "threads" ? "Show spaces and agents" : "Show threads"} · ${viewShortcut}`)
+              .tooltip(`${view === "sessions" ? "Show spaces and agents" : "Show sessions"} · ${viewShortcut}`)
               .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
               .on_click((_e, cx) => {
                 cx.stop_propagation();
                 toggleSidebarView();
               })
-              .child(svg(view === "threads" ? "mods/sidebar-top/spaces.svg" : "mods/sidebar-top/threads.svg").size(15))
+              .child(svg(view === "sessions" ? "mods/sidebar-top/spaces.svg" : "mods/sidebar-top/sessions.svg").size(15))
           )
           // The one control for the sidebar's two states, next to the search.
           .child(

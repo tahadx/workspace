@@ -136,10 +136,10 @@
               "min": 90
             },
             {
-              "id": "threads",
+              "id": "sessions",
               "type": "block",
               "content": {
-                "mod": "threads"
+                "mod": "sessions"
               }
             }
           ]
