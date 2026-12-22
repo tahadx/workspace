@@ -119,15 +119,30 @@
           "window_drag": true
         },
         {
-          "id": "agents",
-          "type": "block",
-          "content": {
-            "mod": "agents-list",
-            "props": {
-              "sidebar": true
+          "id": "sidebar-body",
+          "type": "stack",
+          "active": "agents",
+          "min": 90,
+          "children": [
+            {
+              "id": "agents",
+              "type": "block",
+              "content": {
+                "mod": "agents-list",
+                "props": {
+                  "sidebar": true
+                }
+              },
+              "min": 90
+            },
+            {
+              "id": "threads",
+              "type": "block",
+              "content": {
+                "mod": "threads"
+              }
             }
-          },
-          "min": 90
+          ]
         },
         {
           "id": "sidebar-footer",

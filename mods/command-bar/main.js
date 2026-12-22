@@ -501,8 +501,10 @@ export default class CommandBar extends View {
           // turn and leave the token now; a copy that mounts after it treats a
           // fresh token as pending and answers on its first frame.
           if (c === "focus_sidebar") {
+            const threadsOn = find(layout(), "sidebar-body")?.active === "threads";
             showSidebar();
-            setShared("sidebar.focus", Date.now());
+            if (!threadsOn) setShared("sidebar.focus", Date.now());
+            else setShared("threads.focus", Date.now());
           }
           if (c === "agent_prev" || c === "agent_next") this.stepAgent(c === "agent_next" ? 1 : -1, cx);
           else if (c === "dir_down" || c === "dir_up") walk(c === "dir_down" ? "down" : "up");

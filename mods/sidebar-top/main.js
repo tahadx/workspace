@@ -27,6 +27,20 @@ function hideSidebar() {
   run("layout.hide", { id: "sidebar" });
 }
 
+// The sidebar holds one of two pages: the spaces/agents list or Herdr's live
+// terminals drawn as T3 Code-style thread cards. The stack's active child is
+// the source of truth; the shared value only nudges every mod to redraw.
+function sidebarView() {
+  const stack = find(layout(), "sidebar-body");
+  return stack?.active === "threads" ? "threads" : "agents";
+}
+
+function toggleSidebarView() {
+  const next = sidebarView() === "threads" ? "agents" : "threads";
+  run("layout.select", { stack: "sidebar-body", child: next });
+  setShared("sidebar.view", next);
+}
+
 export default class SidebarTop extends View {
   init() {
     this.width = 0;
@@ -37,13 +51,14 @@ export default class SidebarTop extends View {
     const w = window();
     const lights = w?.platform === "macos" && !w?.fullscreen;
     // The label gives way first: below 240 px "Search anything" becomes
-    // "Search"; below 200 px the hint goes too and the tooltip still names it.
+    // "Search"; below 216 px the hint goes too and the tooltip still names it.
     // The pill never truncates its own label to an ellipsis.
     // `on_size_change` reports window pixels; the widths this file reasons about
     // are the layout's own, so the zoom comes back out first.
     const px = (this.width || 223) / (settings().zoom ?? 1);
-    const hint = px >= 200;
+    const hint = px >= 216;
     const label = px >= 240 ? "Search anything" : "Search";
+    const view = sidebarView();
     // The app's own spelling of the binding: words on Linux, glyphs on mac.
     const shortcut = window()?.platform === "macos" ? "⌥F" : "Alt F";
     return h_flex()
@@ -96,6 +111,28 @@ export default class SidebarTop extends View {
               // A keycap here read as a button inside the pill; the app's own
               // search shows the binding as quiet text, so this does too.
               .when(hint, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(shortcut)))
+          )
+          // Switch the sidebar's page: Spaces (the agents/worktrees list) or
+          // Threads (Herdr terminals as T3 Code-style cards). The layout keeps
+          // the chosen page per window.
+          .child(
+            div()
+              .id("sidebar-view")
+              .size(28)
+              .flex_none()
+              .flex()
+              .items_center()
+              .justify_center()
+              .rounded(radius())
+              .text_color(t.dim)
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
+              .tooltip(view === "threads" ? "Show spaces and agents" : "Show threads")
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                toggleSidebarView();
+              })
+              .child(svg(view === "threads" ? "mods/sidebar-top/spaces.svg" : "mods/sidebar-top/threads.svg").size(15))
           )
           // The one control for the sidebar's two states, next to the search.
           .child(
