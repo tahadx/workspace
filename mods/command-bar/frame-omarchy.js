@@ -38,10 +38,11 @@ function omarchyRadius() {
 function omarchyNative(t) {
   if (!t || typeof t.background !== "string" || !/^#[0-9a-fA-F]{6}$/.test(t.background)
       || typeof t.foreground !== "string" || !/^#[0-9a-fA-F]{6}$/.test(t.foreground)) return t;
-  const bg = t.background, fg = t.foreground;
+  const bg = t.background, fg = typeof t.ansi7 === "string" && /^#[0-9a-fA-F]{6}$/.test(t.ansi7) ? t.ansi7 : t.foreground;
   const acc = typeof t.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(t.accent) ? t.accent : fg;
   return {
     ...t,
+    foreground: fg,
     chrome: bg, surface: bg, popover: bg, canvas: bg,
     raised: omarchyMix(bg, fg, 0.03),
     hover: omarchyMix(bg, fg, 0.05),
@@ -53,7 +54,7 @@ function omarchyNative(t) {
     hoverEdge: omarchyMix(bg, fg, 0.25),
     frame: omarchyMix(bg, fg, 0.07),
     frameHover: omarchyMix(bg, fg, 0.25),
-    muted: typeof t.ansi8 === "string" && /^#[0-9a-fA-F]{6}$/.test(t.ansi8) ? t.ansi8 : omarchyMix(bg, fg, 0.58),
+    muted: omarchyMix(bg, fg, 0.72),
     dim: omarchyMix(bg, fg, 0.44),
     focus: omarchyMix(bg, acc, 0.45),
   };

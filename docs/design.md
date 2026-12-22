@@ -13,7 +13,7 @@ colors:
   hover: "#2a261f"
   border: "#2e2a24"
   selected: "#342f27"
-  muted: "#958770"
+  muted: "#b2a791"
   edge: "#71695a"
 typography:
   ui:
@@ -44,8 +44,9 @@ native chrome (one `native.js` in each mod). Surfaces — window, sidebar,
 command bar, work area, panes, menus and sheets — sit on `background`. Foreground
 over background supplies the shell's control shades: `raised` at 3%, `hover` and
 focus at 5%, the hairline `border` at 7%, selected at 10%, pressed at 14%, the
-hover edge at 25% and the control edge at 40%. `muted` is the palette's muted
-stop and `dim` is a 44% foreground mix. Text selection is the theme's
+hover edge at 25% and the control edge at 40%. `muted` is a 72% foreground mix
+for normal-weight text and metadata, and `dim` is a 44% foreground mix for
+quiet hints. Text selection is the theme's
 `selection` with the bright foreground.
 
 `accent` marks focus (the active place's spine, the keyboard row's wash, the
@@ -76,8 +77,10 @@ One family carries the whole window: the monospace family the fontconfig alias
 `omarchy font set` writes. The command bar syncs `font` and `ui_font` in
 `settings.json` from `fc-match monospace`, so changing the Omarchy font lands in
 the UI and terminals together. There is no sans face of its own. Control labels
-and counts stay in the UI font's small scale, recorded in `RECIPE.md`; weight,
-not a second family or size, separates an active row from the rest. The row
+and counts stay in the UI font's small scale, recorded in `RECIPE.md`; weight
+and ink separate emphasis: medium and semibold labels use `foreground`,
+normal-weight rows and copy use `muted`, and quiet metadata uses `dim`, coloured
+state marks keeping their semantic colour. The row
 under the keyboard is separated by its wash, never by weight.
 
 ## Layout

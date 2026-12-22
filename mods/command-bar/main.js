@@ -712,7 +712,9 @@ export default class CommandBar extends View {
         const lead = allPanes.find((p) => p.tab === tab.id && p.program?.agent) ?? allPanes.find((p) => p.tab === tab.id);
         const program = lead?.program;
         return h_flex().id(`hidden-tab-${tab.id}`).h(31).px(8).gap(9).rounded(radius()).items_center().flex_none()
-          .text_color(t.foreground).when(i === this.hiddenMenu.at, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).cursor_pointer()
+          .text_color(i === this.hiddenMenu.at ? t.foreground : t.muted)
+          .when(i === this.hiddenMenu.at, (el) => el.bg(t.selected))
+          .hover((s) => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
           .on_click(() => pick(tab))
           .child(div().size(14).flex_none().when(Boolean(program?.icon), (el) => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14))))
           .child(div().flex_1().min_w(0).truncate().child(tabLabel(tab, lead)))

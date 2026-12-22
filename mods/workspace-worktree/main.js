@@ -303,14 +303,15 @@ export default class Worktree extends View {
         .justify_center()
         .rounded(radius())
         .cursor_pointer()
+        .text_color(on ? t.foreground : t.muted)
         .when(on, (el) => el.bg(t.selected))
-        .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+        .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
         .on_click(() => this.open(c))
         .child(
           h_flex()
             .gap(8)
             .items_center()
-            .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(c.branch ?? "detached"))
+            .child(div().flex_1().min_w(0).truncate().child(c.branch ?? "detached"))
             .when(c.main, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("main checkout")))
             .when(Boolean(there), (el) => el.child(div().flex_none().text_size(11).text_color(t.accent).child("open")))
             .when(!there && c.at > 0, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(ago(c.at)))),

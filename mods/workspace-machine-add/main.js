@@ -280,10 +280,11 @@ export default class MachineAdd extends View {
           .gap(10)
           .items_center()
           .rounded(radius())
-          .hover((s) => s.bg(t.hover))
+          .text_color(t.muted)
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .when(idle, (el) => el.cursor_pointer().on_click((_e, cx) => this.add(target, cx)))
           .child(svg(I("server")).size(15).text_color(t.muted))
-          .child(div().flex_none().text_size(13).text_color(t.foreground).child(label))
+          .child(div().flex_none().text_size(13).child(label))
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(sub ?? ""))
           .child(right),
       )

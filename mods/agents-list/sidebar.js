@@ -1863,6 +1863,7 @@ export class Sidebar extends Workspace {
     const k = s.t;
     const st = kidStatus(k, this.listed);
     const on = k.address === shown;
+    const idle = st === "idle" && !on;
     return h_flex()
       .id(`sub-${k.address}`)
       .relative()
@@ -1882,8 +1883,9 @@ export class Sidebar extends Workspace {
       .on_click(() => this.focusAgent(k))
       .child(this.childMark(t))
       .child(div().mr(5).child(programTile(t, k.program, 18, 11.5).when(on, (el) => el.border_color(t.border))))
-      .child(div().flex_1().min_w(0).truncate().text_color(t.foreground)
-        .when(on, (el) => el.font_medium())
+      .child(div().flex_1().min_w(0).truncate()
+        .when(!idle, (el) => el.font_medium())
+        .text_color(idle ? t.muted : t.foreground)
         .child(k.name || k.template || k.program?.name || k.address))
       .child(this.status(t, { status: st }, compact));
   }
@@ -2095,8 +2097,11 @@ export class Sidebar extends Workspace {
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
-const when = this.since(a);
-      const idle = a.status === "idle" && !a.focused;
+      const when = this.since(a);
+      const selected = this.kbPaint && this.sel === `ag-${a.address}`;
+      // Bold/medium text is primary ink; normal-weight text is muted. Idle rows
+      // in the quiet state stay normal and muted until focused or selected.
+      const quiet = a.status === "idle" && !a.focused && !selected;
       const isPinned = a.pinned;
       // Under a space header the space goes without saying; an automatic tab number says nothing.
       // Without a space header above (priority, pinned) the row names its space.
@@ -2130,8 +2135,8 @@ const when = this.since(a);
           })).child(programTile(t, a.program, 18, 12.5).when(a.focused, (el) => el.border_color(t.border))))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
           .child(div().flex_1().min_w(0).max_w(full && more ? 150 : 200).truncate().text_size(13)
-            .when(a.focused, (el) => el.font_medium())
-            .text_color(idle ? t.muted : t.foreground).child(name))
+            .when(!quiet, (el) => el.font_medium())
+            .text_color(quiet ? t.muted : t.foreground).child(name))
           .when(full && Boolean(more), el => el.child(div().flex_none().max_w(84).truncate().px(5).h(17).rounded(radius())
             .bg(wash(t.foreground, "08")).text_size(10).text_color(t.dim).flex().items_center().child(more))))
         .when(Boolean(machine), el => el.child(div().max_w(60).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(machine)))
@@ -2478,9 +2483,11 @@ const when = this.since(a);
           ))
           // The name comes first and keeps its room up to 120 px; past that it
           // truncates like any other label instead of running under the counts.
+          // Medium is foreground; normal-weight names are muted and lift on
+          // hover or keyboard focus, matching the workspace's bold/regular contrast.
           .child(div().flex_shrink(1).min_w(0).max_w(120).truncate().text_size(12)
             .when(s.active, (el) => el.font_medium())
-            .text_color(s.active ? t.foreground : wash(t.foreground, "e6")).child(label))
+            .text_color(s.active || hovered ? t.foreground : t.muted).child(label))
           // The branch tag sits right against the name, so the row reads as one
           // line: "cliamp [test]". It shrinks like a label, never pushing the
           // name out.
@@ -2555,8 +2562,10 @@ const when = this.since(a);
 
       const checkoutRow = (s, c) => {
         const removal = removalOf(c.path, s.machine ?? null);
+        const id = `ck-${s.machine ?? ""}-${c.path}`;
+        const on = this.kbPaint && this.sel === id;
         return h_flex()
-          .id(`ck-${s.machine ?? ""}-${c.path}`)
+          .id(id)
           .relative()
           .mx(2)
           .pl(22)
@@ -2567,16 +2576,17 @@ const when = this.since(a);
           .items_center()
           .rounded(radius())
           .overflow_hidden()
-          .when(this.kbPaint && this.sel === `ck-${s.machine ?? ""}-${c.path}`, (x) => x.bg(wash(t.accent, "14")))
+          .text_color(on ? t.foreground : t.muted)
+          .when(on, (x) => x.bg(wash(t.accent, "14")))
           .when(removal?.status === "removing", (x) => x.opacity(0.7))
-          .hover((x) => x.bg(t.hover))
+          .hover((x) => x.bg(t.hover).text_color(t.foreground))
           .cursor_pointer()
           .tooltip(removal?.status === "failed" ? removal.error : `${c.path} · click to open it as a space`)
           .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.checkoutMenu(c.path, s.machine); })
           .on_click(() => { if (removal?.status === "removing") return; this.openCheckout({ path: c.path, on: s.machine ?? null, c }); })
           .child(this.childMark(t))
           .child(svg("mods/icons/branch.svg").size(12).flex_none().text_color(t.muted))
-          .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12).text_color(wash(t.foreground, "e6")).child(c.branch ?? base(c.path)))
+          .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12).child(c.branch ?? base(c.path)))
           .when(!removal, (el) => el.child(div().flex_1()))
           .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal)));
       };
@@ -2628,8 +2638,9 @@ const when = this.since(a);
           .items_center()
           .rounded(radius())
           .overflow_hidden()
+          .text_color(rowHovered ? t.foreground : t.muted)
           .when(this.kbPaint && this.sel === key, (x) => x.bg(wash(t.accent, "14")))
-          .hover((x) => x.bg(t.hover))
+          .hover((x) => x.bg(t.hover).text_color(t.foreground))
           .cursor_pointer()
           .tooltip(`${p.folder} · click to open a shell there`)
           .on_hover((over, cx) => {
@@ -2646,8 +2657,7 @@ const when = this.since(a);
             : div().w(18).h(18).flex_none().rounded(radius()).bg(wash(color, "24"))
               .border(1).border_color(wash(color, "38")).flex().items_center().justify_center()
               .child(div().size(8).flex_none().rounded(radius()).bg(color)))
-          .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12)
-            .text_color(wash(t.foreground, "e6")).child(name))
+          .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12).child(name))
           .when(Boolean(g), (el) => {
             const tag = this.gitTag(g, name);
             return el.when(Boolean(tag), (row) => row.child(
@@ -2990,7 +3000,7 @@ const when = this.since(a);
           .child(div().size(36).rounded(radius()).bg(wash(t.foreground, "06")).border(1).border_color(wash(t.foreground, "0c"))
             .flex().items_center().justify_center()
             .child(svg("mods/icons/folder-plus.svg").size(16).text_color(t.muted)))
-          .child(div().text_size(13).font_medium().text_color(t.muted).child("No spaces yet"))
+          .child(div().text_size(13).font_medium().text_color(t.foreground).child("No spaces yet"))
           .child(div().text_size(11).text_color(wash(t.muted, "cc")).text_center()
             .child("A space is a place to work: a repo, a folder. Make one here, or find anything with Alt+F."))
           .child(h_flex().id("empty-new-space").mt(6).h(28).px(10).gap(6).rounded(radius()).items_center()

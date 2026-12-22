@@ -29,10 +29,13 @@ export function radius() {
 export function native(t = theme()) {
   if (!six(t?.background) || !six(t?.foreground)) return t;
   const bg = t.background;
-  const fg = t.foreground;
+  // The palette's bright stop is ansi7 (foreground in Omarchy's theme file);
+  // the foreground token can lag behind a theme switch, so prefer ansi7.
+  const fg = six(t.ansi7) ? t.ansi7 : t.foreground;
   const acc = six(t.accent) ? t.accent : fg;
   return {
     ...t,
+    foreground: fg,
     chrome: bg,
     surface: bg,
     popover: bg,
@@ -47,7 +50,7 @@ export function native(t = theme()) {
     hoverEdge: mix(bg, fg, 0.25),
     frame: mix(bg, acc, 0.18),
     frameHover: mix(bg, acc, 0.30),
-    muted: six(t.ansi8) ? t.ansi8 : mix(bg, fg, 0.58),
+    muted: mix(bg, fg, 0.72),
     dim: mix(bg, fg, 0.44),
     focus: mix(bg, acc, 0.45),
   };

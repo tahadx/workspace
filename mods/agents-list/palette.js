@@ -1135,7 +1135,7 @@ export class Palette extends Workspace {
           .when(!this.isWorktree(s), (el) => el.child(this.avatar(t, s, Boolean(r.inPins), shown)
             .when(s.active, (a) => a.border_color(t.border))))
           .when(this.isWorktree(s), (el) => el.child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted)))
-          .child(this.label(shown, t, 13, s.active ? t.foreground : wash(t.foreground, "e6"), s.active, false).max_w(230))
+          .child(this.label(shown, t, 13, s.active || on ? t.foreground : t.muted, s.active, false).max_w(230))
           // The spine and the filled row already say "current"; a pill on top of
           // them was a third mark for one fact.
           .when(Boolean(real), (el) => el.child(placeBadge(t, real, "repo", 110)))
@@ -1176,7 +1176,7 @@ export class Palette extends Workspace {
             : h_flex().w(18).h(18).flex_none().rounded(radius()).bg(wash(fill, "24"))
               .border(1).border_color(wash(fill, "38")).items_center().justify_center()
               .child(div().size(7).flex_none().rounded(radius()).bg(fill)))
-          .child(this.label(r.name, t, 13, t.muted, false, false).max_w(230))
+          .child(this.label(r.name, t, 13, on || pinShown ? t.foreground : t.muted, false, false).max_w(230))
           .when(Boolean(g), (el) => {
             const tag = this.gitTag(g, r.name);
             return el.when(Boolean(tag), (row) => row.child(placeBadge(t, tag.text, tag.kind, 110)));
@@ -1198,7 +1198,7 @@ export class Palette extends Workspace {
           .child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳"))
           .child(div().w(20).flex_none().flex().items_center().justify_center()
             .child(svg("mods/icons/branch.svg").size(12).flex_none().text_color(t.muted)))
-          .child(this.label(c.branch ?? c.path.split("/").pop(), t, 13, t.muted, false, false).max_w(230))
+          .child(this.label(c.branch ?? c.path.split("/").pop(), t, 13, on ? t.foreground : t.muted, false, false).max_w(230))
           .child(div().flex_1())
           .when(!r.depth, (el) => el.child(div().flex_none().max_w(110).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(r.repo.name)))
           .when(c.main, (el) => el.child(div().text_size(10).text_color(wash(t.muted, "cc")).child("main")))
@@ -1207,6 +1207,7 @@ export class Palette extends Workspace {
       }
       if (r.kind === "agent") {
         const a = r.a, p = a.program;
+        const quiet = a.status === "idle" && !a.focused;
         return h_flex().id(`pal-agent-${r.inPins ? "pin-" : ""}${a.address}`).relative().mx(1).pl(10 + (r.depth ?? 0) * 18).pr(8).h(36).rounded(radius()).gap(9).items_center()
           .when(a.focused, (el) => el.bg(t.selected))
           .when(on, (el) => el.bg(wash(t.accent, "14")))
@@ -1216,7 +1217,7 @@ export class Palette extends Workspace {
           .when(Boolean(r.depth), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
           .child(programTile(t, p, 20, 13).when(a.focused, (el) => el.border_color(t.border)))
           .child(h_flex().flex_1().min_w(0).gap(6).items_center()
-            .child(this.label(a.title || p?.name || a.app || "agent", t, 13, a.status === "idle" ? t.muted : t.foreground, a.focused))
+            .child(this.label(a.title || p?.name || a.app || "agent", t, 13, quiet ? t.muted : t.foreground, !quiet))
             .when(Boolean(a.tab_name) && !/^\d+$/.test(a.tab_name ?? ""), (el) => el.child(div().flex_none().max_w(90).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(a.tab_name))))
           .when(Boolean(a.space_name) && !r.depth, (el) => el.child(div().max_w(120).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(a.space_name)))
           .when(a.status === "blocked", (el) => el.child(div().flex_none().px(6).h(16).flex().items_center().rounded(radius()).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).child("Needs you")))
@@ -1395,7 +1396,7 @@ export class Palette extends Workspace {
           .child(div().size(34).rounded(radius()).bg(wash(t.foreground, "08")).border(1).border_color(wash(t.foreground, "0e"))
             .flex().items_center().justify_center()
             .child(svg("mods/icons/search.svg").size(16).text_color(t.muted)))
-          .child(div().text_size(13.5).font_medium().text_color(t.muted).child(this.filter ? "No matches" : "Nothing here yet"))
+          .child(div().text_size(13.5).font_medium().text_color(t.foreground).child(this.filter ? "No matches" : "Nothing here yet"))
           .child(div().text_size(11.5).text_color(wash(t.muted, "cc"))
             .child(this.filter ? "Try a name, a branch, a folder, or a state." : "Create a space with the shortcut above."))))
         .children(rows.map((r, i) => (visible(i) ? at(row(r), i) : null)).filter(Boolean))

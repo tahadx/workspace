@@ -52,7 +52,7 @@ export default class WorkspaceKeys extends View {
       .text_size(9.5).font_medium().text_color(t.foreground).flex().items_center().child(label);
     const row = (r) => h_flex().flex_none().items_start().gap(10).py(2).min_h(24)
       .child(h_flex().w(185).flex_none().flex_wrap().gap(4).items_center().children(r.keys.map(cap)))
-      .child(div().flex_1().min_w(0).text_size(12.5).text_color(t.foreground).child(r.title));
+      .child(div().flex_1().min_w(0).text_size(12.5).text_color(t.muted).child(r.title));
     const column = (list) => v_flex().flex_1().min_w(0).gap(14).children(
       list.map((section) =>
         v_flex().gap(2)
