@@ -55,6 +55,6 @@ export default class Workspace extends View {
   // pointing at a sheet that is no longer there.
   close(cx) {
     this.inner.close?.(cx);
-    if (this.mode === "palette" && shared("search.open")) setShared("search.open", false);
+    if (this.mode === "palette" && shared("search.open") && shared("search.kind") === "agents") setShared("search.open", false);
   }
 }

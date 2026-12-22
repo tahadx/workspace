@@ -36,9 +36,7 @@ function sidebarView() {
 }
 
 function toggleSidebarView() {
-  const next = sidebarView() === "threads" ? "agents" : "threads";
-  run("layout.select", { stack: "sidebar-body", child: next });
-  setShared("sidebar.view", next);
+  run("command-bar.toggle_sidebar_view");
 }
 
 export default class SidebarTop extends View {
@@ -61,6 +59,7 @@ export default class SidebarTop extends View {
     const view = sidebarView();
     // The app's own spelling of the binding: words on Linux, glyphs on mac.
     const shortcut = window()?.platform === "macos" ? "⌥F" : "Alt F";
+    const viewShortcut = window()?.platform === "macos" ? "⌥T" : "Alt T";
     return h_flex()
       .id("sidebar-top")
       .size_full()
@@ -126,7 +125,7 @@ export default class SidebarTop extends View {
               .rounded(radius())
               .text_color(t.dim)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .tooltip(view === "threads" ? "Show spaces and agents" : "Show threads")
+              .tooltip(`${view === "threads" ? "Show spaces and agents" : "Show threads"} · ${viewShortcut}`)
               .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
               .on_click((_e, cx) => {
                 cx.stop_propagation();

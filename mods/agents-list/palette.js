@@ -68,6 +68,7 @@ export class Palette extends Workspace {
     // Ctrl+A has to reach the palette (a worktree of the highlighted row).
     this.filter = "";
     setShared("search.open", true);
+    setShared("search.kind", "agents");
     // Ctrl+J/K are taken by the app keymap, so the footer hands them here.
     this.watchWalk(cx, true, "search.move");
     this.handle = cx.focus_handle();
@@ -156,7 +157,7 @@ export class Palette extends Workspace {
   // Keys/clicks call close() with no argument; the app calls close(cx) on teardown.
   // The next open starts clean: no filter, and the active space highlighted.
   close(cx) {
-    if (shared("search.open")) setShared("search.open", false);
+    if (shared("search.open") && shared("search.kind") === "agents") setShared("search.open", false);
     this.at = null;
     this.scrollTop = 0;
     this.filter = "";
@@ -900,6 +901,7 @@ export class Palette extends Workspace {
     // news: only one made while it is open closes it.
     if (!shared("search.open")) {
       setShared("search.open", true);
+      setShared("search.kind", "agents");
       this.at = null;
       this.filter = "";
       this.scrollTop = 0;

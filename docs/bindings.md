@@ -83,7 +83,7 @@ the sidebar is shown or hidden.
 | `ctrl-shift-m` | Move the sidebar to the other side |
 | `ctrl-shift-d` | Make a worktree in the active space's repo |
 | `alt-b` | Put the keyboard in the sidebar, and back |
-| `alt-t` | Switch the sidebar between Spaces & agents and Threads |
+| `alt-t` | Switch the sidebar between Spaces & agents and Threads (an open find sheet swaps with it) |
 | `alt-shift-n` / `ctrl-shift-n` | Make a space (from a worktree: the repo's main checkout) |
 | `alt-shift-q` | Close the active space |
 | `alt-w` | Make a worktree |

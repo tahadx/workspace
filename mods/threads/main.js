@@ -338,6 +338,7 @@ export default class Threads extends View {
       this.docJson = JSON.stringify(this.doc);
       if (checking()) return;
       setShared("search.open", true);
+      setShared("search.kind", "threads");
       this.searchHandle.focus();
       cx.timer.after(0, (cx) => {
         if (this.searchHandle?.is_focused?.()) { this.searchEverFocused = true; return; }
@@ -921,11 +922,11 @@ export default class Threads extends View {
   // The search sheet's own teardown: the host calls this when the overlay or
   // block goes, and closing by Esc/Enter calls closeSearch itself.
   close(cx) {
-    if (this.search && shared("search.open")) setShared("search.open", false);
+    if (this.search && shared("search.open") && shared("search.kind") === "threads") setShared("search.open", false);
   }
 
   closeSearch(overlay) {
-    if (shared("search.open")) setShared("search.open", false);
+    if (shared("search.open") && shared("search.kind") === "threads") setShared("search.open", false);
     const id = overlay ?? this.searchOverlay ?? props()?.overlay;
     if (id) closeOverlay(id);
   }

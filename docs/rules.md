@@ -176,7 +176,10 @@ disagree, stop and ask — do not pick one.
   first match. `Enter` opens the selected thread (focusing a live terminal or
   reopening a saved thread), `Esc` closes, `Ctrl+J/K` and arrows walk the rows.
   The matching lives in `mods/threads/thread-search.js`, covered by
-  `tests/thread-search.test.mjs`.
+  `tests/thread-search.test.mjs`. Switching the sidebar between Spaces & agents
+  and Threads with `Alt+T` while either find sheet is open swaps the sheet
+  immediately to the new page's sheet (`search.kind`), never keeping the old
+  one until it is closed.
 
 ## Worktrees
 
