@@ -50,8 +50,10 @@ export default class SidebarTop extends View {
       .id("sidebar-top")
       .size_full()
       .min_w(0)
-      .items_center()
-      .gap(4)
+      .items_end()
+      // The command bar's 1 px bottom border sits inside its 46 px, lifting its
+      // 35 px tab band one pixel; leave the same pixel here to line up.
+      .pb(1)
       .pl(lights ? 76 : 10)
       .pr(8)
       .on_size_change((size, cx) => {
@@ -59,52 +61,62 @@ export default class SidebarTop extends View {
         this.width = size.width;
         cx.notify();
       })
+      // Same 35 px band as the command bar's tabs, so the search pill and hide
+      // control centre on the tabs' line.
       .child(
         h_flex()
-          .id("sidebar-search")
-          .h(28)
+          .h(35)
           .flex_1()
           .min_w(0)
-          .px(9)
-          .gap(8)
           .items_center()
-          .rounded(radius())
-          .bg(t.raised)
-          .border(1)
-          .border_color(t.border)
-          .text_color(t.dim)
-          .tooltip(`Spaces, agents, worktrees · ${shortcut}`)
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            run("command-bar.open_sheet");
-          })
-          .child(svg("mods/icons/search.svg").size(14).flex_none().text_color(t.dim))
-          .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(label))
-          // A keycap here read as a button inside the pill; the app's own
-          // search shows the binding as quiet text, so this does too.
-          .when(hint, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(shortcut)))
-      )
-      // The one control for the sidebar's two states, next to the search.
-      .child(
-        div()
-          .id("sidebar-toggle")
-          .size(28)
-          .flex_none()
-          .flex()
-          .items_center()
-          .justify_center()
-          .rounded(radius())
-          .text_color(t.dim)
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .tooltip("Hide the sidebar")
-          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            hideSidebar();
-          })
-          .child(svg("mods/icons/sidebar.svg").size(15))
+          .gap(4)
+          .child(
+            h_flex()
+              .id("sidebar-search")
+              .h(28)
+              .flex_1()
+              .min_w(0)
+              .px(9)
+              .gap(8)
+              .items_center()
+              .rounded(radius())
+              .bg(t.raised)
+              .border(1)
+              .border_color(t.border)
+              .text_color(t.dim)
+              .tooltip(`Spaces, agents, worktrees · ${shortcut}`)
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                run("command-bar.open_sheet");
+              })
+              .child(svg("mods/icons/search.svg").size(14).flex_none().text_color(t.dim))
+              .child(div().flex_1().min_w(0).truncate().text_size(12.5).child(label))
+              // A keycap here read as a button inside the pill; the app's own
+              // search shows the binding as quiet text, so this does too.
+              .when(hint, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(shortcut)))
+          )
+          // The one control for the sidebar's two states, next to the search.
+          .child(
+            div()
+              .id("sidebar-toggle")
+              .size(28)
+              .flex_none()
+              .flex()
+              .items_center()
+              .justify_center()
+              .rounded(radius())
+              .text_color(t.dim)
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
+              .tooltip("Hide the sidebar")
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                hideSidebar();
+              })
+              .child(svg("mods/icons/sidebar.svg").size(15))
+          )
       );
   }
 }
