@@ -140,7 +140,7 @@ check("the dialogs, picker and machine picker are the bundle's own",
     existsSync(join(root, "mods", name, "main.js"))
     && new RegExp(`\\b${name}\\b`).test(read("install.sh"))));
 check("the command bar re-applies the frame patches on load",
-  /import \{ patchPalette, patchSettings \} from "\.\/frame-omarchy\.js"/.test(bar)
+  /import \{ patchPalette, patchSettings, patchWelcome, patchWhatsnew \} from "\.\/frame-omarchy\.js"/.test(bar)
   && /cx\.spawn\(async \(\) => \{ await patchFrames\(\); \}\)/.test(bar)
   && /\/frame\/\$\{name\}\/main\.js/.test(bar));
 

@@ -63,7 +63,7 @@ click renames, a right click opens the tab menu, and tabs scrolled off either
 end show as a quiet `‹ 3` / `2 ›` pill — a click lists them. With the sidebar
 hidden, the right side carries the live agents as a presence rail: one quiet
 chip per agent, in the app's stable order. Every chip carries its space's mark and name, the
-program's mark and the state inline — a breathing `!`, a turning `working` ring,
+program's mark and the state inline — a quiet `!`, a working spinner,
 a filled `done` dot or a hollow `idle` ring. Only the agent on screen is filled
 and ringed in `accent`; the rest stay plain until hovered. The chips are the
 count; there is no aggregate label. Seven chips fit on a wide bar (five or three
@@ -162,7 +162,7 @@ the theme's palette); Settings > Look switches it to the lettered tile, whose
 white initials sit on its solid colour. Row and group counts are always the same quiet pill; the sidebar's
 total is quiet 10 px text beside `Spaces`. Selection is the filled focused agent
 row; the active space keeps its spine and heavier name.
-The only looping motion is the slow breath of a `Needs you` chip.
+The only motion is the working spinner; everything else holds still.
 
 ## How it behaves
 
@@ -171,12 +171,11 @@ The only looping motion is the slow breath of a `Needs you` chip.
 - *working*: a spinning ring in `theme.accent` (900 ms per turn) at the row's
   trailing edge. The fixed `Spaces` row carries the spinner and the working count;
   the hidden bar's presence chip carries the same ring after its space name.
-- *blocked*: a `Needs you` chip — `blocked` at 12 % fill, `10 px` semibold,
-  breathing between 62 % and full opacity every 1.6 s — in the row, and the same
-  readout from `agents()` on the fixed `Spaces` row. With the sidebar hidden the
-  bar's presence rail keeps that readout: a tinted `2 need you` head and a
-  breathing `!` on the agent's chip. It is the window's only looping motion, in
-  the row or in the rail, never both at once.
+- *blocked*: a `Needs you` chip — `blocked` at 12 % fill, `10 px` semibold — in
+  the row, and the same readout from `agents()` on the fixed `Spaces` row. With
+  the sidebar hidden the bar's presence rail keeps that readout: a tinted
+  `2 need you` head and a `!` on the agent's chip. Only the working spinner
+  moves; the blocked mark holds still.
 - *done*: a filled 6 px dot in `theme.done`. The row stays in the `Done` group
   after you look at it (it becomes idle) until you leave the space, so a finish
   you just noticed does not jump away under the pointer.
@@ -292,7 +291,7 @@ list. Pressing it again keeps the list focused; it never hands the keyboard away
 The sheet lists all of these under "Sidebar · with its keyboard"; the
 sidebar itself draws no hint row. Adding or removing a space from the list keeps
 the keyboard there: the sidebar re-claims its focus handle as the app settles
-(40/140/340/700 ms), and a removal that closes spaces only after git re-claims
+(0/16/50/120 ms), and a removal that closes spaces only after git re-claims
 only if the person is still in the list. A press anywhere outside the panel ends
 keyboard mode — even on the footer or the background, where the app leaves the
 focus where it was — and a press inside brings it back. Opening a row does not
@@ -419,11 +418,11 @@ and offers to make one.
   which moves pane focus when no panel is open, hands them to the search sheet when
   it is (`shared("search.open")` → `shared("search.move")`), and to the sidebar
   when its keyboard is there (`shared("sidebar.kb")` → `shared("sidebar.move")`).
-  The sheet polls every 60 ms; the sidebar's walk does too. Each also handles
+  The sheet polls every 16 ms; the sidebar's walk does too. Each also handles
   `ctrl+j`/`ctrl+k` itself in case nothing binds them. One press is one row, never two.
   Close pane/tab and the flip run in the bar itself; new space, the worktree
   dialogs and close space travel as `shared("agents.command")`, because the
-  sidebar's 200 ms timer keeps running while it is hidden and takes them there.
+  sidebar's 30 ms timer keeps running while it is hidden and takes them there.
   `new_space` falls back to `space.new` if no sidebar copy has started this
   launch. `Ctrl+P` pins or unpins the row, `Ctrl+R` renames the
   space, `Ctrl+A` makes a worktree for the selection, `Ctrl+Shift+J`/`K` slide the

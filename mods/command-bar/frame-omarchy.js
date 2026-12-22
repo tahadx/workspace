@@ -97,7 +97,7 @@ export function patchPalette(source) {
   );
   next = next.replace(
     "    this.handle = cx.focus_handle();\n",
-    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    cx.timer.after(0, () => this.handle.focus());\n    cx.timer.after(60, () => this.handle.focus());\n',
+    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    cx.timer.after(0, () => this.handle.focus());\n    cx.timer.after(16, () => this.handle.focus());\n',
   );
   next = next.replace(
     "  close() {\n    closeOverlay(props().overlay);\n  }",
@@ -238,8 +238,10 @@ export function patchSettings(source) {
   );
   next = next.replace(
     "    this.handle = cx.focus_handle();\n    this.handle.focus();",
-    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    setShared("settings.open", true);\n    cx.timer.after(0, () => this.handle.focus());\n',
+    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    setShared("settings.open", true);\n    cx.timer.after(0, () => this.handle.focus());\n    cx.timer.after(16, () => this.handle.focus());\n',
   );
+  next = next.replace("cx.timer.every(300, (cx) => {", "cx.timer.every(100, (cx) => {");
+  next = next.replace("cx.timer.every(3000, (cx) => {", "cx.timer.every(1000, (cx) => {");
   next = next.replace(
     "  close() {\n    closeOverlay(props().overlay);\n  }",
     '  close(cx) {\n    if (shared("settings.open")) setShared("settings.open", false);\n    if (!cx) closeOverlay(props().overlay);\n  }',
@@ -281,4 +283,24 @@ export function patchSettings(source) {
   next = applyRadius(next);
   next = replaceAll(next, "const t = theme();", "const t = omarchyNative(theme());");
   return next;
+}
+
+// The welcome and what's-new frames are Herdr's too. Keep their keyboard claim
+// immediate and the machine list live while Herdr rewrites the files.
+export function patchWelcome(source) {
+  if (!source) return source;
+  return source
+    .replace(
+      "    cx.timer.after(600, () => this.handle.focus());",
+      "    cx.timer.after(0, () => this.handle.focus());\n    cx.timer.after(16, () => this.handle.focus());\n    cx.timer.after(50, () => this.handle.focus());",
+    )
+    .replace("cx.timer.every(3000, (cx) => {", "cx.timer.every(1000, (cx) => {");
+}
+
+export function patchWhatsnew(source) {
+  if (!source) return source;
+  return source.replace(
+    "    cx.timer.after(600, () => this.handle.focus());",
+    "    cx.timer.after(0, () => this.handle.focus());\n    cx.timer.after(16, () => this.handle.focus());",
+  );
 }

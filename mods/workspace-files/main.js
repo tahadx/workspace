@@ -21,7 +21,7 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
       if (!allowInactive && window()?.active === false) return null;
       const next = {};
       next.task = cx.spawn(async cx => {
-        await cx.sleep(25); // Let both listeners for a watch batch join before starting Git.
+        await cx.sleep(5); // Let both listeners for a watch batch join before starting Git.
         if (!allowInactive && window()?.active === false) return;
         next.started = Date.now();
         try {
@@ -32,7 +32,7 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
           const finished = Date.now(), duration = finished - next.started;
           const delay = duration < 500 ? 0 : Math.min(60000, 5 * duration);
           next.watchAt = finished + delay;
-          next.pollAt = finished + Math.max(10000, delay);
+          next.pollAt = finished + Math.max(4000, delay);
           if (next.status?.code !== 0 && scans.get(repo) === next) scans.delete(repo);
         }
       });
@@ -40,7 +40,7 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
       scan = next;
     }
     // Resume through our own host task, so another copy's close cannot cancel our follow-up work.
-    while (current() && !scan.pollAt && !scan.task.is_done()) await cx.sleep(50);
+    while (current() && !scan.pollAt && !scan.task.is_done()) await cx.sleep(10);
     if (!current()) return null;
     if (!scan.pollAt) continue; // The scanning copy closed or reloaded.
     return scan;
@@ -89,7 +89,7 @@ export default class Files extends View {
     this.saved = new Map();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
     this.refresh(cx);
-    cx.timer.every(500, cx => this.refreshIfDue(cx));
+    cx.timer.every(50, cx => this.refreshIfDue(cx));
   }
 
   refreshIfDue(cx) {
@@ -156,7 +156,7 @@ export default class Files extends View {
     if (!cwd) {
       context.catchUp = false;
       context.dirtyAt = 0;
-      context.pollAt = now + 10000;
+      context.pollAt = now + 4000;
       return;
     }
     if (this.loading) return;
@@ -168,7 +168,7 @@ export default class Files extends View {
       allowInactive: visiting,
     };
     context.catchUp = false;
-    context.pollAt = context.watchAt = now + 10000;
+    context.pollAt = context.watchAt = now + 4000;
     this.loading = true;
     this.limited = false;
     cx.spawn(async cx => {

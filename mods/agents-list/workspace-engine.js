@@ -286,7 +286,7 @@ let agentDirTimer = false;
 function refreshAgentDirs(cx) {
   if (!cx || (typeof checking === "function" && checking())) return;
   const now = Date.now();
-  if (now - agentDirAt < 1500) return;
+  if (now - agentDirAt < 1000) return;
   agentDirAt = now;
   cx.spawn(async (cx) => {
     try {
@@ -1540,7 +1540,7 @@ export class Workspace extends View {
     refreshAgentDirs(cx);
     if (cx && !agentDirTimer) {
       agentDirTimer = true;
-      cx.timer.every(1500, (cx) => refreshAgentDirs(cx));
+      cx.timer.every(1000, (cx) => refreshAgentDirs(cx));
     }
     this.reorderHold = null;
     this.reorderId = null;
@@ -2225,8 +2225,8 @@ export class Workspace extends View {
     // Holding the key repeats the step here, not through the OS key repeat: the
     // repeat events are ignored (see `chord`), so there is exactly one source of
     // steps and the speed is the same on every desktop.
-    this.reorderHold = cx?.timer.after(320, (cx2) => {
-      this.reorderHold = cx2.timer.every(90, (cx3) => {
+    this.reorderHold = cx?.timer.after(250, (cx2) => {
+      this.reorderHold = cx2.timer.every(50, (cx3) => {
         const live = spaces().find((x) => x.id === this.reorderId);
         if (!live || ++this.reorderSteps > 600) return this.stopReorder();
         if (!this.reorderStep(live, this.reorderDir)) return this.stopReorder();
@@ -2421,8 +2421,8 @@ export class Workspace extends View {
       return true;
     };
     if (!step()) return;
-    this.pathHold = cx.timer.after(300, (cx2) => {
-      this.pathHold = cx2.timer.every(70, (cx3) => {
+    this.pathHold = cx.timer.after(250, (cx2) => {
+      this.pathHold = cx2.timer.every(50, (cx3) => {
         if (!step()) return this.stopReorder();
         cx3.notify();
       });
@@ -2483,7 +2483,7 @@ export class Workspace extends View {
     // Poll the one small string; ask for a paint only when it changed, and the
     // paint's `pendingSteps` consumes it.
     this.walkSeen = this.walkMark;
-    this.walkTick = cx.timer.every(60, (cx2) => {
+    this.walkTick = cx.timer.every(16, (cx2) => {
       const now = shared(channel) ?? "";
       if (now === this.walkSeen) return;
       this.walkSeen = now;

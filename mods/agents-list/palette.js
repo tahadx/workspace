@@ -24,7 +24,7 @@ const removalTag = (t, removal) => {
   if (!removal) return null;
   if (removal.status === "removing") {
     return h_flex().flex_none().gap(5).items_center()
-      .child(div().frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90).text_size(10).text_color(t.dim))
+      .child(svg("mods/icons/spinner.svg").size(10).flex_none().text_color(t.dim).spin(900))
       .child(div().text_size(10).text_color(t.dim).child("Removing…"));
   }
   return h_flex().flex_none().gap(4).items_center().tooltip(removal.error)
@@ -84,7 +84,7 @@ export class Palette extends Workspace {
     this.handle.focus();
     cx.timer.after(0, grab);
     let tries = 0;
-    cx.timer.every(30, (cx) => {
+    cx.timer.every(16, (cx) => {
       if (this.everFocused || ++tries > 40) return;
       grab(cx);
     });
@@ -94,7 +94,7 @@ export class Palette extends Workspace {
     // the sheet is not a reason to run a subprocess.
     let closed = shared("overlay.closed");
     let seenRev = shared("workspace.rev") ?? 0;
-    cx.timer.every(50, (cx) => {
+    cx.timer.every(16, (cx) => {
       // A new space from the sidebar is a place to go, so the sheet goes. The
       // sidebar raises this signal because the overlay cannot depend on its own
       // render arriving before the space does (a missed frame left the sheet
@@ -1272,7 +1272,7 @@ export class Palette extends Workspace {
       if (word in tally) tally[word] += 1;
     }
     const chipTone = { "needs you": t.blocked, working: t.accent, done: t.done };
-    // Working is the sidebar's own readout, not a word: the same 900 ms spinner
+    // Working is the sidebar's own readout, not a word: the same working ring
     // and count, in `working`'s colour. The other states keep their dot and their
     // name, because the colour alone does not say what they are.
     const chip = (word) => {

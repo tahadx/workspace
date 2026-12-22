@@ -72,7 +72,8 @@ export default class MachineAdd extends View {
     this.input.on("focus", (_e, cx) => { this.inputFocused = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.inputFocused = false; cx.notify(); });
     this.input.focus();
-    cx.timer.after(600, () => this.input.focus());
+    cx.timer.after(0, () => this.input.focus());
+    cx.timer.after(16, () => this.input.focus());
     this.macs = {}; // target -> { name, core } for an added Mac
     this.opened = {};
     this.handle = cx.focus_handle();
@@ -81,7 +82,7 @@ export default class MachineAdd extends View {
       await this.refresh();
       cx.notify();
     });
-    cx.timer.every(3000, (cx) => {
+    cx.timer.every(500, (cx) => {
       if ((!this.pending.size && !this.added.length) || this.refreshing) return;
       this.refreshing = true;
       cx.spawn(async (cx) => {

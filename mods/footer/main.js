@@ -141,7 +141,7 @@ export default class Status extends View {
       }
     });
     // A deleted folder must not leave a space behind.
-    cx.timer.every(2000, () => this.sweepGone());
+    cx.timer.every(500, () => this.sweepGone());
   }
 
   // Herdr names a space whose folder is gone "… (deleted)". Such a space is

@@ -93,10 +93,11 @@ check("the sidebar takes relayed commands on its timer",
   && /shared\("agents\.command"\)/.test(side)
   && /setShared\("agents\.command\.ack"/.test(side));
 check("New space falls back when no sidebar copy has started",
-  /cx\.timer\.after\(1000[\s\S]{0,180}run\("space\.new"\)/.test(bar));
+  /cx\.timer\.after\(200[\s\S]{0,180}run\("space\.new"\)/.test(bar));
 check("the first Alt+B hands focus to the panel after it starts",
-  /wasHidden[\s\S]{0,260}cx\.timer\.after\(120, ask\)/.test(bar),
-  "a token set before the copy starts becomes its baseline");
+  /showSidebar\(\);[\s\S]{0,120}setShared\("sidebar\.focus", Date\.now\(\)\)/.test(bar)
+  && /Date\.now\(\) - this\.focusAt < 500/.test(side),
+  "a fresh focus token is answered by a newly mounted copy");
 check("the worktree and close keys start the panel when no copy exists",
   /showSidebar\(\)[\s\S]{0,160}relay\(c\)/.test(bar));
 check("the sidebar has two states: shown at its width, or hidden",
@@ -137,7 +138,7 @@ check("a space made from the list keeps the keyboard there",
   /if \(this\.newSpace\(\) && this\.kb\(\)\) this\.reclaim\(cx\)/.test(side)
   && (side.match(/this\.newSpace\(\)/g) ?? []).length >= 4);
 check("the sidebar claims the keyboard again as the app settles",
-  /reclaim\(cx\) \{[\s\S]{0,120}\[40, 140, 340, 700\]/.test(side));
+  /reclaim\(cx\) \{[\s\S]{0,120}\[0, 16, 50, 120\]/.test(side));
 check("a held key ends when it is let go",
   /on_key_up\(\(e\) => \{ if \(e\.key === "j" \|\| e\.key === "k"\) this\.stopReorder\(\); \}\)/.test(palette)
   && /on_key_up\(\(e\) => \{ if \(e\.key === "j" \|\| e\.key === "k"\) this\.stopReorder\(\); \}\)/.test(side));

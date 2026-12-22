@@ -10,7 +10,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, agents, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand, exec, checking, readTextFile, writeTextFile, appHome } from "herdr";
 import { native, radius } from "./native.js";
-import { patchPalette, patchSettings } from "./frame-omarchy.js";
+import { patchPalette, patchSettings, patchWelcome, patchWhatsnew } from "./frame-omarchy.js";
 
 // The palette and the sidebar both resolve a place's stored colour through
 // this table (workspace-engine.js's MARK), not through theme().ansiN — keep
@@ -383,7 +383,7 @@ function confirmCloseSpace() {
 
 async function patchFrames() {
   try {
-    for (const [name, patch] of [["palette", patchPalette], ["settings", patchSettings]]) {
+    for (const [name, patch] of [["palette", patchPalette], ["settings", patchSettings], ["welcome", patchWelcome], ["whatsnew", patchWhatsnew]]) {
       const path = `${appHome()}/frame/${name}/main.js`;
       const raw = await readTextFile(path);
       if (!raw) continue;
@@ -498,16 +498,11 @@ export default class CommandBar extends View {
           if (c === "confirm_close_tab") confirmCloseTab();
           if (c === "confirm_close_space") confirmCloseSpace();
           // Alt+B always asks for the list. Open a folded sidebar in this same
-          // turn so its copy can answer the token on the next frame, instead of
-          // waiting for its scan timer.
+          // turn and leave the token now; a copy that mounts after it treats a
+          // fresh token as pending and answers on its first frame.
           if (c === "focus_sidebar") {
-            // A panel that has never been shown starts on this press. Hand it
-            // the token after it has started, or the new copy records the token
-            // as its baseline and the first Alt+B only opens the column.
-            const wasHidden = !shared("sidebar.kb");
-            if (wasHidden) showSidebar();
-            const ask = () => setShared("sidebar.focus", Date.now());
-            if (wasHidden) cx.timer.after(120, ask); else ask();
+            showSidebar();
+            setShared("sidebar.focus", Date.now());
           }
           if (c === "agent_prev" || c === "agent_next") this.stepAgent(c === "agent_next" ? 1 : -1, cx);
           else if (c === "dir_down" || c === "dir_up") walk(c === "dir_down" ? "down" : "up");
@@ -519,19 +514,26 @@ export default class CommandBar extends View {
             if (c === "new_space") {
               // No sidebar copy yet (it has never been shown this launch): the
               // app command still makes the space instead of losing the key.
-              // One second leaves the panel's 200 ms timer room to ack first.
-              cx.timer.after(1000, () => {
+              // 200 ms leaves the panel's 30 ms timer room to ack first.
+              cx.timer.after(200, () => {
                 if (shared("agents.command.ack")?.n !== n) run("space.new");
               });
             } else {
               // Same start-hidden case for the worktree and close keys: open the
               // panel that owns them, then hand the command to the new copy.
-              // A running copy acks within its 200 ms tick, so this never fires
+              // A running copy acks within its 30 ms tick, so this never fires
               // in the normal hidden case.
-              cx.timer.after(1000, () => {
+              cx.timer.after(200, () => {
                 if (shared("agents.command.ack")?.n === n) return;
                 showSidebar();
-                cx.timer.after(250, () => relay(c));
+                const hand = (tries) => {
+                  const m = relay(c);
+                  cx.timer.after(100, () => {
+                    if (shared("agents.command.ack")?.n === m || tries >= 3) return;
+                    hand(tries + 1);
+                  });
+                };
+                cx.timer.after(24, () => hand(0));
               });
             }
           }
@@ -545,7 +547,7 @@ export default class CommandBar extends View {
   // One tab per wheel notch, as the default bar does. A touchpad or smooth
   // mouse sends many small events per gesture: a short swipe or one smoothed
   // notch switches one tab, a longer swipe keeps going a tab per 60 px, at most
-  // one every 100 ms so each shows.
+  // one every 50 ms so each shows.
   wheel(e) {
     if (e.delta_lines) {
       if (e.delta_lines.y) run(e.delta_lines.y > 0 ? "tab.prev" : "tab.next");
@@ -556,7 +558,7 @@ export default class CommandBar extends View {
     s.at = now;
     s.acc += e.delta.y;
     const need = s.steps ? 60 : 20;
-    if (Math.abs(s.acc) < need || now - s.last < 100) return;
+    if (Math.abs(s.acc) < need || now - s.last < 50) return;
     s.acc -= Math.sign(s.acc) * need;
     s.steps++;
     s.last = now;
@@ -567,7 +569,7 @@ export default class CommandBar extends View {
   measure(cx) {
     if (!this.shown?.length) return;
     if (this.measuring) { this.measureAgain = true; return; }
-    this.measuring = cx.timer.after(30, (cx) => {
+    this.measuring = cx.timer.after(16, (cx) => {
       const again = this.measureAgain;
       this.measuring = null;
       this.measureAgain = false;
@@ -799,7 +801,7 @@ export default class CommandBar extends View {
     if (a.status === "blocked") {
       return div().size(12).flex_none().rounded(radius()).bg(wash(t.blocked, "24"))
         .text_size(8.5).font_bold().text_color(t.blocked).flex().items_center().justify_center()
-        .tooltip("Needs you").loop("opacity", { from: 0.6, to: 1, period: 1600 }).child("!");
+        .tooltip("Needs you").child("!");
     }
     if (a.status === "done") {
       return div().size(6).flex_none().rounded(radius()).bg(t.done).tooltip("Finished");
@@ -912,8 +914,7 @@ export default class CommandBar extends View {
             });
           })
           .when(hiddenBlocked || hiddenDone, (el) => el.child(div().size(6).flex_none().rounded(radius())
-            .bg(hiddenBlocked ? t.blocked : t.done)
-            .when(hiddenBlocked, (dot) => dot.loop("opacity", { from: 0.5, to: 1, period: 1600 }))))
+            .bg(hiddenBlocked ? t.blocked : t.done)))
           .child(`+${more}`),
       ))
       .child(div().w(1).h(18).flex_none().bg(t.border).mx(3));
@@ -934,7 +935,7 @@ export default class CommandBar extends View {
         await syncOmarchy();
       };
       cx.spawn(async () => { await sync(); });
-      cx.timer.every(15000, () => { if (window()?.visible) sync(); });
+      cx.timer.every(5000, () => { if (window()?.visible) sync(); });
     }
     const shown = sidebarShown();
     // The agent marks exist only while the sidebar is hidden; with it shown the

@@ -22,7 +22,7 @@ export default class WorkspaceKeys extends View {
     // and again once it has laid out, or typing would land on the pane behind.
     this.handle.focus();
     cx.timer.after(0, () => this.handle.focus());
-    cx.timer.after(60, () => this.handle.focus());
+    cx.timer.after(16, () => this.handle.focus());
   }
 
   // Esc and the header's button close it; the host calls close(cx) on teardown.

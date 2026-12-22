@@ -144,7 +144,7 @@ check("the dialog says why it cannot remove a folder that is not a worktree",
 check("the queued entry carries the job the watchdog needs",
   /state: "queued", error: ""[\s\S]{0,200}main: job\.main, force: job\.force, spaces: job\.spaces, pins: job\.pins/.test(worktree));
 check("the sidebar finishes a queued removal nobody took",
-  /r\.state === "running" \|\| !r\.main/.test(sidebar) && /r\.at \?\? 0\) < 4000/.test(sidebar)
+  /r\.state === "running" \|\| !r\.main/.test(sidebar) && /r\.at \?\? 0\) < 300/.test(sidebar)
   && /this\.jobs\.push\(\{\s*\n\s*at: r\.at, top: r\.path, main: r\.main/.test(sidebar));
 check("a claimed removal is marked running so the watchdog leaves it alone",
   /state: "running", error: ""/.test(sidebar) && /state: "running", error: ""/.test(worktree));

@@ -57,7 +57,7 @@ const removalTag = (t, removal) => {
   if (!removal) return null;
   if (removal.status === "removing") {
     return h_flex().flex_none().gap(5).items_center()
-      .child(div().frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90).text_size(10).text_color(t.dim))
+      .child(svg("mods/icons/spinner.svg").size(10).flex_none().text_color(t.dim).spin(900))
       .child(div().text_size(10).text_color(t.dim).child("Removing…"));
   }
   return h_flex().flex_none().gap(4).items_center().tooltip(removal.error)
@@ -313,7 +313,11 @@ export class Sidebar extends Workspace {
     // lives on the instance, not in the timer's closure: a hot reload can leave
     // an older timer running, and two passes would focus and then leave again.
     this.focusAt = shared("sidebar.focus");
-    cx.timer.every(200, (cx) => {
+    // A focus token written just before this copy mounted (the bar opening a
+    // hidden sidebar) is still ours to answer, so Alt+B never waits for the
+    // next pass of the scan timer.
+    if (this.focusAt && Date.now() - this.focusAt < 500) cx.timer.after(0, (cx) => this.focusSidebar(cx));
+    cx.timer.every(30, (cx) => {
       try {
       this.watchJob(cx);
       this.watchCommands(cx);
@@ -392,11 +396,11 @@ export class Sidebar extends Workspace {
       this.refreshGit(this.scanCx, ask.force, ask.live);
     });
     this.refreshGit(cx, true);
-    cx.timer.every(8000, (cx) => this.refreshGit(cx));
+    cx.timer.every(4000, (cx) => this.refreshGit(cx));
     // A removed checkout is hidden by the picture at once; this takes the empty
     // space away too, after the same few seconds a deleted folder gets.
     this.goneAt = new Map();
-    cx.timer.every(4000, (cx) => this.sweepRemoved(cx));
+    cx.timer.every(1000, (cx) => this.sweepRemoved(cx));
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = storedObject("changed");
     this.pendingPins = storedArray("pins");
@@ -405,7 +409,7 @@ export class Sidebar extends Workspace {
     // The age labels are drawn in minutes, so one repaint a minute is enough:
     // a half-minute tick redrew the window for a number that had not moved.
     this.minute = Math.floor(Date.now() / 60000);
-    cx.timer.every(5000, (cx) => {
+    cx.timer.every(1000, (cx) => {
       const now = Math.floor(Date.now() / 60000);
       if (now === this.minute) return;
       this.minute = now;
@@ -589,7 +593,7 @@ export class Sidebar extends Workspace {
         this.invalidate(scope);
         if (this.watchQueued) continue;
         this.watchQueued = true;
-        cx.timer.after(700, (cx) => {
+        cx.timer.after(50, (cx) => {
           this.watchQueued = false;
           this.refreshGit(cx);
         });
@@ -1006,7 +1010,7 @@ export class Sidebar extends Workspace {
       if (!prev || (r.at ?? 0) > (prev.at ?? 0)) latest.set(key, r);
     }
     for (const r of latest.values()) {
-      if (now - (r.at ?? 0) < 4000) continue;
+      if (now - (r.at ?? 0) < 300) continue;
       const id = `${r.at ?? 0}\u0000${tidyPath(r.path)}`;
       if (this.taken.has(id)) continue;
       this.taken.add(id);
@@ -1270,7 +1274,7 @@ export class Sidebar extends Workspace {
     this.blurred = false;
     this.publishKb(true);
     this.handle?.focus();
-    for (const ms of [40, 140, 340, 700]) {
+    for (const ms of [0, 16, 50, 120]) {
       cx.timer.after(ms, (cx) => {
         if (!this.kbd || this.blurred) return;
         this.handle?.focus();
@@ -1900,8 +1904,8 @@ export class Sidebar extends Workspace {
   status(t, a, compact = false) {
     const color = t[a.status] ?? t.dim;
     if (a.status === "working") return svg("mods/icons/spinner.svg").size(11.5).mx(1).flex_none().text_color(t.accent).spin(900).tooltip("Working");
-    if (a.status === "blocked" && compact) return div().size(15).flex_none().rounded(radius()).bg(wash(t.blocked, "24")).text_size(10).font_bold().text_color(t.blocked).flex().items_center().justify_center().tooltip("Needs you").child("!").loop("opacity", { from: 0.62, to: 1, period: 1600 });
-    if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(radius()).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you").loop("opacity", { from: 0.62, to: 1, period: 1600 });
+    if (a.status === "blocked" && compact) return div().size(15).flex_none().rounded(radius()).bg(wash(t.blocked, "24")).text_size(10).font_bold().text_color(t.blocked).flex().items_center().justify_center().tooltip("Needs you").child("!");
+    if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(radius()).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
     // Idle: a ring; done: a filled dot. Both calm enough to scan past.
     if (a.status === "idle") return div().size(6).mx(3).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim).tooltip("Idle");
     return div().size(6).mx(3).flex_none().rounded(radius()).bg(a.status === "done" ? color : "#00000000").tooltip(a.status === "done" ? "Done" : "Unknown");
@@ -1926,12 +1930,12 @@ export class Sidebar extends Workspace {
     const t = native(theme());
     if (props()?.menu) return this.menuView(t, cx);
     // Alt+B leaves a token in the command bar. A copy on screen answers it on
-    // this change instead of waiting for the 200 ms scan; the timer stays as the
+    // this change instead of waiting for the 30 ms scan; the timer stays as the
     // fallback for a hidden copy, which does not render.
     const asked = shared("sidebar.focus");
     if (asked !== this.focusAt) {
       this.focusAt = asked;
-      cx.timer.after(1, (cx) => this.focusSidebar(cx));
+      cx.timer.after(0, (cx) => this.focusSidebar(cx));
     }
     // The sheet asks this copy to scan. Keep the context it will spawn on.
     this.scanCx = cx;

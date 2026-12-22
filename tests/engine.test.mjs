@@ -221,7 +221,7 @@ const key = (main) => `\u001f${main}`;
   // Ctrl+J/K arrive as a shared write from the sidebar; another copy's write does
   // not repaint this view, so the consumer must notice it without one.
   check("the handed-back walk notices a signal from another copy",
-    /this\.walkTick = cx\.timer\.every\(60,/.test(src) && /this\.walkSeen = this\.walkMark;/.test(src));
+    /this\.walkTick = cx\.timer\.every\(16,/.test(src) && /this\.walkSeen = this\.walkMark;/.test(src));
   check("the sheet subscribes its walk channel on open",
     /this\.watchWalk\(cx, true, "search\.move"\);/.test(palette));
 }

@@ -266,7 +266,8 @@ export default class Worktree extends View {
     this.handle = cx.focus_handle();
     if (props()?.agent) {
       this.handle.focus();
-      cx.timer.after(80, () => this.handle.focus());
+      cx.timer.after(0, () => this.handle.focus());
+      cx.timer.after(16, () => this.handle.focus());
       return;
     }
     this.on = this.space()?.machine;
@@ -291,7 +292,8 @@ export default class Worktree extends View {
     const typing = !["remove", "space"].includes(props()?.action);
     if (typing) {
       this.input.focus();
-      cx.timer.after(600, () => this.input.focus());
+      cx.timer.after(0, () => this.input.focus());
+      cx.timer.after(16, () => this.input.focus());
     }
     this.busy = false;
     this.error = "";
@@ -812,7 +814,7 @@ export default class Worktree extends View {
           .gap(11)
           .items_center()
           .when(this.busy, (el) => el.child(h_flex().gap(6).items_center().text_size(10.5).text_color(t.dim)
-            .child(div().frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90))
+            .child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.dim).spin(900))
             .child("working…")))
           .when(!this.busy && blocked, (el) => el.child(h_flex().gap(5).items_center()
             .child(keycap(t, "esc")).child(div().text_size(10).text_color(t.dim).child("close"))))

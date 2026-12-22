@@ -107,7 +107,7 @@ export default class GlassPane extends View {
           .when(st === "working", (el) =>
             el.child(svg("mods/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
           .when(st === "blocked", (el) =>
-            el.child(div().flex_none().px(7).h(20).flex().items_center().rounded(radius()).bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked).child("Needs you").loop("opacity", { from: 0.62, to: 1, period: 1600 })))
+            el.child(div().flex_none().px(7).h(20).flex().items_center().rounded(radius()).bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked).child("Needs you")))
           .when(st === "done", (el) => el.child(div().size(7).flex_none().rounded(radius()).bg(t.done)))
           .child(this.button(t, `gs-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
           .child(this.button(t, `gs-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))

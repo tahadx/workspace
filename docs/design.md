@@ -91,8 +91,8 @@ work area, clean enough to read as two regions without drawing a frame. The side
 window, but its rows and buttons stop the press so a click stays a click. When
 the sidebar is hidden, the command bar's right edge takes on the live agents as
 a compact presence rail: one quiet chip per agent with its space's mark and
-name, its program's mark and its state inline (a breathing `!`, a turning ring, a
-finished dot, a hollow idle ring). Every chip has the same parts. Only the agent
+name, its program's mark and its state inline (a quiet `!`, a working spinner,
+a finished dot, a hollow idle ring). Every chip has the same parts. Only the agent
 on screen is filled in `selected`, matching the active tab's filled card, with
 the neutral hairline; the rest are plain text until hovered. The chips
 are the only count — no label, no aggregate pill. Seven fit on a wide bar; `+N`
@@ -160,6 +160,6 @@ app so a refresh after a Herdr update is one copy.
   live: the shell and T3 Code already follow them, and this window must too.
 - Don't add floating tabs, a second accent, a selected-row border, a second
   font, hardcoded radii or colours, shadows, gradients, or looping motion
-  beyond the slow breath of a `Needs you` chip.
+  beyond the working spinner.
 - Don't edit `themes/omarchy.json` or Herdr's shipped mods; Omarchy and Herdr
   rewrite them, and this layout owns its copies.
