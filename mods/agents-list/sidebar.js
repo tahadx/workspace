@@ -258,12 +258,15 @@ export class Sidebar extends Workspace {
     // The keyboard in the sidebar: Alt+B hands it here and takes it back. The
     // rows it moves through are collected on each render, in the order drawn.
     this.handle = cx.focus_handle();
-    // The list scrolls here (see `scroller`): the wheel, keyboard reveal and
-    // measured rows stay the mod's, with no scrollbar drawn.
+    // The list scrolls and windows its rows here (see `scroller`): the wheel,
+    // keyboard reveal and visible-row windowing stay the mod's, with no
+    // scrollbar drawn.
     this.scrollTop = 0;
     this.viewH = {};     // the list's viewport height, per view
-    this.contentH = {};  // everything inside it, per view
-    this.rowH = {};      // each row's height, per view: how reveal knows where one is
+    this.contentH = {};  // the full list height, per view
+    this.rowH = {};      // each row's current height, per view
+    this.rowTop = {};    // each row's top offset in the full list, per view
+    this.measureH = {};  // heights measured for rows that differed from their estimate
     this.pad = {};       // the list's own top padding, per view
     this.bar = null;     // the current list's key and scroll range
     this.sel = null;
@@ -1308,31 +1311,78 @@ export class Sidebar extends Workspace {
     this.reveal(list[at].at, this.bar?.key ?? "spaces");
   }
 
-  // ---- The list's own scroll ---------------------------------------------
+  // ---- The list's own scroll and visible window ----------------------------
   //
   // The app's bar is sixteen pixels wide, square and grey, and a mod cannot
   // change any of that: its width, its colours and its radius are the base
   // theme's, written in Rust, with no setter in this API. The list therefore
   // scrolls here, with no bar drawn at all: the wheel moves `scrollTop`, the
-  // rows are drawn `scrollTop` pixels up, and the keyboard's reveal follows the
-  // measured row heights.
+  // rows are positioned `scrollTop` pixels up, and the keyboard's reveal
+  // follows the row offsets.
   //
-  // `key` names the list ("spaces"): its rows and heights are this view's, kept
+  // Every row is a descriptor with its height; only the visible window (plus a
+  // small overscan) is built as GPUI elements. The heights of off-screen rows
+  // are therefore never laid out or measured. A row whose real height differs
+  // from its estimate is measured while visible and remembered by its key.
+  //
+  // `key` names the list ("spaces"): its rows and offsets are this view's, kept
   // apart from any other list this mod may draw.
 
-  // The list and its rows. Everything inside is absolutely placed so it can be
-  // moved without the viewport resizing it.
   scroller(t, rows, key, opts = {}) {
     const padTop = opts.padTop ?? 0;
     const padBottom = opts.padBottom ?? 0;
     this.pad[key] = padTop;
-    const hs = (this.rowH[key] ??= []);
-    const viewH = this.viewH[key] ?? 0;
-    const contentH = this.contentH[key] ?? 0;
+    const hs = [];
+    const tops = [];
+    const viewH = this.viewH[key] ?? 600;
+    const content = [];
+    let y = padTop;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const ck = `${key}\u0000${row.key}`;
+      const h = this.measureH[ck] ?? row.h;
+      hs.push(h);
+      tops.push(y);
+      y += h;
+      content.push(ck);
+    }
+    const contentH = y + padBottom;
+    this.rowH[key] = hs;
+    this.rowTop[key] = tops;
+    this.contentH[key] = contentH;
     const max = Math.max(0, contentH - viewH);
     // A list that shrank under the pointer leaves the offset past its end.
     this.scrollTop = Math.max(0, Math.min(this.scrollTop, max));
     this.bar = { key, max };
+    const OVERSCAN = 160;
+    const from = this.scrollTop - OVERSCAN;
+    const to = this.scrollTop + viewH + OVERSCAN;
+    const visible = [];
+    for (let i = 0; i < rows.length; i++) {
+      if (tops[i] + hs[i] <= from) continue;
+      if (tops[i] >= to) break;
+      const row = rows[i];
+      const ck = content[i];
+      visible.push(div()
+        .id(`${key}-row-${i}`)
+        .absolute()
+        .left(0)
+        .right(0)
+        .top(tops[i] - this.scrollTop)
+        .pl(8)
+        .pr(12)
+        .on_size_change((size, cx) => {
+          const h = size.height / (settings().zoom || 1);
+          const known = this.measureH[ck] ?? row.h;
+          if (Math.abs(known - h) < 0.5) {
+            if (this.measureH[ck] === undefined) this.measureH[ck] = h;
+            return;
+          }
+          this.measureH[ck] = h;
+          cx.notify();
+        })
+        .child(row.build()));
+    }
     return v_flex()
       .relative()
       .flex_1()
@@ -1354,30 +1404,7 @@ export class Sidebar extends Workspace {
           cx.notify();
         }
       })
-      .child(v_flex()
-        // Absolute, so its height is the rows' own however tall they get, and
-        // `top` can move it: a scrolled list, with nothing in the layout moving.
-        .absolute()
-        .left(0)
-        .right(0)
-        .top(padTop - this.scrollTop)
-        .pl(8)
-        .pr(12)
-        .when(padBottom > 0, (el) => el.pb(padBottom))
-        .on_size_change((size, cx) => {
-          const h = size.height / (settings().zoom || 1);
-          if (Math.abs((this.contentH[key] ?? -1) - h) < 0.5) return;
-          this.contentH[key] = h;
-          cx.notify();
-        })
-        // One measured wrapper per row: `reveal` sums them to find a row, since
-        // there is no scroll area left to hand it a row index. The heights are
-        // read after layout, so no repaint is asked for here.
-        .children(rows.map((row, i) => div()
-          .id(`${key}-row-${i}`)
-          .flex_none()
-          .on_size_change((size) => { hs[i] = size.height / (settings().zoom || 1); })
-          .child(row))));
+      .children(visible);
   }
 
   listWheel(e, cx) {
@@ -1393,9 +1420,9 @@ export class Sidebar extends Workspace {
   // the rows above it, plus the list's own padding.
   reveal(at, key) {
     const hs = this.rowH[key] ?? [];
+    const tops = this.rowTop[key] ?? [];
     if (!(at >= 0) || at >= hs.length) return;
-    let top = this.pad[key] ?? 0;
-    for (let i = 0; i < at; i++) top += hs[i] ?? 0;
+    const top = tops[at] ?? (this.pad[key] ?? 0);
     const h = hs[at] ?? 0;
     const viewH = this.viewH[key] ?? 0;
     const max = Math.max(0, (this.contentH[key] ?? 0) - viewH);
@@ -1953,14 +1980,13 @@ export class Sidebar extends Workspace {
     // focused; the fill belongs to the agent the person is actually in.
     const focusedIn = (sp) => list.some((a) => a.focused && a.space === sp.id);
 
-    // Each row comes back with the thing it stands for, so the keyboard can
-    // walk the list in the order it is drawn.
+    // Each row comes back as its entry, its builder and its estimated height;
+    // the builder runs only when the virtual window shows that row.
     const withKids = (a, i, nest = 0) => {
       const subs = subsOf(a.address);
-      const r = row(a, i, subs, nest);
-      const mine = [{ key: `ag-${a.address}`, kind: "agent", address: a.address, pane: a.pane, spaceId: a.space, focused: a.focused }, r];
+      const mine = [{ key: `ag-${a.address}`, kind: "agent", address: a.address, pane: a.pane, spaceId: a.space, focused: a.focused }, () => row(a, i, subs, nest), 28];
       if (!this.agentOpen(a, subs)) return [mine];
-      return [mine, ...subs.map((s) => [{ key: `sub-${s.t.address}`, kind: "agent", address: s.t.address, pane: null, spaceId: a.space }, this.subRow(t, s, shown, false, nest)])];
+      return [mine, ...subs.map((s) => [{ key: `sub-${s.t.address}`, kind: "agent", address: s.t.address, pane: null, spaceId: a.space }, () => this.subRow(t, s, shown, false, nest), 28])];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
@@ -2512,7 +2538,7 @@ export class Sidebar extends Workspace {
       // belong to is where their keyboard order and their status are drawn.
       const withCheckoutKids = (s, c) => {
         const key = `ck-${c.on ?? ""}-${tidyPath(c.path)}`;
-        const mine = [{ key, kind: "checkout", path: c.path, machine: s.machine ?? null, at: 0 }, checkoutRow(s, c)];
+        const mine = [{ key, kind: "checkout", path: c.path, machine: s.machine ?? null, at: 0 }, () => checkoutRow(s, c), 28];
         const kids = checkoutKids.get(key) ?? [];
         // The checkout row itself is one level in (pl 36). Its agents are its
         // children, so they take the next level (nest 2): at nest 1 they sat at
@@ -2602,26 +2628,25 @@ export class Sidebar extends Workspace {
 
       const out = [];
       const order = [];
+      const add = (entry, build, h, key = entry?.key) => {
+        const at = out.length;
+        out.push({ key: key ?? `row-${at}`, h, build });
+        if (entry) this.entries.push({ ...entry, at });
+      };
       const emitSpace = (s, depth, sect, places = null) => {
         const kids = kidsOf.get(s.id) ?? [];
         const id = `sp-${s.id}`;
         const open = !this.folded.has(id);
-        out.push(spaceRow(s, kids, depth, sect, places));
-        this.entries.push({ key: id, kind: "space", id: s.id, name: placeName(s, sect), linked: this.isWorktree(s), sect, at: out.length - 1 });
+        add({ key: id, kind: "space", id: s.id, name: placeName(s, sect), linked: this.isWorktree(s), sect },
+          () => spaceRow(s, kids, depth, sect, places), depth > 0 ? 28 : 30);
         if (!open) return;
         kids.forEach((a, i) => {
           order.push(a.address);
-          for (const [entry, el] of withKids(a, i, depth + 1)) {
-            out.push(el);
-            this.entries.push({ ...entry, at: out.length - 1 });
-          }
+          for (const [entry, build, h] of withKids(a, i, depth + 1)) add(entry, build, h);
         });
         if (depth === 0) for (const w of worktreesOf(s)) emitSpace(w, 1, sect);
         if (depth === 0) for (const c of checkoutsOf(s)) {
-          for (const [entry, el] of withCheckoutKids(s, c)) {
-            out.push(el);
-            this.entries.push({ ...entry, at: out.length - 1 });
-          }
+          for (const [entry, build, h] of withCheckoutKids(s, c)) add(entry, build, h);
         }
       };
 
@@ -2659,7 +2684,7 @@ export class Sidebar extends Workspace {
         const urgent = mine.reduce((r, sp) => Math.max(r, RANK[sp.status ?? "idle"] ?? 1), 0);
         const urgentTone = urgent >= RANK.blocked ? t.blocked : urgent === RANK.done ? t.done : urgent === RANK.working ? t.accent : null;
         return [
-          h_flex()
+          { key: id, h: 28, build: () => h_flex()
             .id(id)
             .mx(4)
             .px(8)
@@ -2703,9 +2728,9 @@ export class Sidebar extends Workspace {
               .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); })
               .child(svg("mods/icons/plus.svg").size(11).text_color(t.muted))))
             .child(div().size(6).flex_none().rounded(radius()).bg(tone))
-            .child(svg(`mods/icons/chevron-${open ? "down" : "right"}.svg`).size(10).flex_none().text_color(t.muted)),
+            .child(svg(`mods/icons/chevron-${open ? "down" : "right"}.svg`).size(10).flex_none().text_color(t.muted)) },
           // A machine that needs a login says what to run, and copies it.
-          ...(open && login ? [h_flex()
+          ...(open && login ? [{ key: `mlogin-${m}`, h: 24, build: () => h_flex()
             .id(`mlogin-${m}`)
             .mx(4)
             .px(8)
@@ -2726,7 +2751,7 @@ export class Sidebar extends Workspace {
               .cursor_pointer()
               .hover((x) => x.bg(t.hover))
               .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copied = login; cx.notify(); })
-              .child(this.copied === login ? "Copied" : "Copy"))] : []),
+              .child(this.copied === login ? "Copied" : "Copy")) }] : []),
         ];
       };
 
@@ -2792,7 +2817,7 @@ export class Sidebar extends Workspace {
         if (manyMachines) {
           out.push(...machineHeader(m, mine));
           if (!open) continue;
-          if (!mine.length) out.push(newSpaceRow(m));
+          if (!mine.length) add(null, () => newSpaceRow(m), 28, `mnew-${m ?? "local"}`);
         }
         // A worktree is a checkout, never a row of a section: one whose repo has
         // no space here is drawn with the other unheld checkouts, below.
@@ -2817,8 +2842,7 @@ export class Sidebar extends Workspace {
         for (const { p, s } of pins) {
           if (s && !this.isWorktree(s)) { emitSpace(s, 0, pinnedSect, pinPlaces); continue; }
           const key = `pin-${p.machine ?? ""}-${norm(p.folder)}`;
-          out.push(pinSpaceRow(p));
-          this.entries.push({ key, kind: "pin", pin: { ...p, machine: p.machine ?? null }, at: out.length - 1 });
+          add({ key, kind: "pin", pin: { ...p, machine: p.machine ?? null } }, () => pinSpaceRow(p), 28);
           // The place keeps its checkouts: the repo outlives the space that
           // named it, so a closed space still shows what hangs under it.
           for (const w of pinWorktrees(p)) {
@@ -2826,10 +2850,7 @@ export class Sidebar extends Workspace {
             drawnPinWorktrees.add(w.id);
           }
           for (const c of pinCheckouts(p)) {
-            for (const [entry, el] of withCheckoutKids({ machine: p.machine ?? null }, c)) {
-              out.push(el);
-              this.entries.push({ ...entry, at: out.length - 1 });
-            }
+            for (const [entry, build, h] of withCheckoutKids({ machine: p.machine ?? null }, c)) add(entry, build, h);
             drawnPinCheckouts.add(`${p.machine ?? ""}${SEP}${tidyPath(c.path)}`);
           }
         }
@@ -2852,14 +2873,11 @@ export class Sidebar extends Workspace {
           && !drawnPinWorktrees.has(s.id));
         if (orphans.length || homeless.length) {
           const id = manyMachines ? `${mid}-worktrees` : "sec-worktrees";
-          out.push(sectionHeader(id, "Worktrees", null, homeless.length + orphans.length));
+          add(null, () => sectionHeader(id, "Worktrees", null, homeless.length + orphans.length), 32, id);
           if (!this.folded.has(id)) {
             for (const s of homeless) emitSpace(s, 0, id);
             for (const c of orphans) {
-              for (const [entry, el] of withCheckoutKids({ machine: m }, c)) {
-                out.push(el);
-                this.entries.push({ ...entry, at: out.length - 1 });
-              }
+              for (const [entry, build, h] of withCheckoutKids({ machine: m }, c)) add(entry, build, h);
             }
           }
         }
@@ -2909,27 +2927,27 @@ export class Sidebar extends Workspace {
             .child(div().flex_1())
             .child(this.iconButton(t, "spaces-new", "mods/icons/plus.svg", "New space", () => this.newSpace(), 13)),
         )
-      // The list, scrolled and barred by this mod (see `scroller`). The empty
+      // The list, scrolled and windowed by this mod (see `scroller`). The empty
       // state is a row like any other, so it scrolls with the rest.
       .child(this.scroller(t, rows.length === 0
-        ? [v_flex().flex_none().px(20).pt(34).gap(7).items_center()
-          .child(div().size(36).rounded(radius()).bg(wash(t.foreground, "06")).border(1).border_color(wash(t.foreground, "0c"))
-            .flex().items_center().justify_center()
-            .child(svg("mods/icons/folder-plus.svg").size(16).text_color(t.muted)))
-          .child(div().text_size(13).font_medium().text_color(t.foreground).child("No spaces yet"))
-          .child(div().text_size(11).text_color(wash(t.muted, "cc")).text_center()
-            .child("A space is a place to work: a repo, a folder. Make one here, or find anything with Alt+F."))
-          .child(h_flex().id("empty-new-space").mt(6).h(28).px(10).gap(6).rounded(radius()).items_center()
-            .bg(wash(t.accent, "16")).text_color(t.accent).cursor_pointer()
-            .hover((x) => x.bg(wash(t.accent, "14")).text_color(t.foreground))
-            .on_hover((over, cx) => {
-              const next = over ? "empty-new-space" : null;
-              if (this.hoverRow !== next) { this.hoverRow = next; cx.notify(); }
-            })
-            .on_click(() => this.newSpace())
-            .child(svg("mods/icons/plus.svg").size(12))
-            .child(div().text_size(12).font_medium().child("New space"))
-            .when(Boolean(newKey) && this.hoverRow === "empty-new-space", (el) => el.child(div().flex_none().text_size(10).text_color(t.dim).child(newKey))))]
+        ? [{ key: "empty", h: 220, build: () => v_flex().flex_none().px(20).pt(34).gap(7).items_center()
+            .child(div().size(36).rounded(radius()).bg(wash(t.foreground, "06")).border(1).border_color(wash(t.foreground, "0c"))
+              .flex().items_center().justify_center()
+              .child(svg("mods/icons/folder-plus.svg").size(16).text_color(t.muted)))
+            .child(div().text_size(13).font_medium().text_color(t.foreground).child("No spaces yet"))
+            .child(div().text_size(11).text_color(wash(t.muted, "cc")).text_center()
+              .child("A space is a place to work: a repo, a folder. Make one here, or find anything with Alt+F."))
+            .child(h_flex().id("empty-new-space").mt(6).h(28).px(10).gap(6).rounded(radius()).items_center()
+              .bg(wash(t.accent, "16")).text_color(t.accent).cursor_pointer()
+              .hover((x) => x.bg(wash(t.accent, "14")).text_color(t.foreground))
+              .on_hover((over, cx) => {
+                const next = over ? "empty-new-space" : null;
+                if (this.hoverRow !== next) { this.hoverRow = next; cx.notify(); }
+              })
+              .on_click(() => this.newSpace())
+              .child(svg("mods/icons/plus.svg").size(12))
+              .child(div().text_size(12).font_medium().child("New space"))
+              .when(Boolean(newKey) && this.hoverRow === "empty-new-space", (el) => el.child(div().flex_none().text_size(10).text_color(t.dim).child(newKey)))) }]
         : rows, "spaces", { padTop: 0, padBottom: 3 }));
     } finally { endPaint(); }
   }
