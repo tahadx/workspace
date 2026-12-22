@@ -98,10 +98,65 @@ const SESSION_FIELDS = [
 export function sessionOf(term) {
   const direct = fieldString(term, SESSION_FIELDS);
   if (direct) return direct;
+  for (const argv of [term?.foreground?.argv, term?.argv]) {
+    const fromArgv = sessionFromArgv(argv);
+    if (fromArgv) return fromArgv;
+  }
   const records = term?.records ?? term?.report?.records;
   if (records && typeof records === "object" && !Array.isArray(records)) {
     const keys = Object.keys(records).filter(Boolean);
     if (keys.length) return keys[0];
+  }
+  return null;
+}
+
+// A resumed command line carries the session it opened (opencode --session X,
+// codex resume X, ...). Reading it recovers the last known session even when
+// the agent's live report is missing or idle.
+export function sessionFromArgv(argv) {
+  const args = strings(argv);
+  if (!args.length) return null;
+  const valueAfter = (index) => {
+    const next = args[index + 1];
+    return typeof next === "string" && !next.startsWith("-") ? next : null;
+  };
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const eq = arg.match(/^(--session|--session-id|--resume|--resume-id|--conversation|--thread|--continue)=(.+)$/);
+    if (eq) {
+      const value = eq[2];
+      if (eq[1] === "--continue" || value === "latest") continue;
+      return value;
+    }
+    if (arg === "--conversation") {
+      const value = valueAfter(i);
+      if (!value) continue;
+      if (value === "default") {
+        const agentAt = args.indexOf("--agent", i + 2);
+        const agentId = agentAt >= 0 ? valueAfter(agentAt) : null;
+        if (agentId) return `default:${agentId}`;
+        continue;
+      }
+      return value;
+    }
+    if (["--session", "--session-id", "--resume", "--resume-id", "--thread"].includes(arg)) {
+      const value = valueAfter(i);
+      if (value && value !== "latest") return value;
+      continue;
+    }
+    if (arg === "-s" || arg === "-S" || arg === "-r") {
+      const value = valueAfter(i);
+      if (value && value !== "latest") return value;
+      continue;
+    }
+    if (arg === "resume" && (args[i - 1] === "codex" || i > 0)) {
+      const value = valueAfter(i);
+      if (value) return value;
+    }
+    if (arg === "continue" && args[i - 1] === "threads") {
+      const value = valueAfter(i);
+      if (value) return value;
+    }
   }
   return null;
 }
@@ -182,10 +237,51 @@ export function launchArgv({ key, program, app, session, path, original, runs } 
   const flags = base.slice(1);
   const has = (...names) => flags.some((arg) =>
     names.some((name) => arg === name || arg.startsWith(`${name}=`)));
-  const addFlag = (extra) => [...base, ...extra];
   const trail = (args) => [command, ...flags, ...args];
   const resume = session || path;
-  if (!resume && !session) return base;
+  const noResume = () => {
+    // No session id was reported or recorded: reopen the agent's last session
+    // in this folder rather than starting a fresh conversation when it can.
+    switch (kind) {
+      case "opencode":
+      case "claude":
+      case "pi":
+      case "omp":
+      case "copilot":
+      case "grok":
+      case "hermes":
+      case "kimi":
+      case "kilo":
+      case "crush":
+      case "antigravity":
+      case "devin":
+      case "droid":
+      case "qodercli":
+      case "qwen":
+      case "mastracode":
+      case "letta":
+        if (has("--continue", "-c")) return base;
+        return trail(["--continue"]);
+      case "cursor":
+        if (flags.includes("--continue")) return ["cursor-agent", ...flags];
+        return ["cursor-agent", ...flags, "--continue"];
+      case "codex":
+        if (flags.includes("resume")) return base;
+        return trail(["resume", "--last"]);
+      case "kiro":
+        if (has("--resume", "-r", "--resume-id")) return base;
+        return trail(["--resume"]);
+      case "gemini":
+        if (has("--resume", "-r")) return base;
+        return trail(["--resume", "latest"]);
+      case "amp":
+        if (flags.includes("threads") || flags.includes("last")) return base;
+        return trail(["threads", "continue", "--last"]);
+      default:
+        return base;
+    }
+  };
+  if (!resume) return noResume();
 
   switch (kind) {
     case "opencode":
@@ -250,7 +346,7 @@ export function launchArgv({ key, program, app, session, path, original, runs } 
       if (!session || has("--session", "--resume", "-r")) return base;
       return trail(["--session", session]);
     default:
-      return addFlag([]);
+      return noResume();
   }
 }
 

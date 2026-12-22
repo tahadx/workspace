@@ -220,6 +220,47 @@ check("resumed launch commands are not duplicated when saved again",
     return again.join(" ") === opencode.join(" ") && codexAgain.join(" ") === codex.join(" ");
   })());
 
+check("the last known session is read from the agent's command line",
+  (() => {
+    const opencode = store.sessionOf({
+      foreground: { argv: ["/usr/lib/opencode/opencode", "--auto", "--session", "ses_abc"] },
+    });
+    const codex = store.sessionOf({ argv: ["codex", "--no-daemon", "resume", "codex-123"] });
+    const copilot = store.sessionOf({ foreground: { argv: ["copilot", "--resume=cop-9"] } });
+    const letta = store.sessionOf({
+      foreground: { argv: ["letta", "--conversation", "default", "--agent", "agent-7"] },
+    });
+    const fresh = store.sessionOf({ foreground: { argv: ["opencode", "--auto"] } });
+    return opencode === "ses_abc"
+      && codex === "codex-123"
+      && copilot === "cop-9"
+      && letta === "default:agent-7"
+      && fresh === null;
+  })());
+
+check("an unknown session opens the last session instead of starting fresh",
+  (() => {
+    const forms = [
+      ["opencode", ["opencode", "--auto"], "opencode --auto --continue"],
+      ["claude", ["claude"], "claude --continue"],
+      ["pi", ["pi"], "pi --continue"],
+      ["omp", ["omp"], "omp --continue"],
+      ["codex", ["codex", "--no-daemon"], "codex --no-daemon resume --last"],
+      ["cursor", ["agent"], "cursor-agent --continue"],
+      ["copilot", ["copilot"], "copilot --continue"],
+      ["grok", ["grok"], "grok --continue"],
+      ["hermes", ["hermes"], "hermes --continue"],
+      ["kimi", ["kimi", "--yolo"], "kimi --yolo --continue"],
+      ["kiro", ["kiro-cli"], "kiro-cli --resume"],
+      ["gemini", ["gemini"], "gemini --resume latest"],
+      ["amp", ["amp"], "amp threads continue --last"],
+      ["crush", ["crush"], "crush --continue"],
+      ["antigravity", ["agy"], "agy --continue"],
+    ];
+    return forms.every(([key, original, want]) =>
+      store.launchArgv({ key, original }).join(" ") === want);
+  })());
+
 check("the session id is read from records and report fields",
   (() => {
     const sid = store.sessionOf({ records: { ses_xyz: { app: "opencode", state: "working" } } });
