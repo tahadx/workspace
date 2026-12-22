@@ -118,6 +118,12 @@ check("renames and closes open the workspace's own prompt and confirm dialogs",
   && /"shift-f2": "command-bar\.rename_space"/.test(read("keys.json"))
   && /if \(c === "rename_tab"\) renameTabPrompt\(\)/.test(bar)
   && /if \(c === "confirm_close_tab"\) confirmCloseTab\(\)/.test(bar));
+check("notifications use the workspace toast with a close button and mode-matched icon",
+  JSON.parse(read("layouts/workspace.json")).toast === "workspace-toast"
+  && /\bworkspace-toast\b/.test(read("install.sh"))
+  && /layoutOptions\(\)\.space_marks/.test(read("mods/workspace-toast/main.js"))
+  && /id\("toast-close"\)/.test(read("mods/workspace-toast/main.js"))
+  && /native\(theme\(\)\)/.test(read("mods/workspace-toast/main.js")));
 check("the dialogs, picker and machine picker are the bundle's own",
   ["workspace-prompt", "workspace-confirm", "workspace-picker", "workspace-machine-add"].every((name) =>
     existsSync(join(root, "mods", name, "main.js"))

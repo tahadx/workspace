@@ -64,6 +64,9 @@ Color mode holds only a small solid square of the colour; Letter mode holds the
 space's two uppercase initials in the colour (first letters of the first two
 words, else the first and last letter) — never white on a solid fill, chosen in
 Settings. Both keep their identity colours from the theme or program table.
+A notification's leading mark is the same 18 px tile: the program icon inside
+it, or the level colour's two-letter initials / small square following the Space
+marks setting.
 
 Space marks, program tiles and status colours follow the theme palette;
 `working`, `blocked`, `done` and `idle` are the theme's own semantic colours,

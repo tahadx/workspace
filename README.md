@@ -128,9 +128,10 @@ every surface square), and the fontconfig `monospace` alias `omarchy font set`
 writes for both UI and terminals. Without Omarchy those two syncs are skipped:
 the committed theme stays as-is, corners stay square, and the user's own font
 settings are left untouched. Herdr's command palette, Settings screen, Files and
-Changes panels, and its dialogs (rename, confirm, Add a machine, Go to…) are
-replaced by workspace-owned mods in the same chrome and opened without Herdr's
-rounded, shadowed frame; the command bar re-applies the frame look on every load.
+Changes panels, notifications, and its dialogs (rename, confirm, Add a machine,
+Go to…) are replaced by workspace-owned mods in the same chrome and opened
+without Herdr's rounded, shadowed frame; the command bar re-applies the frame
+look on every load. Notification marks follow the Space marks setting.
 
 ## More
 

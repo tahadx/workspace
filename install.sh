@@ -21,7 +21,7 @@ fi
 # The mods of this bundle, by name: copying mods/ wholesale would take
 # Herdr's own mods (and its scratch files) along with it. Every mod the layout
 # names must be here: a missing one leaves an empty block on a fresh install.
-BUNDLE="agents-list footer icons worktrees sidebar-menu workspace-menu workspace-new-menu workspace-worktree workspace-keys workspace-files workspace-changes workspace-prompt workspace-confirm workspace-machine-add workspace-picker command-bar glass-pane sidebar-top"
+BUNDLE="agents-list footer icons worktrees sidebar-menu workspace-menu workspace-new-menu workspace-worktree workspace-keys workspace-files workspace-changes workspace-prompt workspace-confirm workspace-machine-add workspace-picker workspace-toast command-bar glass-pane sidebar-top"
 
 mkdir -p "$home/layouts" "$home/mods" "$home/themes"
 cp "$here/layouts/workspace.json" "$home/layouts/"

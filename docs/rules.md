@@ -238,7 +238,11 @@ disagree, stop and ask — do not pick one.
   `workspace-prompt`, `workspace-confirm`, `workspace-picker`,
   `workspace-machine-add`), opened with `frame: "none"`; the palette redirects
   Herdr's picker/Rename/Settings/close entries to them and Settings redirects
-  Add a machine to the styled copy.
+  Add a machine to the styled copy. Notifications are the bundle's
+  `workspace-toast` (the layout root's `toast`): the same flat 1 px frame with
+  the close icon at its top right, and its leading mark is the space-mark tile —
+  the two-letter initials in Letter mode, the colour-only square in Color mode,
+  or the program icon in that tile.
 - **Omarchy native chrome.** Every surface sits on the theme's `background`; controls use
   the shell's foreground-over-background shades (3% resting fill, 5% hover/focus, 7%
   hairline, 10% selected, 14% pressed, 25% hover edge, 40% control edge). Menus, popovers,
@@ -319,6 +323,7 @@ disagree, stop and ask — do not pick one.
 | Window, sidebar block, command bar, pane chrome | `layouts/workspace.json` |
 | Files and Changes panels | `mods/workspace-files/`, `mods/workspace-changes/` (Omarchy-styled copies of Herdr's) |
 | Prompt, confirm, machine-add and picker dialogs | `mods/workspace-prompt/`, `mods/workspace-confirm/`, `mods/workspace-machine-add/`, `mods/workspace-picker/` |
+| Notifications | `mods/workspace-toast/` (layout root `toast`) |
 | Shared rules, tree, pins, ordering, removals, git, agent placement | `mods/agents-list/workspace-engine.js` |
 | A place's name (pin vs live folder, worktree branch) | `mods/agents-list/workspace-engine.js` (`spaceName`), mirrored by `mods/command-bar/main.js` |
 | Sidebar drawing and keyboard | `mods/agents-list/sidebar.js` |
