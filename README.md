@@ -101,7 +101,7 @@ cd workspace
 herdr-app do layout.switch --name workspace
 ```
 
-`install.sh` copies the layout, its eleven mods and its theme into
+`install.sh` copies the layout, its twelve mods and its theme into
 `~/.config/herdr-app`, then merges this layout's keys into `keys.json`, adding
 only the bindings your file is missing. `HERDR_APP_HOME` installs elsewhere.
 
@@ -109,8 +109,11 @@ only the bindings your file is missing. `HERDR_APP_HOME` installs elsewhere.
 
 `Ctrl+Shift+B` toggles the sidebar shown/hidden, `Alt+B` puts the
 keyboard in it, `Alt+F` opens the search sheet. The sidebar's own keys live on
-the command bar, so they keep working while it is hidden. Every binding is in
-[docs/bindings.md](docs/bindings.md).
+the command bar, so they keep working while it is hidden. `Ctrl+?` or the
+keyboard button in the sidebar footer opens the workspace's own keybinds
+sheet; the command palette has the same command under **Workspace → Keys**:
+written in the workspace's words, grouped by task, and read live from
+`keys.json`. Every binding is in [docs/bindings.md](docs/bindings.md).
 
 ## Theme
 

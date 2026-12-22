@@ -53,9 +53,21 @@ function formatShortcut(keys, mac) {
   }).join(", ");
 }
 
+// A layout binding wins over the global map, the way the key itself resolves;
+// New space lives on both Ctrl+Shift+N and Alt+Shift+N there, and Ctrl reads first.
 function shortcut(name) {
-  const k = keys().find(b => b.section === "global" && b.action === name);
-  return formatShortcut(k?.keys, window()?.platform === "macos");
+  const wanted = [name, ...(name === "space.new" ? ["command-bar.new_space"] : [])];
+  const effective = new Map();
+  for (const b of keys()) if (b.section === "global") effective.set(b.keys, { ...b });
+  for (const b of keys()) if (b.section === "layout:workspace") effective.set(b.keys, { ...b });
+  const fewest = (a, b) => a.keys.split("-").length - b.keys.split("-").length;
+  const ctrlFirst = (a, b) => (/(^|-)ctrl(-|$)/.test(a.keys) ? 0 : 1) - (/(^|-)ctrl(-|$)/.test(b.keys) ? 0 : 1);
+  const hit = [...effective.values()]
+    .filter((b) => wanted.includes(b.action))
+    .sort((a, b) =>
+      (b.section === "layout:workspace") - (a.section === "layout:workspace") ||
+      fewest(a, b) || ctrlFirst(a, b))[0];
+  return formatShortcut(hit?.keys, window()?.platform === "macos");
 }
 
 export default class NewMenu extends View {
@@ -105,7 +117,7 @@ export default class NewMenu extends View {
         .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
       .child(div().h(1).mx(4).my(5).bg(t.border))
       .child(this.row("space", div().w(14).child("+"), "New space", () => run("space.new"), shortcut("space.new")))
-      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "workspace-worktree", kind: "dialog", width: 460, height: 280, frame: "none", props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
-      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "workspace-worktree", kind: "dialog", width: 560, height: 480, frame: "none", props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));
+      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "workspace-worktree", kind: "dialog", width: 460, height: 280, frame: "none", props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), shortcut("command-bar.worktree_new"), Boolean(space)))
+      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "workspace-worktree", kind: "dialog", width: 560, height: 480, frame: "none", props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), shortcut("command-bar.worktree_open"), Boolean(space)));
   }
 }

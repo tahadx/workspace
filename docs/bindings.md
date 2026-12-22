@@ -2,8 +2,11 @@
 
 Every key this setup binds, what it does, and the file itself. Bindings are
 written the way `keys.json` writes them: lowercase modifiers, joined with `-`
-(`ctrl-shift-x`, `alt-1`). Herdr's keys sheet (`ctrl-?`) lists the same bindings,
-searchable, inside the app.
+(`ctrl-shift-x`, `alt-1`). In the workspace layout, `ctrl-?` (or the keyboard
+button in the sidebar footer, Keybinds in the right-click menu, or Keys under
+Workspace in the command palette) opens the workspace's own keybinds sheet: it
+reads this file live, shows only the keys this layout uses and groups them by
+task. Herdr's own keys sheet (`app.help`) is unchanged in the other layouts.
 
 The tables group the bindings by what they do. *This layout* is what this setup
 adds for itself; `keys.json` also carries the layout's overrides for its own
@@ -61,7 +64,7 @@ pane follows the worktree, not the shell.
 | `ctrl-shift-l` | Show the next layout |
 | `ctrl-shift-p` | The command palette |
 | `alt-f` | Find: spaces, agents, worktrees and branches |
-| `ctrl-?` / `ctrl-shift-/` / `ctrl-shift-?` | The keys sheet |
+| `ctrl-?` / `ctrl-shift-/` / `ctrl-shift-?` | The workspace's keybinds sheet (Herdr's own `app.help` in the other layouts; `keys.json` overrides it for this layout) |
 | `ctrl-,` | Settings |
 | `ctrl-+` / `ctrl-=` | Bigger |
 | `ctrl--` | Smaller |
@@ -246,6 +249,9 @@ your other sections and merges this layout's. The three sections are `global`,
     "alt-n": "command-bar.agent_next",
     "alt-p": "command-bar.agent_prev",
     "alt-f": "command-bar.open_sheet",
+    "ctrl-?": "command-bar.open_keys",
+    "ctrl-shift-/": "command-bar.open_keys",
+    "ctrl-shift-?": "command-bar.open_keys",
     "alt-enter": "command-bar.split_down",
     "alt-shift-enter": "command-bar.split_right",
     "alt-escape": "pane.close",

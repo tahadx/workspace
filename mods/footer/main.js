@@ -279,7 +279,7 @@ export default class Status extends View {
                 .child(space?.machine ?? "This computer"),
             ),
         )
-        // The palette and settings are the footer's own controls.
+        // The keys and settings are the footer's own controls.
         .child(
           h_flex()
             .flex_none()
@@ -287,10 +287,10 @@ export default class Status extends View {
             .items_center()
             .child(
               this.button(
-                "footer-palette",
-                "mods/command-bar/list.svg",
-                () => run("app.palette"),
-                "Command palette",
+                "footer-keys",
+                "mods/icons/keyboard.svg",
+                () => run("command-bar.open_keys"),
+                "Keybinds",
               ),
             )
             .child(

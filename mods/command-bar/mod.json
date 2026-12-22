@@ -1,4 +1,12 @@
 {
   "place": "none",
-  "title": "Command bar"
+  "title": "Command bar",
+  "palette": [
+    {
+      "title": "Keys",
+      "command": "command-bar.open_keys",
+      "words": "keybinds keybindings shortcuts keyboard help",
+      "group": "Workspace"
+    }
+  ]
 }

@@ -72,7 +72,7 @@ function items(p, git) {
     default:
       return [
         ["New space", "space.new", {}],
-        ["Keybinds", "app.help", {}],
+        ["Keybinds", "command-bar.open_keys", {}],
         ["Theme: graphite", "app.theme", { name: "graphite" }],
         ["Theme: ink", "app.theme", { name: "ink" }],
         ["Theme: moss", "app.theme", { name: "moss" }],
@@ -82,7 +82,8 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
+  if (command === "command-bar.open_keys" || command === "app.help") return "mods/icons/keyboard.svg";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 
@@ -133,12 +134,33 @@ function formatShortcut(keys, mac) {
   }).join(", ");
 }
 
-// The key bound to a command, for the hint on the right.
+// The key bound to a command, for the hint on the right. A layout binding
+// (Ctrl+Shift+N for New space, Ctrl+Shift+O for Split right) is the key this
+// layout actually answers to; the global map still covers everything the
+// layout does not override.
 function shortcut(name, args) {
-  // `pane.split:right` binds pane.split with { direction: "right" }.
   const value = args && Object.values(args)[0];
-  const k = keys().find((b) => b.section === "global" && (b.action === name || b.action === `${name}:${value}`));
-  return formatShortcut(k?.keys, window()?.platform === "macos");
+  const aliases = {
+    "pane.split": value ? [`command-bar.split_${value}`] : [],
+    "pane.close": ["command-bar.close_pane"],
+    "tab.close": ["command-bar.close_tab"],
+    "space.new": ["command-bar.new_space"],
+    "space.close": ["command-bar.close_space"],
+    "command-bar.open_keys": ["app.help"],
+    worktree: args?.action ? [`command-bar.worktree_${args.action}`] : [],
+  }[name] ?? [];
+  const wanted = [name, ...(value !== undefined ? [`${name}:${value}`] : []), ...aliases];
+  const effective = new Map();
+  for (const b of keys()) if (b.section === "global") effective.set(b.keys, { ...b });
+  for (const b of keys()) if (b.section === "layout:workspace") effective.set(b.keys, { ...b });
+  const fewest = (a, b) => a.keys.split("-").length - b.keys.split("-").length;
+  const ctrlFirst = (a, b) => (/(^|-)ctrl(-|$)/.test(a.keys) ? 0 : 1) - (/(^|-)ctrl(-|$)/.test(b.keys) ? 0 : 1);
+  const hit = [...effective.values()]
+    .filter((b) => wanted.includes(b.action))
+    .sort((a, b) =>
+      (b.section === "layout:workspace") - (a.section === "layout:workspace") ||
+      fewest(a, b) || ctrlFirst(a, b))[0];
+  return formatShortcut(hit?.keys, window()?.platform === "macos");
 }
 
 export default class Menu extends View {

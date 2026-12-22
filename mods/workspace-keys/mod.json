@@ -1,0 +1,10 @@
+{
+  "place": "none",
+  "title": "Keybinds",
+  "overlay": {
+    "kind": "dialog",
+    "width": 820,
+    "height": 620,
+    "frame": "none"
+  }
+}

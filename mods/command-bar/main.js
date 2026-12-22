@@ -254,6 +254,38 @@ function toggleSheet() {
   openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
 }
 
+// The workspace's own keybinds sheet: the same toggle from Ctrl+?, the footer's
+// keys button and the right-click menu, all through this always-mounted bar.
+function toggleKeys() {
+  if (shared("keys.open")) { setShared("keys.close", Date.now()); return; }
+  openOverlay({ mod: "workspace-keys", kind: "dialog", width: 820, height: 620, frame: "none" });
+}
+
+// Herdr's command palette hard-codes an "App → Keys" entry that opens its own
+// generic help dialog, and Herdr rewrites frame/palette/main.js on every start.
+// The workspace's Keys entry (command-bar/mod.json) is the one to show, so drop
+// Herdr's built-in entry from the palette source each time the bar loads. The
+// app's commands and help mod stay untouched; nothing else in the palette changes.
+async function hideBuiltinKeysEntry() {
+  try {
+    const path = `${appHome()}/frame/palette/main.js`;
+    const raw = await readTextFile(path);
+    if (!raw) return;
+    const next = raw
+      .replace(
+        "const list = NAMED.filter(([n]) => known.has(n))",
+        'const list = NAMED.filter(([n]) => known.has(n) && n !== "app.help")',
+      )
+      .replace(
+        'const HIDDEN = new Set([\n  "space.move"',
+        'const HIDDEN = new Set([\n  "app.help",\n  "space.move"',
+      );
+    if (next !== raw) await writeTextFile(path, next, raw);
+  } catch (e) {
+    console.log(`command-bar: could not hide Herdr's keys palette entry: ${e}`);
+  }
+}
+
 // Only an Omarchy machine follows Hyprland's rounding and the fontconfig alias.
 // Check once per session; without Omarchy the committed theme stays as-is,
 // corners stay square, and the person's own settings font is never overwritten.
@@ -333,6 +365,9 @@ export default class CommandBar extends View {
     this.measureAgain = false;
     this.measureTries = 0;
     this.shape = "";
+    // Herdr rewrites the palette frame on every start; re-hide its own Keys
+    // entry before the first palette opens.
+    cx.spawn(async () => { await hideBuiltinKeysEntry(); });
     // Keys bound to `command-bar.<command>` arrive here even while the sidebar
     // block is hidden, which `agents-list.*` commands do not.
     cx.spawn(async (cx) => {
@@ -345,6 +380,10 @@ export default class CommandBar extends View {
           }
           if (c === "open_sheet") {
             toggleSheet();
+            cx.notify();
+          }
+          if (c === "open_keys") {
+            toggleKeys();
             cx.notify();
           }
           // Alt+B always asks for the list. Open a folded sidebar in this same
@@ -826,6 +865,19 @@ export default class CommandBar extends View {
         })
         .child(svg(icon).size(14));
     };
+    // The command palette lives on the bar's right edge beside the panels, so
+    // it stays in reach with the sidebar hidden and never crowds the footer.
+    const paletteButton = div().id("cb-palette").size(28).flex_none().mb(4)
+      .flex().items_center().justify_center().rounded(radius())
+      .bg(t.chrome).text_color(t.muted)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip("Command palette")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        run("app.palette");
+      })
+      .child(svg("mods/command-bar/list.svg").size(14));
 
     // The space's tabs, drawn as folder tabs on the bar: the active one takes
     // the terminal's own background (and a full-screen program's colour), with
@@ -1125,6 +1177,7 @@ export default class CommandBar extends View {
           .when(!shown && liveAgents.length > 0, (el) => el.child(this.presenceStrip(t, liveAgents, marks, agentLimit)))
           .when(enabled.includes("files"), (el) => el.child(panelButton("files", "Files", "mods/files/file.svg")))
           .when(enabled.includes("changes"), (el) => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+          .child(paletteButton)
       );
   }
 }

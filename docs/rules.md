@@ -65,6 +65,19 @@ disagree, stop and ask — do not pick one.
   visible or focused. `Alt+F` runs `command-bar.open_sheet`, which opens the sheet without
   Herdr's rounded, shadowed frame so the mod draws the same flat 1 px 7%
   foreground hairline as the sidebar and top bar itself; the sidebar pill and the hidden bar's mark run the same command.
+- **The keys are in reach.** `Ctrl+?`, the keyboard button in the sidebar footer,
+  Keybinds in the right-click menu and Keys under Workspace in the command
+  palette open the workspace's keybinds sheet (`mods/workspace-keys/`). It reads
+  `keys.json` live, shows only this layout's (`layout:workspace` over `global`)
+  and terminal bindings, groups them by task in plain words, and lists the
+  sidebar's, sheet's and dialogs' own keys under their headings. A binding
+  `catalog.js` does not name still appears under Also bound, so nothing bound is
+  hidden. The palette's entry comes from `command-bar/mod.json`'s `palette`;
+  Herdr's built-in App → Keys entry is dropped from `frame/palette/main.js` by
+  the command bar on every load (Herdr rewrites that frame on start), so the
+  palette's only Keys entry is this one. The command palette button sits on the
+  command bar beside Files and Changes, and the footer carries the keys and
+  settings controls.
 
 ## One list, two views
 
@@ -294,6 +307,7 @@ disagree, stop and ask — do not pick one.
 | Hover-to-focus and pane header | `mods/glass-pane/main.js` |
 | Settings and look | `settings.json`, the layout's look fields, `themes/` |
 | Bindings | `keys.json`, `docs/bindings.md` |
+| The workspace keybinds sheet | `mods/workspace-keys/` (`catalog.js` names the groups and rows) |
 | Shared state | `spaces.pinned`, `workspace.state` (`git`, `trees`, `spacePins`, `order`), `worktree.removing`, `worktree.removalFailed`, `space.closing`, `sidebar.width` |
 
 Verify a change with:
@@ -305,8 +319,10 @@ herdr-app check mods/sidebar-top
 herdr-app check mods/command-bar
 herdr-app check mods/glass-pane
 herdr-app check mods/worktrees
+herdr-app check mods/workspace-keys
 ```
 
 The tests named `engine`, `search`, `names`, `count`, `pins`, `pinned`, `reorder`, `removed`,
-`pending`, `sessions`, `split`, `children`, `worktree`, `stale-worktree` and `presence`
-guard these rules. If a rule has no test, add one before changing the behaviour.
+`pending`, `sessions`, `split`, `children`, `worktree`, `stale-worktree`, `presence`,
+`bindings` and `keybinds` guard these rules. If a rule has no test, add one before
+changing the behaviour.
