@@ -39,7 +39,7 @@ export const AGENT_RUN = {
 };
 
 export function emptyDoc() {
-  return { v: 1, threads: [], open: null };
+  return { v: 1, threads: [], open: null, hidden: [] };
 }
 
 const strings = (value) =>
@@ -68,27 +68,49 @@ export function programSnapshot(program) {
   };
 }
 
-// A thread is an agent session, not a plain shell or editor terminal. A stale
-// `app` on a shell (the agent exited, leaving the shell) is not a live agent.
+// A thread is an agent session, not a shell, editor or build runner. A stale
+// `app` left on another program is not a live agent either.
 export function isAgentThread(row) {
   if (!row) return false;
   const program = row.program ?? null;
   if (program?.shell) return Boolean(row.status);
-  return Boolean(row.agent || program?.agent || row.status || row.app);
+  return Boolean(program?.agent || row.status);
 }
 
 // The session id an agent reports (OSC 7501/7577 records), so a reopened
 // thread can resume the same conversation instead of starting a new one.
+function fieldString(term, names) {
+  for (const source of [term, term?.report]) {
+    if (!source || typeof source !== "object") continue;
+    for (const name of names) {
+      const value = source[name];
+      if (typeof value === "string" && value) return value;
+    }
+  }
+  return null;
+}
+
+const SESSION_FIELDS = [
+  "agent_session_id", "agentSessionId", "session_id", "sessionId", "session",
+  "conversation_id", "conversationId", "thread_id", "threadId",
+];
+
 export function sessionOf(term) {
+  const direct = fieldString(term, SESSION_FIELDS);
+  if (direct) return direct;
   const records = term?.records ?? term?.report?.records;
   if (records && typeof records === "object" && !Array.isArray(records)) {
     const keys = Object.keys(records).filter(Boolean);
     if (keys.length) return keys[0];
   }
-  for (const value of [term?.report?.session, term?.session, term?.session_id, term?.report?.session_id]) {
-    if (typeof value === "string" && value) return value;
-  }
   return null;
+}
+
+// Pi and OMP resume from their transcript path when Herdr reports one.
+export function sessionPathOf(term) {
+  return fieldString(term, [
+    "agent_session_path", "agentSessionPath", "session_path", "sessionPath",
+  ]);
 }
 
 // What the terminal is actually running, without the binary's folder: the
@@ -105,9 +127,46 @@ export function originalArgv(term, program) {
   return [];
 }
 
-// The command that reopens the agent and resumes its session when the agent
-// supports it. Keeps the flags the terminal was started with (--auto, etc.).
-export function launchArgv({ key, program, app, session, original, runs } = {}) {
+// How each agent Herdr supports resumes a session. These follow Herdr's own
+// agent_resume table and the CLIs' resume flags, so reopening a thread lands
+// in the same conversation rather than starting a new one.
+function agentKind(key, command, program, app) {
+  const names = [key, command, program?.key, program?.name, app]
+    .filter((x) => typeof x === "string" && x)
+    .map((x) => x.toLowerCase());
+  for (const name of names) {
+    if (name === "claude" || name === "claude-code" || name === "claude code") return "claude";
+    if (name === "codex") return "codex";
+    if (name === "opencode") return "opencode";
+    if (name === "copilot" || name === "github-copilot" || name === "github copilot") return "copilot";
+    if (name === "cursor" || name === "cursor-agent" || name === "agent") return "cursor";
+    if (name === "agy" || name === "antigravity" || name === "antigravity-cli" || name === "antigravity_cli") return "antigravity";
+    if (name === "kimi" || name === "kimi-code" || name === "kimicodecli") return "kimi";
+    if (name === "kiro" || name === "kiro-cli") return "kiro";
+    if (name === "qoder" || name === "qodercli") return "qodercli";
+    if (name === "pi") return "pi";
+    if (name === "omp" || name === "oh-my-pi" || name === "oh my pi") return "omp";
+    if (name === "hermes") return "hermes";
+    if (name === "grok" || name === "grok-build") return "grok";
+    if (name === "mastracode" || name === "mastra code") return "mastracode";
+    if (name === "devin") return "devin";
+    if (name === "droid") return "droid";
+    if (name === "qwen" || name === "qwen-code") return "qwen";
+    if (name === "kilo" || name === "kilo-code") return "kilo";
+    if (name === "letta" || name === "letta-code") return "letta";
+    if (name === "gemini") return "gemini";
+    if (name === "crush") return "crush";
+    if (name === "amp") return "amp";
+    if (name === "prime-agent" || name === "prime agent") return "prime-agent";
+    if (name === "pig") return "pig";
+    if (name === "dsh-tui") return "dsh-tui";
+  }
+  return String(key ?? program?.key ?? command ?? "").toLowerCase();
+}
+
+// The command that reopens the agent and resumes its session. Keeps the flags
+// the terminal was started with (--auto, --no-daemon, etc.).
+export function launchArgv({ key, program, app, session, path, original, runs } = {}) {
   const k = String(key ?? program?.key ?? "").toLowerCase();
   let base = strings(original);
   if (!base.length) {
@@ -118,21 +177,81 @@ export function launchArgv({ key, program, app, session, original, runs } = {}) 
   if (!base.length && program?.name) base = [String(program.name)];
   if (!base.length) return [];
   base[0] = baseName(base[0]) || base[0];
-  const cmd = base[0].toLowerCase();
+  const kind = agentKind(k, base[0], program, app);
+  const command = base[0];
   const flags = base.slice(1);
-  const has = (pattern) => flags.some((arg) => pattern.test(arg));
-  if (session) {
-    if (k === "opencode" || cmd === "opencode") {
-      if (!has(/^(--session|-s|--continue|-c)$/)) base.push("--session", session);
-    } else if (k === "claude" || cmd === "claude") {
-      if (!has(/^(--resume|-r|--continue|-c)$/)) base.push("--resume", session);
-    } else if (k === "pi" || cmd === "pi") {
-      if (!has(/^(--session|--session-id|--resume|-r|--continue|-c)$/)) base.push("--session", session);
-    } else if (k === "codex" || cmd === "codex") {
-      if (!flags.includes("resume")) base.push("resume", session);
+  const has = (...names) => flags.some((arg) =>
+    names.some((name) => arg === name || arg.startsWith(`${name}=`)));
+  const addFlag = (extra) => [...base, ...extra];
+  const trail = (args) => [command, ...flags, ...args];
+  const resume = session || path;
+  if (!resume && !session) return base;
+
+  switch (kind) {
+    case "opencode":
+      if (!session || has("--session", "-s", "--continue", "-c")) return base;
+      return trail(["--session", session]);
+    case "claude":
+      if (!session || has("--resume", "-r", "--continue", "-c")) return base;
+      return trail(["--resume", session]);
+    case "pi":
+      if (!(path || session) || has("--session", "--session-id", "--resume", "-r", "--continue", "-c")) return base;
+      return trail(["--session", path || session]);
+    case "omp":
+      if (!(path || session) || has("--resume", "-r")) return base;
+      return trail([`--resume=${path || session}`]);
+    case "codex":
+      if (!session || flags.includes("resume")) return base;
+      return trail(["resume", session]);
+    case "copilot":
+      if (!session || has("--resume", "-r")) return base;
+      return trail([`--resume=${session}`]);
+    case "devin":
+    case "droid":
+    case "hermes":
+    case "qodercli":
+    case "qwen":
+    case "grok":
+    case "gemini":
+    case "prime-agent":
+      if (!session || has("--resume", "--continue", "-c")) return base;
+      return trail(["--resume", session]);
+    case "kimi":
+    case "kilo":
+    case "crush":
+      if (!session || has("--session", "-S", "--continue", "-c")) return base;
+      return trail(["--session", session]);
+    case "mastracode":
+      if (!session || has("--thread")) return base;
+      return trail(["--thread", session]);
+    case "kiro":
+      if (!session || has("--resume-id", "--resume", "-r")) return base;
+      return trail(["--resume-id", session]);
+    case "cursor":
+      if (!session || has("--resume", "--continue")) return base;
+      return ["cursor-agent", ...flags, "--resume", session];
+    case "antigravity":
+      if (!session || has("--conversation", "-r")) return base;
+      return trail(["--conversation", session]);
+    case "amp":
+      if (!session || flags.includes("threads") || has("--continue")) return base;
+      return trail(["threads", "continue", session]);
+    case "letta": {
+      if (!session || has("--conversation")) return base;
+      if (session.startsWith("default:")) {
+        const agentId = session.slice("default:".length);
+        if (!agentId) return base;
+        return trail(["--conversation", "default", "--agent", agentId]);
+      }
+      return trail(["--conversation", session]);
     }
+    case "pig":
+    case "dsh-tui":
+      if (!session || has("--session", "--resume", "-r")) return base;
+      return trail(["--session", session]);
+    default:
+      return addFlag([]);
   }
-  return base;
 }
 
 export function shellQuote(arg) {
@@ -162,8 +281,41 @@ export function parseDoc(raw) {
     ids.add(id);
     out.threads.push({ ...rec, id });
   }
+  for (const entry of Array.isArray(doc.hidden) ? doc.hidden : []) {
+    if (!entry || typeof entry !== "object") continue;
+    const session = typeof entry.session === "string" && entry.session ? entry.session : null;
+    const address = typeof entry.address === "string" && entry.address ? entry.address : null;
+    if (!session && !address) continue;
+    out.hidden.push({ session, address, at: Number(entry.at) || 0 });
+  }
+  out.hidden = out.hidden.slice(-MAX_THREADS);
   if (typeof doc.open === "string" && ids.has(doc.open)) out.open = doc.open;
   return out;
+}
+
+function isHidden(hidden, session, address) {
+  if (session) return hidden.some((entry) => entry.session === session);
+  if (!address) return false;
+  return hidden.some((entry) => entry.address === address);
+}
+
+// Remove a thread from the list for good: hide the saved record and any live
+// terminal still carrying this session (or, for a plain shell card, this
+// address). A later agent with a new session in the same terminal shows again.
+export function removeThread(doc, { session, address } = {}, now = Date.now()) {
+  const base = doc && typeof doc === "object" ? doc : emptyDoc();
+  const hidden = (Array.isArray(base.hidden) ? base.hidden : []).map((entry) => ({ ...entry }));
+  const sid = typeof session === "string" && session ? session : null;
+  const addr = typeof address === "string" && address ? address : null;
+  if (!sid && !addr) return base;
+  const exists = hidden.some((entry) =>
+    sid ? entry.session === sid : (!entry.session && entry.address === addr));
+  if (!exists) hidden.push({ session: sid, address: addr, at: now });
+  const trimmed = hidden.slice(-MAX_THREADS);
+  const threads = (Array.isArray(base.threads) ? base.threads : [])
+    .filter((rec) => !isHidden(trimmed, rec.session ?? null, rec.address ?? null));
+  const open = threads.some((rec) => rec.id === base.open) ? base.open : null;
+  return { ...base, v: 1, hidden: trimmed, threads, open: open ?? null };
 }
 
 const sameFolder = (a, b) => {
@@ -197,13 +349,14 @@ function updateFromRow(rec, row, now) {
   const wasAddress = rec.address ?? null;
   const reopening = Boolean(rec.openingAt);
   const snapshot = () => JSON.stringify([
-    rec.address, rec.session, rec.title, rec.spaceId, rec.tabId, rec.spaceName,
+    rec.address, rec.session, rec.sessionPath, rec.title, rec.spaceId, rec.tabId, rec.spaceName,
     rec.spaceFolder, rec.cwd, rec.branch, rec.machine, rec.programKey, rec.app,
     rec.argv, rec.when, rec.pinned,
   ]);
   const before = snapshot();
   rec.address = row.address ?? rec.address ?? null;
   if (row.session) rec.session = row.session;
+  if (row.sessionPath) rec.sessionPath = row.sessionPath;
   const incoming = typeof row.title === "string" ? row.title.trim() : "";
   if (incoming && !genericTitle(incoming, row.program, row.app)) {
     rec.title = incoming;
@@ -274,9 +427,12 @@ function trimThreads(threads, keep, now) {
 // terminal is gone (or now only holds a recovered shell). One row per thread.
 export function syncThreads(doc, liveRows, now = Date.now()) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
+  const hidden = Array.isArray(base.hidden) ? base.hidden : [];
   const threads = (Array.isArray(base.threads) ? base.threads : [])
     .map((rec) => ({ ...rec }))
-    .filter((rec) => !(rec.program?.shell && !rec.session && (!rec.programKey || rec.programKey === "shell")));
+    .filter((rec) => !(rec.program?.shell && !rec.session && (!rec.programKey || rec.programKey === "shell")))
+    .filter((rec) => rec.program?.agent || rec.session || Boolean(AGENT_RUN[String(rec.programKey ?? "").toLowerCase()]))
+    .filter((rec) => !isHidden(hidden, rec.session ?? null, rec.address ?? null));
   const rows = Array.isArray(liveRows) ? liveRows : [];
   const claimed = new Set();
   const suppressed = new Set();
@@ -318,6 +474,10 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
 
   for (const row of rows) {
     if (!row.agent) continue;
+    if (isHidden(hidden, row.session ?? null, row.address ?? null)) {
+      row.hidden = true;
+      continue;
+    }
     let rec = findRecord(row);
     if (!rec) {
       rec = {
@@ -329,6 +489,7 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
         program: programSnapshot(row.program),
         argv: strings(row.argv),
         session: row.session ?? null,
+        sessionPath: row.sessionPath ?? null,
         address: row.address ?? null,
         spaceId: row.spaceId ?? null,
         tabId: row.tabId ?? null,
@@ -382,7 +543,9 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
 
   const out = [];
   for (const row of rows) {
+    if (!row.agent) continue;
     if (suppressed.has(row.id)) continue;
+    if (row.hidden || isHidden(hidden, row.session ?? null, row.address ?? null)) continue;
     out.push(row);
   }
   out.push(...dormant);
@@ -402,16 +565,20 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
   const keep = new Set([...claimed, base.open].filter(Boolean));
   const kept = trimThreads(threads, keep, now);
   const open = kept.some((rec) => rec.id === base.open) ? base.open : null;
-  return { doc: { v: 1, threads: kept, open }, rows: out };
+  return { doc: { v: 1, threads: kept, open, hidden: hidden.slice(-MAX_THREADS) }, rows: out };
 }
 
 // The focused live agent is the open thread, as T3 Code's active thread. A
-// focused shell leaves the last open agent in place.
+// focused shell clears it, unless that shell is the recovered slot of the open
+// thread itself; nothing opens in the background when a shell is focused.
 export function noteOpen(doc, focusedTerminal, rows) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
   if (!focusedTerminal) return base;
   const row = (Array.isArray(rows) ? rows : []).find((r) =>
     !r.dormant && r.address === focusedTerminal && r.agent);
-  if (!row?.tid || base.open === row.tid) return base;
-  return { ...base, open: row.tid };
+  if (row?.tid) return base.open === row.tid ? base : { ...base, open: row.tid };
+  if (!base.open) return base;
+  const slot = (Array.isArray(rows) ? rows : []).find((r) =>
+    r.dormant && r.shellAt && r.tid === base.open && r.address === focusedTerminal);
+  return slot ? base : { ...base, open: null };
 }

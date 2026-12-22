@@ -24,6 +24,10 @@ import {
   settings,
   knownAgents,
   hc,
+  props,
+  openOverlay,
+  closeOverlay,
+  setShared,
 } from "herdr";
 import { native, radius } from "./native.js";
 import {
@@ -32,7 +36,9 @@ import {
   parseDoc,
   syncThreads,
   noteOpen,
+  removeThread,
   sessionOf,
+  sessionPathOf,
   originalArgv,
   launchArgv,
   commandString,
@@ -149,10 +155,8 @@ function threadTitle(term, pane, tab, program, app, status) {
   return "Shell";
 }
 
-function placeOf(machine, cwd, branch) {
-  return machine
-    ? `${machine} · ${base(cwd) || branch || "local"}`
-    : (base(cwd) || branch || "local");
+function placeOf(machine) {
+  return machine || "This computer";
 }
 
 function collectThreads(runs) {
@@ -199,9 +203,10 @@ function collectThreads(runs) {
       || (typeof labels.where === "string" ? labels.where.split(" / ")[0] : null)
       || base(space?.folder)
       || "Herdr";
-    const place = placeOf(machine, cwd, branch);
+    const place = placeOf(machine);
     const derivesStatus = status === "working" || status === "blocked" || status === "done" || status === "idle";
     const session = sessionOf(term);
+    const sessionPath = sessionPathOf(term);
     const programSnap = program ?? null;
     const agent = isAgentThread({
       program: programSnap,
@@ -214,6 +219,7 @@ function collectThreads(runs) {
         program: programSnap,
         app,
         session,
+        path: sessionPath,
         original: originalArgv(term, programSnap),
         runs,
       })
@@ -241,6 +247,7 @@ function collectThreads(runs) {
       pinned: Boolean(term.pinned),
       agent,
       session,
+      sessionPath,
       argv,
     });
   }
@@ -250,12 +257,18 @@ function collectThreads(runs) {
 
 export default class Threads extends View {
   init(_props, cx) {
+    this.menu = props()?.menu ?? null;
+    this.handle = cx.focus_handle();
+    if (this.menu) {
+      this.menuAt = 0;
+      this.handle?.focus();
+      return;
+    }
     this.threads = [];
     this.sel = -1;
     this.scrollTop = 0;
     this.viewH = 0;
     this.contentH = 0;
-    this.handle = cx.focus_handle();
     this.kbd = false;
     this.kbdSeen = false;
     this.blurred = false;
@@ -264,6 +277,7 @@ export default class Threads extends View {
     this.runs = {};
     this.restored = false;
     this.docJson = "";
+    this.actionAt = shared("threads.action")?.at ?? 0;
     let raw = null;
     if (!checking()) {
       try { raw = localStorage.getItem(STORE_KEY); } catch { raw = null; }
@@ -308,6 +322,97 @@ export default class Threads extends View {
     try { localStorage.setItem(STORE_KEY, json); } catch {}
   }
 
+  openThreadMenu(th) {
+    openOverlay({
+      mod: "threads",
+      kind: "popup",
+      width: 190,
+      frame: "none",
+      props: {
+        menu: {
+          tid: th?.tid ?? th?.id ?? null,
+          session: th?.session ?? null,
+          address: th?.address ?? null,
+          title: th?.title ?? "",
+        },
+      },
+    });
+  }
+
+  nextAction() {
+    const action = shared("threads.action");
+    if (!action || typeof action !== "object") return null;
+    const at = Number(action.at) || 0;
+    if (!at || at === this.actionAt) return null;
+    this.actionAt = at;
+    return action;
+  }
+
+  menuView(t, cx) {
+    const menu = this.menu ?? {};
+    const close = () => closeOverlay(props()?.overlay);
+    const trigger = (kind) => {
+      const at = Date.now();
+      setShared("threads.action", {
+        kind,
+        tid: menu.tid ?? null,
+        session: menu.session ?? null,
+        address: menu.address ?? null,
+        at,
+      });
+      close();
+    };
+    const items = [
+      { id: "tm-open", icon: "terminal", label: "Open", act: () => trigger("open") },
+      { sep: true },
+      { id: "tm-remove", icon: "minus", label: "Remove", act: () => trigger("remove") },
+    ];
+    const pick = items.filter((it) => !it.sep);
+    const at = Math.min(this.menuAt ?? 0, pick.length - 1);
+    const handle = this.handle;
+    const row = (it, i) => {
+      const sel = i === at;
+      return h_flex()
+        .id(it.id)
+        .h(32)
+        .flex_none()
+        .px(8)
+        .gap(10)
+        .items_center()
+        .rounded(radius())
+        .text_color(sel ? t.foreground : t.muted)
+        .when(sel, (el) => el.bg(wash(t.foreground, "0b")))
+        .hover((x) => x.bg(wash(t.foreground, "0b")).text_color(t.foreground))
+        .cursor_pointer()
+        .on_click(it.act)
+        .child(svg(`mods/icons/${it.icon}.svg`).size(14).flex_none())
+        .child(div().flex_1().min_w(0).truncate().text_size(13).child(it.label));
+    };
+    let seen = -1;
+    return v_flex().id("thread-menu").w_full().p(6).gap(1).bg(t.popover)
+      .border(1).border_color(t.border).rounded(radius()).overflow_hidden().text_size(13)
+      .when(Boolean(handle), (el) => el.track_focus(handle).on_key_down((e, cx) => {
+        if (e.key === "escape" || e.key === "q") {
+          close();
+          cx.stop_propagation();
+        } else if (e.key === "down") {
+          this.menuAt = (at + 1) % pick.length;
+          handle?.focus();
+          cx.notify();
+          cx.stop_propagation();
+        } else if (e.key === "up") {
+          this.menuAt = (at - 1 + pick.length) % pick.length;
+          handle?.focus();
+          cx.notify();
+          cx.stop_propagation();
+        } else if (e.key === "enter") {
+          pick[at]?.act();
+          cx.stop_propagation();
+        }
+      }))
+      .children(items.map((it) => (it.sep ? div().h(1).mx(4).my(3).bg(wash(t.foreground, "09")) : row(it, ++seen))));
+  }
+
   setOpen(tid) {
     if (!tid || this.doc.open === tid) return;
     this.doc = { ...this.doc, open: tid };
@@ -324,10 +429,10 @@ export default class Threads extends View {
     for (const row of result.rows) {
       if (row.dormant) {
         row.monogram = initials(row.spaceName);
-        row.place = placeOf(row.machine, row.cwd, row.branch);
+        row.place = placeOf(row.machine);
       } else {
         if (row.monogram == null) row.monogram = initials(row.spaceName);
-        if (row.place == null) row.place = placeOf(row.machine, row.cwd, row.branch);
+        row.place = placeOf(row.machine);
       }
     }
     this.threads = result.rows;
@@ -342,6 +447,7 @@ export default class Threads extends View {
       program: rec.program,
       app: rec.app,
       session: rec.session,
+      path: rec.sessionPath,
       original: rec.argv,
       runs: this.runs,
     });
@@ -600,11 +706,16 @@ export default class Threads extends View {
         .when(!th.focused && !focusedRow, (el) => el.hover((x) => x.bg(wash(t.foreground, "07"))))
         .tooltip(tip)
         .on_click(() => this.focusThread(th))
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          this.openThreadMenu(th);
+        })
         .child(h_flex().h(18).flex_none().items_center().gap(7)
           .child(div().size(18).flex_none().rounded(radius()).bg(wash(color, "24"))
             .flex().items_center().justify_center()
             .child(div().text_size(8.5).font_semibold().text_color(color).child(th.monogram)))
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(th.spaceName))
+          .when(Boolean(mark), (el) => el.child(mark))
           .child(div().flex_none().text_size(11).text_color(t.dim).child(age(th.when))))
         .child(div().h(20).flex_none().flex().items_center()
           .child(div().flex_1().min_w(0).truncate().text_size(13).font_medium()
@@ -612,14 +723,26 @@ export default class Threads extends View {
         .child(h_flex().h(16).flex_none().items_center().gap(5)
           .child(svg("mods/threads/laptop.svg").size(11.5).flex_none().text_color(wash(t.muted, "cc")))
           .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(wash(t.muted, "cc")).child(th.place))
-          .when(Boolean(prog), (el) => el.child(prog))
-          .when(Boolean(mark), (el) => el.child(mark))
-          .child(svg("mods/icons/square.svg").size(11).flex_none().text_color(wash(t.muted, "cc")))));
+          .when(Boolean(prog), (el) => el.child(prog))));
   }
 
   render(cx) {
     const t = native(theme());
+    if (this.menu) return this.menuView(t, cx);
+    const action = this.nextAction();
+    if (action?.kind === "remove") {
+      this.doc = removeThread(this.doc, { session: action.session, address: action.address }, Number(action.at) || Date.now());
+      this.docJson = "";
+      this.persist();
+    }
     const rows = this.sync();
+    if (action?.kind === "open") {
+      const row = rows.find((r) =>
+        (action.tid && r.tid === action.tid)
+        || (action.session && r.session === action.session)
+        || (action.address && r.address === action.address));
+      if (row) this.focusThread(row);
+    }
     if (this.sel < 0 || this.sel >= rows.length) {
       const focusedAt = rows.findIndex((r) => r.focused);
       const openAt = rows.findIndex((r) => r.tid === this.doc.open);

@@ -88,12 +88,21 @@ check("a second frame updates the same saved thread instead of duplicating",
       && second.rows[0].tid === first.doc.threads[0].id;
   })());
 
-check("the open thread is the focused live agent, not a focused shell",
+check("the open thread is the focused live agent; focusing a shell clears it",
   (() => {
     const first = store.syncThreads(store.emptyDoc(), [agentRow({ focused: false }), shellRow({ address: "t2dc", id: "t2dc" })], 2000);
     const opened = store.noteOpen(first.doc, "t2jm", first.rows);
     const shellFocus = store.noteOpen(opened, "t2dc", first.rows);
-    return opened.open === first.doc.threads[0].id && shellFocus.open === opened.open;
+    return opened.open === first.doc.threads[0].id && shellFocus.open === null;
+  })());
+
+check("a recovered shell in the open thread's own slot keeps it open for restore",
+  (() => {
+    const first = store.syncThreads(store.emptyDoc(), [agentRow()], 2000);
+    const opened = store.noteOpen(first.doc, "t2jm", first.rows);
+    const recovered = store.syncThreads(opened, [shellRow()], 4000);
+    const after = store.noteOpen(recovered.doc, "t2jm", recovered.rows);
+    return after.open === opened.open;
   })());
 
 check("saved thread stays in the list when its terminal is gone",
@@ -118,14 +127,14 @@ check("a recovered shell holds the saved thread's slot without a duplicate card"
       && rows[0].program.key === "opencode";
   })());
 
-check("other live shells still show alongside saved threads",
+check("plain live shells never show in the thread list",
   (() => {
     const first = store.syncThreads(store.emptyDoc(), [agentRow()], 2000);
     const other = shellRow({ id: "t2dd", address: "t2dd", spaceId: "sp2", spaceName: "cliamp", title: "Shell" });
     const { rows } = store.syncThreads(first.doc, [shellRow(), other], 4000);
-    return rows.length === 2
-      && rows.some((r) => r.dormant)
-      && rows.some((r) => !r.dormant && r.address === "t2dd");
+    return rows.length === 1
+      && rows[0].dormant
+      && rows.every((r) => r.dormant || r.agent);
   })());
 
 check("a reopened agent binds back to the saved thread by session",
@@ -166,23 +175,59 @@ check("documents survive a JSON round trip and reject garbage",
       && broken.threads.length === 0 && broken.open === null;
   })());
 
-check("launch commands resume the reported session without dropping flags",
+check("every agent Herdr supports resumes its own session",
   (() => {
-    const opencode = store.launchArgv({
-      key: "opencode", session: "ses_abc", original: ["/usr/lib/opencode/opencode", "--auto"],
+    const forms = [
+      ["claude", ["claude", "--verbose"], "claude --verbose --resume sid"],
+      ["codex", ["codex", "--no-daemon"], "codex --no-daemon resume sid"],
+      ["pi", ["pi"], "pi --session /tmp/pi-session.jsonl"],
+      ["opencode", ["opencode", "--auto"], "opencode --auto --session sid"],
+      ["cursor", ["agent"], "cursor-agent --resume sid"],
+      ["copilot", ["copilot"], "copilot --resume=sid"],
+      ["devin", ["devin"], "devin --resume sid"],
+      ["droid", ["droid"], "droid --resume sid"],
+      ["kimi", ["kimi", "--yolo"], "kimi --yolo --session sid"],
+      ["mastracode", ["mastracode"], "mastracode --thread sid"],
+      ["omp", ["omp"], "omp --resume=sid"],
+      ["hermes", ["hermes"], "hermes --resume sid"],
+      ["qoder", ["qodercli"], "qodercli --resume sid"],
+      ["qwen", ["qwen"], "qwen --resume sid"],
+      ["kilo", ["kilo"], "kilo --session sid"],
+      ["antigravity", ["agy"], "agy --conversation sid"],
+      ["grok", ["grok"], "grok --resume sid"],
+      ["letta", ["letta"], "letta --conversation sid"],
+      ["letta", ["letta"], "letta --conversation default --agent agent-7"],
+      ["kiro", ["kiro-cli"], "kiro-cli --resume-id sid"],
+      ["gemini", ["gemini"], "gemini --resume sid"],
+      ["amp", ["amp"], "amp threads continue sid"],
+      ["crush", ["crush"], "crush --session sid"],
+      ["prime-agent", ["prime-agent"], "prime-agent --resume sid"],
+    ];
+    return forms.every(([key, original, want]) => {
+      const session = want.startsWith("letta --conversation default") ? "default:agent-7" : "sid";
+      const path = key === "pi" ? "/tmp/pi-session.jsonl" : null;
+      const got = store.launchArgv({ key, session, path, original });
+      return got.join(" ") === want;
     });
-    const claude = store.launchArgv({ key: "claude", session: "abc-123", original: ["claude", "--verbose"] });
-    const again = store.launchArgv({ key: "opencode", session: "ses_abc", original: opencode });
-    return opencode.join(" ") === "opencode --auto --session ses_abc"
-      && claude.join(" ") === "claude --verbose --resume abc-123"
-      && again.join(" ") === opencode.join(" ");
   })());
 
-check("the session id is read from the terminal's records",
+check("resumed launch commands are not duplicated when saved again",
+  (() => {
+    const opencode = store.launchArgv({ key: "opencode", session: "ses_abc", original: ["opencode", "--auto"] });
+    const again = store.launchArgv({ key: "opencode", session: "ses_abc", original: opencode });
+    const codex = store.launchArgv({ key: "codex", session: "sid", original: ["codex", "--no-daemon"] });
+    const codexAgain = store.launchArgv({ key: "codex", session: "sid", original: codex });
+    return again.join(" ") === opencode.join(" ") && codexAgain.join(" ") === codex.join(" ");
+  })());
+
+check("the session id is read from records and report fields",
   (() => {
     const sid = store.sessionOf({ records: { ses_xyz: { app: "opencode", state: "working" } } });
+    const reported = store.sessionOf({ report: { agent_session_id: "u-1" } });
+    const path = store.sessionPathOf({ report: { agent_session_path: "/tmp/p.jsonl" } });
     const none = store.sessionOf({ records: {}, argv: ["/bin/bash"] });
-    return sid === "ses_xyz" && none === null;
+    return sid === "ses_xyz" && reported === "u-1"
+      && path === "/tmp/p.jsonl" && none === null;
   })());
 
 check("original argv prefers the agent command over its shell",
@@ -204,11 +249,28 @@ check("shell commands quote paths and arguments",
     return out === "opencode --session ses_abc '/home/taha/My Projects/app'";
   })());
 
-check("only agent rows are saved, not plain shells or stale app labels",
+check("only agent rows are saved or shown, not shells or build runners with a stale app label",
   (() => {
-    const stale = shellRow({ id: "t2dc", address: "t2dc", app: "opencode" });
-    const { doc, rows } = store.syncThreads(store.emptyDoc(), [shellRow(), stale], 2000);
-    return doc.threads.length === 0 && rows.length === 2 && rows.every((r) => !r.dormant);
+    const staleShell = shellRow({ id: "t2dc", address: "t2dc", app: "opencode" });
+    const staleMake = agentRow({
+      id: "t2k0", address: "t2k0", session: null, status: null, app: "opencode", agent: false,
+      program: { key: "make", name: "Make", icon: "icons/make.svg", shell: false, agent: false },
+      argv: ["make", "run"],
+    });
+    const { doc, rows } = store.syncThreads(store.emptyDoc(), [shellRow(), staleShell, staleMake], 2000);
+    return doc.threads.length === 0 && rows.length === 0;
+  })());
+
+check("a stale saved non-agent record is pruned from the store",
+  (() => {
+    const first = store.syncThreads(store.emptyDoc(), [agentRow()], 2000);
+    first.doc.threads.push({
+      id: "a:t2k0", address: "t2k0", title: "OpenCode", programKey: "make", app: "opencode",
+      program: { key: "make", name: "Make", shell: false, agent: false }, argv: ["make", "run"], when: 1000,
+    });
+    const { doc, rows } = store.syncThreads(first.doc, [agentRow()], 3000);
+    return doc.threads.length === 1 && doc.threads[0].programKey === "opencode"
+      && rows.length === 1 && rows[0].program.key === "opencode";
   })());
 
 check("a reopened thread keeps its saved title over a generic program title",
@@ -294,6 +356,49 @@ check("reopening in the same recovered shell also keeps its slot",
     return reopened.rows.map((r) => r.session).join(",") === "ses_2,ses_1"
       && reopened.rows.find((r) => r.session === "ses_1").when === 1000
       && !reopened.doc.threads.find((t) => t.session === "ses_1").openingAt;
+  })());
+
+check("removing a thread hides its saved record and live terminal",
+  (() => {
+    const first = store.syncThreads(store.emptyDoc(), [agentRow()], 2000);
+    const opened = { ...first.doc, open: first.doc.threads[0].id };
+    const removed = store.removeThread(opened, { session: "ses_abc", address: "t2jm" }, 3000);
+    const live = store.syncThreads(removed, [agentRow()], 4000);
+    const shell = store.syncThreads(removed, [shellRow()], 4000);
+    return removed.threads.length === 0
+      && removed.hidden.length === 1
+      && removed.open === null
+      && live.rows.length === 0
+      && live.doc.threads.length === 0
+      && shell.rows.length === 0;
+  })());
+
+check("a removed session stays hidden but a new session in the same terminal shows",
+  (() => {
+    const first = store.syncThreads(store.emptyDoc(), [agentRow()], 2000);
+    const removed = store.removeThread(first.doc, { session: "ses_abc", address: "t2jm" }, 3000);
+    const fresh = store.syncThreads(
+      removed,
+      [agentRow({ id: "t9", address: "t9", session: "ses_new", title: "New work", when: 5000 })],
+      6000,
+    );
+    return fresh.rows.length === 1
+      && fresh.rows[0].session === "ses_new"
+      && fresh.doc.threads.length === 1
+      && fresh.rows[0].title === "New work";
+  })());
+
+check("removing a shell card hides its terminal without hiding a future agent there",
+  (() => {
+    const removed = store.removeThread(store.emptyDoc(), { session: null, address: "t2jm" }, 3000);
+    const shell = store.syncThreads(removed, [shellRow()], 4000);
+    const agent = store.syncThreads(removed, [agentRow()], 4000);
+    const round = store.parseDoc(JSON.stringify(removed));
+    return shell.rows.length === 0
+      && agent.rows.length === 1
+      && agent.rows[0].session === "ses_abc"
+      && round.hidden.length === 1
+      && round.hidden[0].address === "t2jm";
   })());
 
 console.log(failures ? `\n${failures} threads check(s) failed` : "all threads checks passed");
