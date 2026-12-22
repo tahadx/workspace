@@ -55,22 +55,36 @@ const HEADER_H = 38;
 const PAD_TOP = 2;
 const PAD_BOTTOM = 6;
 
-// The same activity readout the Spaces header carries: blocked first, then
-// working, done, and finally all clear.
+// Every state that is present, not just the loudest one: blocked, working,
+// done and idle each keep their own mark and count. The marks are the rows'
+// own language, so a finished or idle thread never disappears behind a
+// spinner.
 function activityReadout(t) {
-  const all = agents();
+  const all = Array.isArray(agents()) ? agents() : [];
   const blocked = all.filter((a) => a.status === "blocked").length;
   const working = all.filter((a) => a.status === "working").length;
   const done = all.filter((a) => a.status === "done").length;
-  if (blocked) return div().h(20).px(7).flex_none().flex().items_center().gap(6).rounded(radius())
-    .bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked)
-    .child(`!  ${blocked} need${blocked === 1 ? "s" : ""} you`);
-  if (working) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.working)
-    .child(svg("mods/icons/spinner.svg").id("spin-threads-activity").size(11).spin(900)).child(String(working));
-  if (done) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.done)
-    .child(div().size(6).rounded(radius()).bg(t.done)).child(String(done));
-  return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
+  const idle = all.filter((a) => a.status === "idle").length;
+  if (!blocked && !working && !done && !idle) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
     .child(svg("mods/icons/circle-check.svg").size(11)).child("All clear");
+  const chip = (key, tone, mark, count, tip) => h_flex().id(`threads-activity-${key}`)
+    .flex_none().gap(3).items_center().text_size(10).font_medium().text_color(tone).tooltip(tip)
+    .child(mark)
+    .child(String(count));
+  return h_flex().flex_none().gap(7).items_center()
+    .when(blocked > 0, (el) => el.child(chip("blocked", t.blocked,
+      div().size(14).flex_none().rounded(radius()).bg(wash(t.blocked, "26")).text_size(9).font_bold().text_color(t.blocked)
+        .flex().items_center().justify_center().child("!"),
+      blocked, `${blocked} need${blocked === 1 ? "s" : ""} you`)))
+    .when(working > 0, (el) => el.child(chip("working", t.working,
+      svg("mods/icons/spinner.svg").id("spin-threads-activity").size(11).flex_none().spin(900),
+      working, "working")))
+    .when(done > 0, (el) => el.child(chip("done", t.done,
+      div().size(6).flex_none().rounded(radius()).bg(t.done),
+      done, "done")))
+    .when(idle > 0, (el) => el.child(chip("idle", t.idle ?? t.dim,
+      div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim),
+      idle, "idle")));
 }
 const OVERSCAN = 148;
 
@@ -956,7 +970,7 @@ export default class Threads extends View {
       this.searchAt = 0;
       this.searchScroll = 0;
     } else if ((k === "pagedown" || k === "pageup") && pick.length) {
-      const step = Math.max(1, Math.round((this.searchGeom?.height ?? 340) / 36) - 1);
+      const step = Math.max(1, Math.round((this.searchGeom?.height ?? 340) / 56) - 1);
       this.searchAt = Math.max(0, Math.min(pick.length - 1, (this.searchAt ?? 0) + (k === "pagedown" ? step : -step)));
     } else if (k === "down" && pick.length) {
       this.searchAt = ((this.searchAt ?? 0) + 1) % pick.length;
@@ -1008,11 +1022,11 @@ export default class Threads extends View {
     if (pick.length) this.searchAt = Math.max(0, Math.min(this.searchAt ?? 0, pick.length - 1));
     else this.searchAt = 0;
     const sel = pick[this.searchAt] ?? null;
-    const H = { head: 28, thread: 36 };
+    const H = { head: 28, thread: 56 };
     const listRows = result.rows;
     const tops = [];
     let y = 0;
-    listRows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 36; });
+    listRows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 56; });
     const total = y;
     const height = Math.max(36, this.searchListHeight ?? 380);
     const fixed = total > height;
@@ -1024,22 +1038,23 @@ export default class Threads extends View {
       const si = listRows.indexOf(sel);
       if (si >= 0) {
         if (tops[si] < this.searchScroll) this.searchScroll = tops[si];
-        else if (tops[si] + 36 > this.searchScroll + height) this.searchScroll = tops[si] + 36 - height;
+        else if (tops[si] + 56 > this.searchScroll + height) this.searchScroll = tops[si] + 56 - height;
       }
     }
     const at = (el, i) => fixed
-      ? el.absolute().left(0).right(0).top(tops[i] - this.searchScroll).bottom(height - (tops[i] + (H[listRows[i].kind] ?? 36) - this.searchScroll))
+      ? el.absolute().left(0).right(0).top(tops[i] - this.searchScroll).bottom(height - (tops[i] + (H[listRows[i].kind] ?? 56) - this.searchScroll))
       : el;
-    const visible = (i) => !fixed || (tops[i] + (H[listRows[i].kind] ?? 36) > this.searchScroll && tops[i] < this.searchScroll + height);
+    const visible = (i) => !fixed || (tops[i] + (H[listRows[i].kind] ?? 56) > this.searchScroll && tops[i] < this.searchScroll + height);
     const filter = this.searchQuery.trim();
     const terms = result.terms;
 
-    const tally = { blocked: 0, working: 0, done: 0 };
+    const tally = { blocked: 0, working: 0, done: 0, idle: 0 };
     for (const e of entries) {
       const st = e.row?.status;
       if (st === "blocked") tally.blocked++;
       else if (st === "working") tally.working++;
       else if (st === "done") tally.done++;
+      else if (st === "idle") tally.idle++;
     }
     const chip = (word, label, tone, count) => h_flex().id(`ts-chip-${word.replace(/\s+/g, "-")}`)
       .flex_none().gap(4).items_center().cursor_pointer().text_color(tone)
@@ -1053,7 +1068,9 @@ export default class Threads extends View {
       })
       .child(word === "working"
         ? svg("mods/icons/spinner.svg").id("spin-threads-search-working").size(11).flex_none().text_color(tone).spin(900)
-        : div().size(4).flex_none().rounded(radius()).bg(tone))
+        : word === "idle"
+          ? div().size(6).flex_none().rounded(radius()).border(1.5).border_color(tone)
+          : div().size(4).flex_none().rounded(radius()).bg(tone))
       .child(div().text_size(10).font_medium().child(word === "working" ? String(count) : label));
 
     const subtitle = filter
@@ -1110,9 +1127,12 @@ export default class Threads extends View {
       const progName = prog?.name || th.app || "";
       const title = th.title || progName || "Agent";
       const titleColor = on || th.focused || r.hit ? t.foreground : t.muted;
+      // Like the threads sidebar cards: the thread's space name sits above its
+      // session title, never as a badge on the right.
+      const spaceTitle = (worktree ? (entry.branch || entry.placeLabel) : (th.spaceName || entry.placeLabel)) || entry.familyLabel;
       return h_flex()
         .id(`ts-row-${th.tid ?? th.address ?? i}`)
-        .relative().mx(1).pl(10 + (worktree ? 18 : 0)).pr(8).h(36).rounded(radius()).gap(8).items_center()
+        .relative().mx(1).pl(10 + (worktree ? 18 : 0)).pr(8).h(56).rounded(radius()).gap(8).items_center()
         .when(th.focused, (el) => el.bg(t.selected))
         .when(on, (el) => el.bg(wash(t.accent, "14")))
         .when(!th.focused && !on, (el) => el.hover((x) => x.bg(t.hover)))
@@ -1123,13 +1143,12 @@ export default class Threads extends View {
         })
         .when(worktree, (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
         .child(mark)
-        .child(titleLabel(title, titleColor, th.focused || r.hit))
-        .when(worktree && Boolean(entry.branch), (el) => el.child(div().flex_none().max_w(110).h(17).px(5).rounded(radius())
-          .bg(wash(t.foreground, "06")).flex().items_center().gap(4)
-          .child(svg("mods/icons/branch.svg").size(10).flex_none().text_color(t.dim))
-          .child(div().truncate().text_size(9.5).text_color(wash(t.muted, "cc")).child(entry.branch))))
-        .when(!filter && !worktree && Boolean(entry.placeLabel), (el) => el.child(div().flex_none().max_w(100).truncate()
-          .text_size(10).text_color(wash(t.muted, "cc")).child(entry.placeLabel)))
+        .child(v_flex().flex_1().min_w(0).gap(1)
+          .child(h_flex().min_w(0).gap(6).items_center()
+            .child(div().min_w(0).truncate().text_size(10.5)
+              .text_color(on || r.hit ? wash(t.muted, "e6") : wash(t.muted, "cc"))
+              .child(spaceTitle)))
+          .child(titleLabel(title, titleColor, th.focused || r.hit)))
         .when(Boolean(pic || progName), (el) => el.child(h_flex().flex_none().gap(4).items_center()
           .when(Boolean(pic), (x) => x.child(pic))
           .when(Boolean(progName), (x) => x.child(div().max_w(74).truncate().text_size(10).text_color(t.dim).child(progName)))))
@@ -1156,7 +1175,8 @@ export default class Threads extends View {
             .child(div().flex_none().text_size(10).text_color(t.muted).child(subtitle))
             .when(tally.blocked > 0, (el) => el.child(chip("needs you", `${tally.blocked} need${tally.blocked === 1 ? "s" : ""} you`, t.blocked, tally.blocked)))
             .when(tally.working > 0, (el) => el.child(chip("working", "working", t.working ?? t.accent, tally.working)))
-            .when(tally.done > 0, (el) => el.child(chip("done", `${tally.done} done`, t.done, tally.done))))))
+            .when(tally.done > 0, (el) => el.child(chip("done", `${tally.done} done`, t.done, tally.done)))
+            .when(tally.idle > 0, (el) => el.child(chip("idle", `${tally.idle} idle`, t.idle ?? t.dim, tally.idle))))))
       .child(h_flex().h(42).flex_none().px(12).gap(9).items_center().rounded(radius())
         .border(1).border_color(t.border)
         .bg(t.background)

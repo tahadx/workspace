@@ -515,7 +515,7 @@ check("opening a saved thread focuses an already-open matching thread",
     const other = store.matchingLiveRow(rec, [
       { id: "t7", tid: "a:t7", address: "t7", session: null,
         title: "Other work", program: { key: "opencode", name: "OpenCode", agent: true },
-        spaceId: "sp1", cwd: "/repo", agent: true, dormant: false },
+        spaceId: "sp2", cwd: "/other", agent: true, dormant: false },
     ]);
     const differentSession = store.matchingLiveRow({ ...rec, session: "ses_1" }, [
       { id: "t6", tid: "s:ses_2", address: "t6", session: "ses_2", title: "Fix the login bug",
