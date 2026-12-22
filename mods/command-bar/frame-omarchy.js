@@ -139,7 +139,7 @@ export function patchPalette(source) {
   // Flat background, 1px accent-tinted frame, the one radius.
   next = next.replace(
     "      .p(18)\n      .gap(10)\n      .bg(t.popover)",
-    "      .p(18)\n      .gap(10)\n      .bg(t.background)\n      .border_1()\n      .border_color(t.border)\n      .rounded(omarchyRadius())\n      .overflow_hidden()",
+    "      .p(18)\n      .gap(10)\n      .bg(t.background)\n      .border_1()\n      .border_color(t.border)\n      .rounded(omarchyRadius())\n      .overflow_hidden()\n      .h_full()",
   );
   // The root handles typing like the find sheet; the search is a filter div,
   // never a text input, so no caret is drawn.

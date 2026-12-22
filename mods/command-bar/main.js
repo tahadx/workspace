@@ -285,7 +285,7 @@ function toggleKeys() {
 // keys, buttons and palette entries toggle the same overlay.
 function togglePalette() {
   if (shared("palette.open")) { setShared("palette.close", Date.now()); return; }
-  openOverlay({ mod: "frame-palette", kind: "dialog", width: 620, height: 414, frame: "none" });
+  openOverlay({ mod: "frame-palette", kind: "dialog", width: 620, height: 416, frame: "none" });
 }
 
 function toggleSettings(section) {
