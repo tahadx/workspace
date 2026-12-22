@@ -163,6 +163,8 @@ app so a refresh after a Herdr update is one copy.
   live: the shell and T3 Code already follow them, and this window must too.
 - Don't add floating tabs, a second accent, a selected-row border, a second
   font, hardcoded radii or colours, shadows, gradients, or looping motion
-  beyond the working spinner.
+  beyond the working spinner. Every spinner is that one native ring and keeps a
+  stable element identity, so a live update or a sibling appearing never
+  restarts its turn.
 - Don't edit `themes/omarchy.json` or Herdr's shipped mods; Omarchy and Herdr
   rewrite them, and this layout owns its copies.

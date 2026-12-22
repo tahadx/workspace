@@ -107,6 +107,30 @@ function placeName(space) {
   return label || space.name || null;
 }
 
+// A worktree space wears the mark of the space that holds its repo: the top
+// bar says where the work lives, not a branch's own initials. The sticky space
+// records in shared state are the same picture the sidebar and find sheet use.
+function markSpace(space, all = spaces()) {
+  if (!space?.id) return space;
+  const state = shared("workspace.state");
+  const rec = state?.spaces?.[space.id];
+  if (!rec?.isWorktree) return space;
+  const sameRepo = (s) => {
+    if (!s || s.id === space.id) return false;
+    if ((s.machine ?? null) !== (space.machine ?? null)) return false;
+    const r = state?.spaces?.[s.id];
+    if (!r || r.isWorktree) return false;
+    return rec.groupKey ? r.groupKey === rec.groupKey : Boolean(rec.main) && r.main === rec.main;
+  };
+  const kin = (all ?? []).filter(sameRepo);
+  const owner = shared("worktree.owner");
+  const ownerId = owner && Date.now() - (owner.at ?? 0) < 2 * 60_000 ? owner.space : null;
+  const repoName = String(rec.main ?? "").replace(/\/+$/, "").split("/").pop() ?? "";
+  return kin.find((s) => s.id === ownerId)
+    ?? kin.find((s) => String(s.folder ?? "").replace(/\/+$/, "").split("/").pop() === repoName)
+    ?? kin[0] ?? space;
+}
+
 // A place's mark, resolved exactly as the sidebar and the bar's own identity do:
 // a colour-only tile in Color mode, the two-letter tinted tile in Letter mode.
 function spaceFill(space, marks, t) {
@@ -271,6 +295,15 @@ let keysOverlay = null;
 let paletteOverlay = null;
 let settingsOverlay = null;
 
+// The Threads page is the sidebar's other page, so its search pill and Alt+F
+// open the threads sheet; the Spaces page (and a hidden sidebar) keep the
+// spaces/worktrees sheet.
+function showingThreads() {
+  const side = find(layout(), "sidebar");
+  const body = find(layout(), "sidebar-body");
+  return Boolean(side && !side.hidden && body?.active === "threads");
+}
+
 function toggleSheet() {
   if (shared("search.open")) {
     setShared("search.open", false);
@@ -279,7 +312,9 @@ function toggleSheet() {
     sheetOverlay = null;
     return;
   }
-  sheetOverlay = openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
+  sheetOverlay = showingThreads()
+    ? openOverlay({ mod: "threads", kind: "dialog", width: 720, height: 560, frame: "none", props: { search: true } })
+    : openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
 }
 
 // The workspace's own keybinds sheet: the same toggle from Ctrl+?, the footer's
@@ -501,8 +536,10 @@ export default class CommandBar extends View {
           // turn and leave the token now; a copy that mounts after it treats a
           // fresh token as pending and answers on its first frame.
           if (c === "focus_sidebar") {
+            const threadsOn = find(layout(), "sidebar-body")?.active === "threads";
             showSidebar();
-            setShared("sidebar.focus", Date.now());
+            if (!threadsOn) setShared("sidebar.focus", Date.now());
+            else setShared("threads.focus", Date.now());
           }
           if (c === "agent_prev" || c === "agent_next") this.stepAgent(c === "agent_next" ? 1 : -1, cx);
           else if (c === "dir_down" || c === "dir_up") walk(c === "dir_down" ? "down" : "up");
@@ -718,7 +755,7 @@ export default class CommandBar extends View {
           .on_click(() => pick(tab))
           .child(div().size(14).flex_none().when(Boolean(program?.icon), (el) => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14))))
           .child(div().flex_1().min_w(0).truncate().child(tabLabel(tab, lead)))
-          .when(tab.status === "working", (el) => el.child(svg("mods/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+          .when(tab.status === "working", (el) => el.child(svg("mods/icons/spinner.svg").id(`spin-cb-hidden-${tab.id}`).size(12).flex_none().text_color(t.working).spin(900)))
           .when(tab.status === "blocked" || tab.status === "done", (el) => el.child(div().size(6).flex_none().rounded(radius()).bg(t[tab.status])));
       }));
   }
@@ -798,7 +835,7 @@ export default class CommandBar extends View {
   // decoration; on the chip it is the thing the eye scans for.
   presenceStatus(t, a) {
     if (a.status === "working") {
-      return svg("mods/icons/spinner.svg").size(9).flex_none().text_color(t.working).spin(900).tooltip("Working");
+      return svg("mods/icons/spinner.svg").id(`spin-cb-agent-${a.address}`).size(9).flex_none().text_color(t.working).spin(900).tooltip("Working");
     }
     if (a.status === "blocked") {
       return div().size(12).flex_none().rounded(radius()).bg(wash(t.blocked, "24"))
@@ -951,15 +988,20 @@ export default class CommandBar extends View {
     // traffic lights then sit over its first controls, as they do over the
     // sidebar's top row. Leave them the same room.
     const lights = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && Boolean(root?.traffic_lights) && !shown;
-    const here = spaces().find((s) => s.active);
+    const allSpaces = spaces();
+    const here = allSpaces.find((s) => s.active);
     // The bar says where you are, by the same name the sidebar's row carries.
     const hereName = placeName(here);
+    // A worktree is a checkout under its repo's space, so its tile is that
+    // space's tile; the name stays the branch the work is on.
+    const markHere = markSpace(here, allSpaces);
+    const markName = placeName(markHere) ?? hereName;
     // The sidebar keeps each place's avatar colour by space id; use the same one
     // so the bar's tile is the space's icon, not the app's.
     // The mark follows Settings > Look, as the sidebar's does: a theme-coloured
     // chip for Color, the two-letter tinted tile for Letter.
     const marks = layoutOptions().space_marks ?? "color";
-    const fill = spaceFill(here, marks, t);
+    const fill = spaceFill(markHere, marks, t);
     const panel = find(layout(), "panel"), body = find(layout(), "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(here, panel, body, enabled);
@@ -1057,7 +1099,7 @@ export default class CommandBar extends View {
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
         .child(div().min_w(0).max_w(170).truncate().child(name))
         .when(Boolean(c.zoomed), (el) => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
-        .when(c.status === "working", (el) => el.child(svg("mods/icons/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+        .when(c.status === "working", (el) => el.child(svg("mods/icons/spinner.svg").id(`spin-cb-tab-${c.id}`).size(12).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", (el) => el.child(div().size(6).flex_none().rounded(radius()).bg(t[c.status])))
         .when(c.active, (el) =>
           el.child(
@@ -1201,7 +1243,7 @@ export default class CommandBar extends View {
               .text_size(8.5)
               .font_semibold()
               .text_color(fill)
-              .child(spaceInitials(hereName))
+              .child(spaceInitials(markName))
             : div()
               .size(18)
               .flex_none()

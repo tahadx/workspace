@@ -408,7 +408,7 @@ export default class Worktree extends View {
           .text_size(11)
           .text_color(t.dim)
           .gap(6)
-          .when(this.busy, (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.dim).spin(900)))
+          .when(this.busy, (el) => el.child(svg("mods/workspace-chrome/spinner.svg").id("spin-worktree-busy").size(11).flex_none().text_color(t.dim).spin(900)))
           .child(this.busy ? "working…" : blocked ? "esc close" : remove ? "↵ remove · esc cancel" : "↵ create · esc cancel"),
       );
   }

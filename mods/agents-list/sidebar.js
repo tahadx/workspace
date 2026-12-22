@@ -53,11 +53,11 @@ function find(node, id) {
 
 // A checkout's row while git works on it, and after a failed attempt. The row
 // keeps its place in both cases: "gone" must never mean "asked and forgot".
-const removalTag = (t, removal) => {
+const removalTag = (t, removal, key = removal?.at ?? "row") => {
   if (!removal) return null;
   if (removal.status === "removing") {
     return h_flex().flex_none().gap(5).items_center()
-      .child(svg("mods/icons/spinner.svg").size(10).flex_none().text_color(t.dim).spin(900))
+      .child(svg("mods/icons/spinner.svg").id(`spin-sidebar-remove-${key}`).size(10).flex_none().text_color(t.dim).spin(900))
       .child(div().text_size(10).text_color(t.dim).child("Removing…"));
   }
   return h_flex().flex_none().gap(4).items_center().tooltip(removal.error)
@@ -230,7 +230,7 @@ const activityReadout = (t) => {
     .bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked)
     .child(`!  ${blocked} need${blocked === 1 ? "s" : ""} you`);
   if (working) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.working)
-    .child(svg("mods/icons/spinner.svg").size(11).spin(900)).child(String(working));
+    .child(svg("mods/icons/spinner.svg").id("spin-sidebar-activity").size(11).spin(900)).child(String(working));
   if (done) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.done)
     .child(div().size(6).rounded(radius()).bg(t.done)).child(String(done));
   return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
@@ -1830,7 +1830,7 @@ export class Sidebar extends Workspace {
         .when(!idle, (el) => el.font_medium())
         .text_color(idle ? t.muted : t.foreground)
         .child(k.name || k.template || k.program?.name || k.address))
-      .child(this.status(t, { status: st }, compact));
+      .child(this.status(t, { status: st, address: k.address }, compact));
   }
 
   // A header control: 28px, quiet until hovered, tinted while it holds a view.
@@ -1848,7 +1848,7 @@ export class Sidebar extends Workspace {
   // compact: a ! for blocked where a header already says "Needs you".
   status(t, a, compact = false) {
     const color = t[a.status] ?? t.dim;
-    if (a.status === "working") return svg("mods/icons/spinner.svg").size(11.5).mx(1).flex_none().text_color(t.accent).spin(900).tooltip("Working");
+    if (a.status === "working") return svg("mods/icons/spinner.svg").id(`spin-sidebar-agent-${a.address ?? "status"}`).size(11.5).mx(1).flex_none().text_color(t.accent).spin(900).tooltip("Working");
     if (a.status === "blocked" && compact) return div().size(15).flex_none().rounded(radius()).bg(wash(t.blocked, "24")).text_size(10).font_bold().text_color(t.blocked).flex().items_center().justify_center().tooltip("Needs you").child("!");
     if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(radius()).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
     // Idle: a ring; done: a filled dot. Both calm enough to scan past.
@@ -2445,7 +2445,7 @@ export class Sidebar extends Workspace {
           // spacer instead. A removal takes the tail's place: the row is saying
           // what is happening.
           .when(!removal, (el) => el.child(g ? this.gitTail(g, t) : div().flex_1()))
-          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal)))
+          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal, s.id)))
           .when(hidden > 0, (el) => el.child(countPill(t, hidden, topTone)))
           // The slack goes after the counts, so the fold and the pin stay at the
           // row's end without taking room from the name. (A row without git
@@ -2530,7 +2530,7 @@ export class Sidebar extends Workspace {
           .child(svg("mods/icons/branch.svg").size(12).flex_none().text_color(t.muted))
           .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12).child(c.branch ?? base(c.path)))
           .when(!removal, (el) => el.child(div().flex_1()))
-          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal)));
+          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal, c.path)));
       };
 
       // A checkout row carries the agents whose sessions moved into it. They

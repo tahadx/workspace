@@ -20,11 +20,11 @@ const lettersOn = () => (layoutOptions().space_marks ?? "color") === "letter";
 
 // A checkout's row while git works on it, and after a failed attempt. The row
 // keeps its place in both cases: "gone" must never mean "asked and forgot".
-const removalTag = (t, removal) => {
+const removalTag = (t, removal, key = removal?.at ?? "row") => {
   if (!removal) return null;
   if (removal.status === "removing") {
     return h_flex().flex_none().gap(5).items_center()
-      .child(svg("mods/icons/spinner.svg").size(10).flex_none().text_color(t.dim).spin(900))
+      .child(svg("mods/icons/spinner.svg").id(`spin-search-remove-${key}`).size(10).flex_none().text_color(t.dim).spin(900))
       .child(div().text_size(10).text_color(t.dim).child("Removing…"));
   }
   return h_flex().flex_none().gap(4).items_center().tooltip(removal.error)
@@ -1146,7 +1146,7 @@ export class Palette extends Workspace {
           // row's end without pushing the name away from what it is on.
           .when(!removal, (el) => el.child(div().flex_1()))
           .when(Boolean(s.machine), (el) => el.child(div().flex_none().max_w(80).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(s.machine)))
-          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal)))
+          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal, s.id)))
           .child(marker(pinShown && !removal && !this.isWorktree(s)
             ? pinButton(r, Boolean(this.spacePin(s)))
             : div()));
@@ -1202,7 +1202,7 @@ export class Palette extends Workspace {
           .child(div().flex_1())
           .when(!r.depth, (el) => el.child(div().flex_none().max_w(110).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(r.repo.name)))
           .when(c.main, (el) => el.child(div().text_size(10).text_color(wash(t.muted, "cc")).child("main")))
-          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal)))
+          .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal, c.path)))
           .child(marker(div()));
       }
       if (r.kind === "agent") {
@@ -1221,7 +1221,7 @@ export class Palette extends Workspace {
             .when(Boolean(a.tab_name) && !/^\d+$/.test(a.tab_name ?? ""), (el) => el.child(div().flex_none().max_w(90).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(a.tab_name))))
           .when(Boolean(a.space_name) && !r.depth, (el) => el.child(div().max_w(120).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(a.space_name)))
           .when(a.status === "blocked", (el) => el.child(div().flex_none().px(6).h(16).flex().items_center().rounded(radius()).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).child("Needs you")))
-          .child(marker(a.status === "working" ? svg("mods/icons/spinner.svg").size(11.5).flex_none().text_color(t.accent).spin(900)
+          .child(marker(a.status === "working" ? svg("mods/icons/spinner.svg").id(`spin-search-agent-${a.address}`).size(11.5).flex_none().text_color(t.accent).spin(900)
             : a.status === "done" ? div().size(6).flex_none().rounded(radius()).bg(t.done)
             : a.status === "idle" ? div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim)
             : div()));
@@ -1293,7 +1293,7 @@ export class Palette extends Workspace {
           cx.notify();
         })
         .child(working
-          ? svg("mods/icons/spinner.svg").size(11).flex_none().spin(900)
+          ? svg("mods/icons/spinner.svg").id("spin-search-chip-working").size(11).flex_none().spin(900)
           : div().size(4).flex_none().rounded(radius()).bg(chipTone[word]))
         .child(div().text_size(10).font_medium().child(working ? String(tally[word]) : `${tally[word]} ${word}`));
     };

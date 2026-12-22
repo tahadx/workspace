@@ -157,6 +157,27 @@ disagree, stop and ask — do not pick one.
 - Opening the sheet shows the current truth on the first frame — the same live data as the
   sidebar, no stale snapshot and no git call of its own before the first paint.
 
+## Threads search (`Alt+F` on the Threads page)
+
+- The Threads page's search pill and `Alt+F` open a **threads sheet** drawn like
+  the spaces sheet: same frame, header, 42 px search well, keyboard row and
+  footer. It searches **threads**: session titles, agent and program names,
+  spaces, worktree branches and folders, machine names, status words and
+  session ids. Terms are ANDed and fuzzy (exact, prefix, word-start, substring).
+- **Every available thread is in the sheet**: the sidebar publishes its saved
+  thread document (saved, dormant and live rows together), and the sheet reads
+  that full document from shared state instead of keeping its own partial copy.
+- **A matched thread brings its repo family**: its space, the other worktrees
+  of that repo on the workspace, and their threads. Searching a space or
+  worktree branch brings the threads in every worktree of that repo, not just
+  the main checkout; an unopened checkout's branch still brings its family's
+  threads as related results.
+- The first highlight is the focused thread when the query is empty, else the
+  first match. `Enter` opens the selected thread (focusing a live terminal or
+  reopening a saved thread), `Esc` closes, `Ctrl+J/K` and arrows walk the rows.
+  The matching lives in `mods/threads/thread-search.js`, covered by
+  `tests/thread-search.test.mjs`.
+
 ## Worktrees
 
 - A worktree made or removed **shows immediately in both views**, with no manual refresh,
@@ -262,6 +283,8 @@ disagree, stop and ask — do not pick one.
   Hyprland's `decoration:rounding` (0 squares everything, dots and pills included); the
   command bar also syncs the fontconfig `monospace` alias into `settings.json`'s `font` and
   `ui_font`. Overlays open with `frame: "none"` and draw their own flat frame.
+- The command bar's identity tile is the active space's mark. A worktree space
+  wears the mark of the space holding its repo, while its name stays the branch.
 - The sidebar and the work area are divided by a very muted 1 px `border`, and
   the command bar carries the same 1 px `border` along its bottom edge: clean
   separation, no frame.

@@ -814,7 +814,7 @@ export default class Worktree extends View {
           .gap(11)
           .items_center()
           .when(this.busy, (el) => el.child(h_flex().gap(6).items_center().text_size(10.5).text_color(t.dim)
-            .child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.dim).spin(900))
+            .child(svg("mods/workspace-chrome/spinner.svg").id("spin-worktrees-busy").size(11).flex_none().text_color(t.dim).spin(900))
             .child("working…")))
           .when(!this.busy && blocked, (el) => el.child(h_flex().gap(5).items_center()
             .child(keycap(t, "esc")).child(div().text_size(10).text_color(t.dim).child("close"))))
