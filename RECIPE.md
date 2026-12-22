@@ -124,11 +124,12 @@ to Omarchy's shell control tokens: `background` surfaces, foreground over
 background at 3% (`raised`), 5% (hover/focus), 7% (hairline border), 10%
 (selected), 14% (pressed), 25% (hover edge) and 40% (control edge), plus the
 theme's `muted` and `accent`. Menus, popovers, dialogs and the find sheet open
-with `frame: "none"` and draw Omarchy's flat 1 px accent-tinted edge (18% accent
-over background) themselves, with no shadow, gradient, full-strength accent or
-high-contrast white border; the search pill is a 4% raised control on the same
-7% foreground hairline as the sidebar and top-bar separators (no accent), and
-focused inputs step up to 45% accent. The command bar reads Hyprland's live `decoration:rounding` and
+with `frame: "none"` and draw their flat 1 px edge themselves: menus and dialogs
+an accent-tinted edge (18% accent over background), the find sheet the same 7%
+foreground hairline as the sidebar and top bar, all with no shadow, gradient,
+full-strength accent or high-contrast white border. The search pill is a 4%
+raised control on that same 7% hairline (no accent), and other focused inputs
+step up to 45% accent. The command bar reads Hyprland's live `decoration:rounding` and
 publishes it as `shared("omarchy.radius")`, which every `.rounded()` and the
 pane corners use (0 squares every surface, pills and dots included), and syncs
 the `fc-match monospace` family into `settings.json`'s `font` and `ui_font` —
@@ -547,8 +548,9 @@ so read the file, never a copy of its hex values.
   when Hyprland's `decoration:rounding` changes; keep the layout's authored
   radii at 0 to match a sharp session.
 - **Native overlays open with `frame: "none"`.** Herdr's own overlay frame is
-  rounded and shadowed; the sheet, menus, new-tab menu and worktree dialogs draw
-  Omarchy's muted 1 px accent-tinted edge and one radius themselves. Herdr's
+  rounded and shadowed; the sheet draws the sidebar's 7% foreground hairline,
+  menus, new-tab menu and worktree dialogs draw Omarchy's muted 1 px
+  accent-tinted edge, all with the one radius themselves. Herdr's
   shipped mods (`menu`, `new-menu`, `worktree`, `toast`, etc.) are never edited:
   the three native variants are personal clones in `workspace-*` folders.
 - **Ids are the contract.** `sidebar`, `agents`, `terminals`, `sidebar-footer`,
