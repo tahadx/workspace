@@ -10,6 +10,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, agents, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand, exec, checking, readTextFile, writeTextFile, appHome } from "herdr";
 import { native, radius } from "./native.js";
+import { patchPalette, patchSettings } from "./frame-omarchy.js";
 
 // The palette and the sidebar both resolve a place's stored colour through
 // this table (workspace-engine.js's MARK), not through theme().ansiN — keep
@@ -261,28 +262,91 @@ function toggleKeys() {
   openOverlay({ mod: "workspace-keys", kind: "dialog", width: 820, height: 620, frame: "none" });
 }
 
-// Herdr's command palette hard-codes an "App → Keys" entry that opens its own
-// generic help dialog, and Herdr rewrites frame/palette/main.js on every start.
-// The workspace's Keys entry (command-bar/mod.json) is the one to show, so drop
-// Herdr's built-in entry from the palette source each time the bar loads. The
-// app's commands and help mod stay untouched; nothing else in the palette changes.
-async function hideBuiltinKeysEntry() {
+// Herdr's command palette and settings are its own frame screens, and Herdr
+// rewrites frame/*/main.js from its binary on every start. Open them without
+// Herdr's rounded, shadowed frame and re-apply the Omarchy patches before the
+// first one opens. shared("palette.open") / shared("settings.open") let the
+// keys, buttons and palette entries toggle the same overlay.
+function togglePalette() {
+  if (shared("palette.open")) { setShared("palette.close", Date.now()); return; }
+  openOverlay({ mod: "frame-palette", kind: "dialog", width: 620, height: 408, frame: "none" });
+}
+
+function toggleSettings(section) {
+  if (shared("settings.open")) { setShared("settings.close", Date.now()); return; }
+  openOverlay({
+    mod: "frame-settings",
+    kind: "dialog",
+    width: 880,
+    height: 620,
+    frame: "none",
+    ...(section ? { props: { section } } : {}),
+  });
+}
+
+// The workspace's own dialogs: styled copies of Herdr's prompt, confirm and
+// picker, opened with frame: "none" so their mods draw the Omarchy frame.
+function openPrompt(prompt) {
+  openOverlay({ mod: "workspace-prompt", kind: "dialog", width: 380, frame: "none", props: prompt });
+}
+
+function openConfirm(confirm) {
+  openOverlay({ mod: "workspace-confirm", kind: "dialog", width: 460, height: 190, frame: "none", props: confirm });
+}
+
+function renameTabPrompt() {
+  const f = focused();
+  const tab = f?.tab ? spaces().find((s) => s.tabs.some((t) => t.id === f.tab))?.tabs.find((t) => t.id === f.tab) : null;
+  if (!tab) return;
+  openPrompt({ title: "Rename tab", value: tab.named ? tab.name : "", command: { name: "tab.rename", args: { id: tab.id } } });
+}
+
+function renameSpacePrompt() {
+  const space = spaces().find((s) => s.active) ?? null;
+  if (!space) return;
+  openPrompt({ title: "Rename space", value: space.named ? space.name : "", command: { name: "space.rename", args: { id: space.id } } });
+}
+
+function renamePanePrompt() {
+  const f = focused();
+  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
+  if (!pane) return;
+  openPrompt({ title: "Rename pane", value: pane.name ?? "", command: { name: "pane.rename", args: { pane: pane.pane } } });
+}
+
+function confirmCloseTab() {
+  const f = focused();
+  const space = f?.tab ? spaces().find((s) => s.tabs.some((t) => t.id === f.tab)) : null;
+  const tab = space?.tabs.find((t) => t.id === f.tab);
+  if (!tab) return;
+  openConfirm({
+    title: "Close tab?",
+    detail: `“${tab.named ? tab.name : "This tab"}” and its terminals will end.`,
+    command: { name: "tab.close", args: { id: tab.id, confirmed: true } },
+  });
+}
+
+function confirmCloseSpace() {
+  const space = spaces().find((s) => s.active) ?? null;
+  if (!space) return;
+  openConfirm({
+    title: "Close space?",
+    detail: `“${space.name}” and its terminals will end.`,
+    command: { name: "space.close", args: { id: space.id, confirmed: true } },
+  });
+}
+
+async function patchFrames() {
   try {
-    const path = `${appHome()}/frame/palette/main.js`;
-    const raw = await readTextFile(path);
-    if (!raw) return;
-    const next = raw
-      .replace(
-        "const list = NAMED.filter(([n]) => known.has(n))",
-        'const list = NAMED.filter(([n]) => known.has(n) && n !== "app.help")',
-      )
-      .replace(
-        'const HIDDEN = new Set([\n  "space.move"',
-        'const HIDDEN = new Set([\n  "app.help",\n  "space.move"',
-      );
-    if (next !== raw) await writeTextFile(path, next, raw);
+    for (const [name, patch] of [["palette", patchPalette], ["settings", patchSettings]]) {
+      const path = `${appHome()}/frame/${name}/main.js`;
+      const raw = await readTextFile(path);
+      if (!raw) continue;
+      const next = patch(raw);
+      if (next !== raw) await writeTextFile(path, next, raw);
+    }
   } catch (e) {
-    console.log(`command-bar: could not hide Herdr's keys palette entry: ${e}`);
+    console.log(`command-bar: could not patch Herdr's frame screens: ${e}`);
   }
 }
 
@@ -367,7 +431,7 @@ export default class CommandBar extends View {
     this.shape = "";
     // Herdr rewrites the palette frame on every start; re-hide its own Keys
     // entry before the first palette opens.
-    cx.spawn(async () => { await hideBuiltinKeysEntry(); });
+    cx.spawn(async () => { await patchFrames(); });
     // Keys bound to `command-bar.<command>` arrive here even while the sidebar
     // block is hidden, which `agents-list.*` commands do not.
     cx.spawn(async (cx) => {
@@ -386,6 +450,23 @@ export default class CommandBar extends View {
             toggleKeys();
             cx.notify();
           }
+          if (c === "open_palette") {
+            togglePalette();
+            cx.notify();
+          }
+          if (c === "open_settings") {
+            toggleSettings();
+            cx.notify();
+          }
+          if (c === "open_settings_machines") {
+            toggleSettings("machines");
+            cx.notify();
+          }
+          if (c === "rename_tab") renameTabPrompt();
+          if (c === "rename_space") renameSpacePrompt();
+          if (c === "rename_pane") renamePanePrompt();
+          if (c === "confirm_close_tab") confirmCloseTab();
+          if (c === "confirm_close_space") confirmCloseSpace();
           // Alt+B always asks for the list. Open a folded sidebar in this same
           // turn so its copy can answer the token on the next frame, instead of
           // waiting for its scan timer.
@@ -875,7 +956,7 @@ export default class CommandBar extends View {
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        run("app.palette");
+        run("command-bar.open_palette");
       })
       .child(svg("mods/command-bar/list.svg").size(14));
 
@@ -928,7 +1009,7 @@ export default class CommandBar extends View {
         .on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
           this.pressed = i;
-          if (e.click_count === 2) run("tab.rename", { id: c.id });
+          if (e.click_count === 2) openPrompt({ title: "Rename tab", value: c.named ? c.name : "", command: { name: "tab.rename", args: { id: c.id } } });
         })
         .on_mouse_up("left", () => {
           const from = this.pressed;

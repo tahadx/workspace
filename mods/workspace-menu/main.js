@@ -182,9 +182,40 @@ export default class Menu extends View {
   choose(i, cx) {
     const it = items(props(), this.git)[i];
     if (!it) return;
-    closeOverlay(props()?.overlay);
+    const p = props();
+    const tg = p?.target ?? {};
+    closeOverlay(p?.overlay);
     if (it[1] === "worktree") openOverlay({ mod: "workspace-worktree", kind: "dialog", frame: "none", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
-    else run(it[1], it[2]);
+    else if (it[1] === "tab.rename") {
+      const tab = spaces().flatMap((s) => s.tabs).find((t) => t.id === tg.id);
+      openOverlay({ mod: "workspace-prompt", kind: "dialog", width: 380, frame: "none", props: {
+        title: "Rename tab", value: tab?.named ? tab.name : "", command: { name: "tab.rename", args: it[2] },
+      } });
+    } else if (it[1] === "space.rename") {
+      const space = spaces().find((s) => s.id === tg.id);
+      openOverlay({ mod: "workspace-prompt", kind: "dialog", width: 380, frame: "none", props: {
+        title: "Rename space", value: space?.named ? space.name : "", command: { name: "space.rename", args: it[2] },
+      } });
+    } else if (it[1] === "pane.rename") {
+      const pane = panes().find((x) => x.pane === tg.pane);
+      openOverlay({ mod: "workspace-prompt", kind: "dialog", width: 380, frame: "none", props: {
+        title: "Rename pane", value: pane?.name ?? "", command: { name: "pane.rename", args: it[2] },
+      } });
+    } else if (it[1] === "space.close") {
+      const space = spaces().find((s) => s.id === tg.id);
+      openOverlay({ mod: "workspace-confirm", kind: "dialog", width: 460, height: 190, frame: "none", props: {
+        title: "Close space?",
+        detail: `“${space?.name ?? "This space"}” and its terminals will end.`,
+        command: { name: "space.close", args: { ...it[2], confirmed: true } },
+      } });
+    } else if (it[1] === "tab.close") {
+      const tab = spaces().flatMap((s) => s.tabs).find((t) => t.id === tg.id);
+      openOverlay({ mod: "workspace-confirm", kind: "dialog", width: 460, height: 190, frame: "none", props: {
+        title: "Close tab?",
+        detail: `“${tab?.named ? tab.name : "This tab"}” and its terminals will end.`,
+        command: { name: "tab.close", args: { ...it[2], confirmed: true } },
+      } });
+    } else run(it[1], it[2]);
   }
 
   render(cx) {

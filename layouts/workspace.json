@@ -219,14 +219,14 @@
                       "id": "files",
                       "type": "block",
                       "content": {
-                        "mod": "files"
+                        "mod": "workspace-files"
                       }
                     },
                     {
                       "id": "changes",
                       "type": "block",
                       "content": {
-                        "mod": "changes"
+                        "mod": "workspace-changes"
                       }
                     }
                   ],
@@ -237,8 +237,7 @@
                 "px": 368
               },
               "min": 280,
-              "max": 900,
-              "hidden": true
+              "max": 900
             }
           ],
           "padding": [

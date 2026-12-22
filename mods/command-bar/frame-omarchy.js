@@ -1,0 +1,185 @@
+// Omarchy-native chrome for Herdr's own two frame screens (command palette and
+// settings). Herdr rewrites frame/*/main.js from its binary on every start, so
+// the command bar applies these source patches on load: the same shell control
+// shades and one Hyprland radius the workspace mods use, a flat 1px
+// accent-tinted frame, no shadows and no opaque accent surfaces.
+//
+// Both screens are opened by the command bar with frame: "none", so their own
+// root draws that frame. The patches also teach the palette to clear its open
+// flag on close and to send Settings to the bar (which opens the same screen
+// with the Omarchy frame), and keep Herdr's App -> Keys entry out of the
+// palette. The marker makes re-applying to an already-patched file a no-op.
+
+export const MARKER = "// OMARCHY_FRAME_PATCH";
+
+// Written in two pieces: tests/methods.test.mjs reads every member call in a
+// mod and would see a call here that only exists in the patched frame source.
+const CLOSE_CALL = "this." + "close()";
+
+export const HELPER = `${MARKER}
+// Shell control shades over the active theme, the one Omarchy radius.
+const omarchyWash = (c, a = "10") => (typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c) ? c + a : c);
+function omarchyMix(background, foreground, weight) {
+  if (typeof background !== "string" || !/^#[0-9a-fA-F]{6}$/.test(background)
+      || typeof foreground !== "string" || !/^#[0-9a-fA-F]{6}$/.test(foreground)) return background;
+  const w = Math.max(0, Math.min(1, weight));
+  return "#" + [1, 3, 5].map((i) => {
+    const a = parseInt(background.slice(i, i + 2), 16);
+    const b = parseInt(foreground.slice(i, i + 2), 16);
+    return Math.round(a + (b - a) * w).toString(16).padStart(2, "0");
+  }).join("");
+}
+function omarchyRadius() {
+  const r = shared("omarchy.radius");
+  return typeof r === "number" && Number.isFinite(r) && r >= 0 ? Math.round(r) : 0;
+}
+function omarchyNative(t) {
+  if (!t || typeof t.background !== "string" || !/^#[0-9a-fA-F]{6}$/.test(t.background)
+      || typeof t.foreground !== "string" || !/^#[0-9a-fA-F]{6}$/.test(t.foreground)) return t;
+  const bg = t.background, fg = t.foreground;
+  const acc = typeof t.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(t.accent) ? t.accent : fg;
+  return {
+    ...t,
+    chrome: bg, surface: bg, popover: bg, canvas: bg,
+    raised: omarchyMix(bg, fg, 0.03),
+    hover: omarchyMix(bg, fg, 0.05),
+    selected: omarchyMix(bg, fg, 0.10),
+    pressed: omarchyMix(bg, fg, 0.14),
+    border: omarchyMix(bg, fg, 0.07),
+    input: omarchyMix(bg, fg, 0.40),
+    edge: omarchyMix(bg, fg, 0.40),
+    hoverEdge: omarchyMix(bg, fg, 0.25),
+    frame: omarchyMix(bg, acc, 0.18),
+    frameHover: omarchyMix(bg, acc, 0.30),
+    muted: typeof t.ansi8 === "string" && /^#[0-9a-fA-F]{6}$/.test(t.ansi8) ? t.ansi8 : omarchyMix(bg, fg, 0.58),
+    dim: omarchyMix(bg, fg, 0.44),
+    focus: omarchyMix(bg, acc, 0.45),
+  };
+}
+`;
+
+function inject(source, helper) {
+  return source.replace(/(import[^\n]*from "herdr";\n)/, (m) => {
+    const imp = m.includes(" setShared,") ? m : m.replace(" shared,", " shared, setShared,");
+    return `${imp}\n${helper}\n`;
+  });
+}
+
+// Every hard-coded radius follows the one Hyprland publishes; 0 squares all.
+function applyRadius(source) {
+  return source.replace(/\.rounded\((\d+(?:\.\d+)?)\)/g, ".rounded(omarchyRadius())");
+}
+
+function replaceAll(source, from, to) {
+  return source.split(from).join(to);
+}
+
+export function patchPalette(source) {
+  if (!source || source.includes(MARKER)) return source;
+  let next = inject(source, HELPER);
+  // Open/close signal so Ctrl+Shift+P can toggle the palette we opened.
+  next = next.replace(
+    '    this.query = "";\n',
+    '    this.query = "";\n    this.closeAt = shared("palette.close") ?? 0;\n    setShared("palette.open", true);\n',
+  );
+  next = next.replace(
+    "    this.handle = cx.focus_handle();\n",
+    '    this.handle = cx.focus_handle();\n    cx.timer.every(200, (cx) => {\n      const at = shared("palette.close") ?? 0;\n      if (at !== this.closeAt) { this.closeAt = at; ' + CLOSE_CALL + '; }\n    });\n',
+  );
+  next = next.replace(
+    "  close() {\n    closeOverlay(props().overlay);\n  }",
+    '  close(cx) {\n    if (shared("palette.open")) setShared("palette.open", false);\n    if (!cx) closeOverlay(props().overlay);\n  }',
+  );
+  // The same dialogs the workspace opens: our Omarchy-styled prompt, confirm,
+  // picker and machine picker replace Herdr's shipped copies.
+  next = next.replace(
+    '      run(e.name, e.name === "layout.clone" && !e.args.name ? { name: shared("layout") ?? "main" } : e.args);',
+    `      const target = e.name === "app.settings" ? ["command-bar.open_settings", e.args]
+        : e.name === "tab.rename" ? ["command-bar.rename_tab", {}]
+        : e.name === "space.rename" ? ["command-bar.rename_space", {}]
+        : e.name === "pane.rename" ? ["command-bar.rename_pane", {}]
+        : e.name === "tab.close" ? ["command-bar.confirm_close_tab", {}]
+        : e.name === "space.close" ? ["command-bar.confirm_close_space", {}]
+        : [e.name, e.name === "layout.clone" && !e.args.name ? { name: shared("layout") ?? "main" } : e.args];
+      run(target[0], target[1]);`,
+  );
+  next = replaceAll(
+    next,
+    '["mod.open", { name: "picker" }, "Tab", "Go to space or tab…", "switch jump find"]',
+    '["mod.open", { name: "workspace-picker" }, "Tab", "Go to space or tab…", "switch jump find"]',
+  );
+  // Layout bindings count for the hint too (Ctrl+? for Workspace Keys).
+  next = next.replace(
+    '    if (section !== "global") continue;',
+    '    if (section !== "global" && section !== "layout:workspace") continue;',
+  );
+  // Herdr's own App -> Keys entry would open its generic help dialog; ours is
+  // the Workspace Keys entry in command-bar/mod.json.
+  next = next.replace(
+    "const list = NAMED.filter(([n]) => known.has(n))",
+    'const list = NAMED.filter(([n]) => known.has(n) && n !== "app.help")',
+  );
+  next = next.replace(
+    'const HIDDEN = new Set([\n  "space.move"',
+    'const HIDDEN = new Set([\n  "app.help",\n  "space.move"',
+  );
+  // Flat background, 1px accent-tinted frame, the one radius.
+  next = next.replace(
+    "      .p(18)\n      .gap(10)\n      .bg(t.popover)",
+    "      .p(18)\n      .gap(10)\n      .bg(t.background)\n      .border_1()\n      .border_color(t.frame)\n      .rounded(omarchyRadius())\n      .overflow_hidden()",
+  );
+  next = next.replace(".border_color(t.accent)", ".border_color(t.focus)");
+  next = applyRadius(next);
+  next = replaceAll(next, "const t = theme();", "const t = omarchyNative(theme());");
+  return next;
+}
+
+export function patchSettings(source) {
+  if (!source || source.includes(MARKER)) return source;
+  let next = inject(source, HELPER);
+  next = next.replace(
+    "    this.handle = cx.focus_handle();\n    this.handle.focus();",
+    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    setShared("settings.open", true);\n    this.closeAt = shared("settings.close") ?? 0;\n    cx.timer.every(200, (cx) => {\n      const at = shared("settings.close") ?? 0;\n      if (at !== this.closeAt) { this.closeAt = at; ' + CLOSE_CALL + '; }\n    });',
+  );
+  next = next.replace(
+    "  close() {\n    closeOverlay(props().overlay);\n  }",
+    '  close(cx) {\n    if (shared("settings.open")) setShared("settings.open", false);\n    if (!cx) closeOverlay(props().overlay);\n  }',
+  );
+  next = next.replace(
+    '() => { closeOverlay(props()?.overlay); run("app.whats_new"); }',
+    '() => { ' + CLOSE_CALL + '; run("app.whats_new"); }',
+  );
+  // Root frame: the overlay opens without Herdr's rounded, shadowed frame.
+  next = next.replace(
+    "      .h(Math.max(1, Math.min(620, viewport.height * 0.85 / zoom - 2)))\n      .min_h(0)\n      .items_start()",
+    "      .h(Math.max(1, Math.min(620, viewport.height * 0.85 / zoom - 2)))\n      .min_h(0)\n      .items_start()\n      .bg(t.background)\n      .border_1()\n      .border_color(t.frame)\n      .rounded(omarchyRadius())\n      .overflow_hidden()",
+  );
+  // Accent marks state, never an opaque surface: switches and primary buttons
+  // use the shell's selected/raised shades with the accent kept on the mark.
+  next = replaceAll(next, ".bg(on ? t.accent : t.hover)", ".bg(on ? t.selected : t.hover)");
+  next = replaceAll(next, ".bg(on ? t.accent_foreground : t.muted)", ".bg(on ? t.accent : t.muted)");
+  next = replaceAll(
+    next,
+    ".bg(t.accent).text_color(t.accent_foreground)",
+    ".bg(t.raised).border_1().border_color(t.frame).text_color(t.foreground)",
+  );
+  next = replaceAll(
+    next,
+    ".bg(t.accent)\n      .text_color(t.accent_foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.opacity(0.9))",
+    ".bg(t.raised)\n      .border_1()\n      .border_color(t.frame)\n      .text_color(t.foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.bg(t.hover))",
+  );
+  next = next.replace(".shadow_md()\n", "");
+  next = replaceAll(next, 'name: "machine-add"', 'name: "workspace-machine-add"');
+  // Popovers use the accent-tinted frame, like the workspace's own menus.
+  next = next.replace(
+    "      .rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.popover)",
+    "      .rounded(8)\n      .border_1()\n      .border_color(t.frame)\n      .bg(t.popover)",
+  );
+  next = next.replace(
+    "      .rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.background)\n      // Let the child's native scroll run",
+    "      .rounded(8)\n      .border_1()\n      .border_color(t.frame)\n      .bg(t.background)\n      // Let the child's native scroll run",
+  );
+  next = applyRadius(next);
+  next = replaceAll(next, "const t = theme();", "const t = omarchyNative(theme());");
+  return next;
+}

@@ -219,6 +219,21 @@ disagree, stop and ask — do not pick one.
 - The layout's own live choices are **Pane gaps** (Off / 4 / 8 / 12, Off by default),
   **Space marks** (Color / Letter, Color by default) and **Helpers** (Show / Folded, Show
   by default). No choice may be honoured in one view only; mods read `layoutOptions()`.
+- **The palette and Settings follow it too.** They are Herdr's own frame screens;
+  the command bar opens them with `frame: "none"` and re-applies the Omarchy
+  chrome on every load (`mods/command-bar/frame-omarchy.js`, because Herdr
+  rewrites `frame/*/main.js` on start): flat `background`, the 1 px accent
+  frame, the one radius, shell shades, no shadows and no opaque accent surfaces.
+  Their keys (`ctrl-shift-p`, `ctrl-,`), the command bar's palette button, the
+  footer's settings button, the palette's Settings entry and its Workspace Keys
+  entry all go through the bar; the palette carries no Herdr App → Keys entry.
+  The Files and Changes panels and every Herdr dialog that opens over the
+  workspace (rename prompt, confirm, Go to picker, Add a machine) are the
+  bundle's own Omarchy-styled mods (`workspace-files`, `workspace-changes`,
+  `workspace-prompt`, `workspace-confirm`, `workspace-picker`,
+  `workspace-machine-add`), opened with `frame: "none"`; the palette redirects
+  Herdr's picker/Rename/Settings/close entries to them and Settings redirects
+  Add a machine to the styled copy.
 - **Omarchy native chrome.** Every surface sits on the theme's `background`; controls use
   the shell's foreground-over-background shades (3% resting fill, 5% hover/focus, 7%
   hairline, 10% selected, 14% pressed, 25% hover edge, 40% control edge). Menus, popovers,
@@ -297,12 +312,15 @@ disagree, stop and ask — do not pick one.
 | Piece | File |
 | --- | --- |
 | Window, sidebar block, command bar, pane chrome | `layouts/workspace.json` |
+| Files and Changes panels | `mods/workspace-files/`, `mods/workspace-changes/` (Omarchy-styled copies of Herdr's) |
+| Prompt, confirm, machine-add and picker dialogs | `mods/workspace-prompt/`, `mods/workspace-confirm/`, `mods/workspace-machine-add/`, `mods/workspace-picker/` |
 | Shared rules, tree, pins, ordering, removals, git, agent placement | `mods/agents-list/workspace-engine.js` |
 | A place's name (pin vs live folder, worktree branch) | `mods/agents-list/workspace-engine.js` (`spaceName`), mirrored by `mods/command-bar/main.js` |
 | Sidebar drawing and keyboard | `mods/agents-list/sidebar.js` |
 | Find sheet drawing and keyboard | `mods/agents-list/palette.js` |
 | Sidebar visibility and control | `mods/sidebar-top/main.js` (hide), `mods/command-bar/main.js` (restore) |
 | Native chrome, Hyprland corners and font sync | `mods/*/native.js`, `mods/command-bar/main.js` (`syncOmarchy`, `open_sheet`) |
+| Omarchy chrome for the palette and Settings frames | `mods/command-bar/frame-omarchy.js` |
 | Native menus, new-tab menu and worktree dialog | `mods/workspace-menu/`, `mods/workspace-new-menu/`, `mods/workspace-worktree/` |
 | Hover-to-focus and pane header | `mods/glass-pane/main.js` |
 | Settings and look | `settings.json`, the layout's look fields, `themes/` |

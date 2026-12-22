@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sheet, RULES, PANEL_GROUPS } from "../mods/workspace-keys/catalog.js";
+import { patchPalette, patchSettings, MARKER } from "../mods/command-bar/frame-omarchy.js";
 
 const root = process.env.KEYBINDS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(join(root, file), "utf8");
@@ -88,16 +89,113 @@ check("the footer has the keys button",
   /"footer-keys"[\s\S]{0,220}command-bar\.open_keys/.test(read("mods/footer/main.js"))
   && existsSync(join(root, "mods", "icons", "keyboard.svg")));
 check("the command bar has the palette button",
-  /id\("cb-palette"\)[\s\S]{0,520}run\("app\.palette"\)/.test(bar));
+  /id\("cb-palette"\)[\s\S]{0,520}run\("command-bar\.open_palette"\)/.test(bar));
+check("the palette Button, footer and keys open Herdr's screens through the bar",
+  layout["ctrl-shift-p"] === "command-bar.open_palette"
+  && layout["ctrl-,"] === "command-bar.open_settings"
+  && /"footer-settings"[\s\S]{0,220}command-bar\.open_settings/.test(read("mods/footer/main.js"))
+  && /command-bar\.open_settings_machines/.test(read("mods/footer/main.js"))
+  && /if \(c === "open_palette"\)/.test(bar)
+  && /if \(c === "open_settings"\)/.test(bar)
+  && /mod: "frame-palette"[\s\S]{0,140}frame: "none"/.test(bar)
+  && /mod: "frame-settings"[\s\S]{0,200}frame: "none"/.test(bar));
 check("the command palette lists a Workspace Keys entry that opens this sheet",
   (() => {
     const palette = JSON.parse(read("mods/command-bar/mod.json")).palette ?? [];
     return palette.some((p) => p.title === "Keys" && p.group === "Workspace"
       && p.command === "command-bar.open_keys" && /keybinds|shortcuts/.test(p.words ?? ""));
   })());
-check("the command bar hides Herdr's built-in Keys palette entry on load",
-  /function hideBuiltinKeysEntry\(\)[\s\S]{0,900}frame\/palette\/main\.js[\s\S]{0,900}known\.has\(n\) && n !== "app\.help"[\s\S]{0,400}"app\.help",\\n  "space\.move"/.test(bar)
-  && /cx\.spawn\(async \(\) => \{ await hideBuiltinKeysEntry\(\); \}\)/.test(bar));
+check("the Files and Changes panels are the bundle's Omarchy-styled mods",
+  /"mod": "workspace-files"/.test(read("layouts/workspace.json"))
+  && /"mod": "workspace-changes"/.test(read("layouts/workspace.json"))
+  && /native\(theme\(\)\)/.test(read("mods/workspace-files/main.js"))
+  && /native\(theme\(\)\)/.test(read("mods/workspace-changes/main.js")));
+check("renames and closes open the workspace's own prompt and confirm dialogs",
+  /mod: "workspace-prompt"/.test(read("mods/workspace-menu/main.js"))
+  && /mod: "workspace-confirm"/.test(read("mods/workspace-menu/main.js"))
+  && /mod: "workspace-prompt"/.test(read("mods/agents-list/workspace-engine.js"))
+  && /"f2": "command-bar\.rename_tab"/.test(read("keys.json"))
+  && /"shift-f2": "command-bar\.rename_space"/.test(read("keys.json"))
+  && /if \(c === "rename_tab"\) renameTabPrompt\(\)/.test(bar)
+  && /if \(c === "confirm_close_tab"\) confirmCloseTab\(\)/.test(bar));
+check("the dialogs, picker and machine picker are the bundle's own",
+  ["workspace-prompt", "workspace-confirm", "workspace-picker", "workspace-machine-add"].every((name) =>
+    existsSync(join(root, "mods", name, "main.js"))
+    && new RegExp(`\\b${name}\\b`).test(read("install.sh"))));
+check("the command bar re-applies the frame patches on load",
+  /import \{ patchPalette, patchSettings \} from "\.\/frame-omarchy\.js"/.test(bar)
+  && /cx\.spawn\(async \(\) => \{ await patchFrames\(\); \}\)/.test(bar)
+  && /\/frame\/\$\{name\}\/main\.js/.test(bar));
+
+// The frame patches read Herdr's palette/settings sources (which Herdr rewrites
+// on every start), so prove the transform on the pieces they touch and that a
+// second pass is a no-op.
+const paletteSample = [
+  'import { appHome, shared, theme } from "herdr";',
+  'const NAMED = [["mod.open", { name: "picker" }, "Tab", "Go to space or tab…", "switch jump find"]];',
+  "function keyOf(e, bound) {",
+  "  for (const { section, keys, action } of bound) {",
+  '    if (section !== "global") continue;',
+  "  }",
+  "}",
+  'const list = NAMED.filter(([n]) => known.has(n))',
+  'const HIDDEN = new Set([\n  "space.move",\n]);',
+  "class Palette{",
+  '  init() {\n    this.query = "";\n    this.handle = cx.focus_handle();\n  }',
+  "  close() {\n    closeOverlay(props().overlay);\n  }",
+  '  go(e) {\n      run(e.name, e.name === "layout.clone" && !e.args.name ? { name: shared("layout") ?? "main" } : e.args);\n  }',
+  "  render() {\n    const t = theme();\n    return v_flex()\n      .p(18)\n      .gap(10)\n      .bg(t.popover).child(div().rounded(7).border_color(t.accent));\n  }",
+  "}",
+].join("\n");
+const patchedPalette = patchPalette(paletteSample);
+check("the palette patch injects Omarchy chrome and the close/Keys/Settings wiring",
+  patchedPalette.includes(MARKER)
+  && patchedPalette.includes(" shared, setShared,")
+  && patchedPalette.includes('shared("palette.close")')
+  && patchedPalette.includes('setShared("palette.open", true)')
+  && patchedPalette.includes('section !== "global" && section !== "layout:workspace"')
+  && patchedPalette.includes('known.has(n) && n !== "app.help"')
+  && patchedPalette.includes('const HIDDEN = new Set([\n  "app.help",')
+  && patchedPalette.includes('command-bar.open_settings')
+  && patchedPalette.includes('command-bar.rename_tab')
+  && patchedPalette.includes('command-bar.confirm_close_tab')
+  && patchedPalette.includes('{ name: "workspace-picker" }')
+  && patchedPalette.includes("omarchyNative(theme())")
+  && patchedPalette.includes(".bg(t.background)\n      .border_1()\n      .border_color(t.frame)")
+  && patchedPalette.includes(".border_color(t.focus)")
+  && patchedPalette.includes(".rounded(omarchyRadius())"));
+check("the palette patch is idempotent", patchPalette(patchedPalette) === patchedPalette);
+
+const settingsSample = [
+  'import { shared, theme } from "herdr";',
+  "class Settings{",
+  "  init() {\n    this.handle = cx.focus_handle();\n    this.handle.focus();\n  }",
+  "  close() {\n    closeOverlay(props().overlay);\n  }",
+  '  whats() { return () => { closeOverlay(props()?.overlay); run("app.whats_new"); }; }',
+  '  add() { return run("mod.open", { name: "machine-add" }); }',
+  "  toggle(t, on) {\n    return div().rounded(10).bg(on ? t.accent : t.hover).child(div().rounded(8).bg(on ? t.accent_foreground : t.muted));\n  }",
+  "  primary(t) {\n    return div().rounded(7).bg(t.accent).text_color(t.accent_foreground);\n  }",
+  "  restart(t) {\n    return div()\n      .rounded(7)\n      .bg(t.accent)\n      .text_color(t.accent_foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.opacity(0.9));\n  }",
+  "  list(t) {\n    return v_flex().rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.popover)\n      .shadow_md()\n      .children();\n  }",
+  "  fontList(t) {\n    return v_flex().rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.background)\n      // Let the child's native scroll run",
+  "  render() {\n    const t = theme();\n    return h_flex().w_full()\n      .h(Math.max(1, Math.min(620, viewport.height * 0.85 / zoom - 2)))\n      .min_h(0)\n      .items_start()\n      .on_key_down();\n  }",
+  "}",
+].join("\n");
+const patchedSettings = patchSettings(settingsSample);
+check("the settings patch draws the Omarchy frame and shell surfaces",
+  patchedSettings.includes(MARKER)
+  && patchedSettings.includes(" shared, setShared,")
+  && patchedSettings.includes('setShared("settings.open", true)')
+  && patchedSettings.includes('shared("settings.close")')
+  && patchedSettings.includes("this.close(); run(\"app.whats_new\")")
+  && patchedSettings.includes(".bg(t.background)\n      .border_1()\n      .border_color(t.frame)\n      .rounded(omarchyRadius())")
+  && patchedSettings.includes(".bg(on ? t.selected : t.hover)")
+  && patchedSettings.includes(".bg(on ? t.accent : t.muted)")
+  && !patchedSettings.includes(".shadow_md()")
+  && patchedSettings.includes('{ name: "workspace-machine-add" }')
+  && patchedSettings.includes("omarchyNative(theme())")
+  && patchedSettings.includes(".rounded(omarchyRadius())"));
+check("the settings patch is idempotent", patchSettings(patchedSettings) === patchedSettings);
 check("every action in keys.json has a plain-English row, even one shadowed here",
   bindings.every((b) => RULES.some((r) => r.actions?.includes(b.action) || r.match?.test(b.action))),
   bindings.filter((b) => !RULES.some((r) => r.actions?.includes(b.action) || r.match?.test(b.action))).map((b) => b.action).join(", "));

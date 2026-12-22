@@ -2151,11 +2151,13 @@ export class Workspace extends View {
       props: { space: s.id, folder, action: "new" } });
   }
 
-  // Ctrl+R on the selected row: the app's own prompt, as the menu's Rename.
+  // Ctrl+R on the selected row: the workspace's Omarchy-styled rename prompt.
   renameRow(r) {
     if (r?.kind !== "space" || !r.s?.id) return;
     this.beforeRename();
-    run("space.rename", { id: r.s.id });
+    this.openDialog({ mod: "workspace-prompt", kind: "dialog", width: 380, frame: "none",
+      props: { title: "Rename space", value: r.s.named ? r.s.name : "",
+        command: { name: "space.rename", args: { id: r.s.id } } } });
   }
 
   // The find sheet's map, key for key, used by both views: walking with

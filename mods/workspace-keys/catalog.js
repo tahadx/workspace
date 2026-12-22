@@ -78,7 +78,7 @@ const RULES = [
   { group: "spaces", id: "space.next", actions: ["space.next"], title: "Next space" },
   { group: "spaces", id: "space.prev", actions: ["space.prev"], title: "Previous space" },
   { group: "spaces", id: "space.new", actions: ["command-bar.new_space", "space.new"], title: "New space" },
-  { group: "spaces", id: "space.rename", actions: ["space.rename"], title: "Rename the space" },
+  { group: "spaces", id: "space.rename", actions: ["space.rename", "command-bar.rename_space"], title: "Rename the space" },
   { group: "spaces", id: "space.close", actions: ["command-bar.close_space", "space.close"], title: "Close the space" },
 
   // Tabs
@@ -86,7 +86,7 @@ const RULES = [
   { group: "tabs", id: "tab.next", actions: ["tab.next"], title: "Next tab" },
   { group: "tabs", id: "tab.prev", actions: ["tab.prev"], title: "Previous tab" },
   { group: "tabs", id: "tab.new", actions: ["tab.new"], title: "New tab" },
-  { group: "tabs", id: "tab.rename", actions: ["tab.rename"], title: "Rename the tab" },
+  { group: "tabs", id: "tab.rename", actions: ["tab.rename", "command-bar.rename_tab"], title: "Rename the tab" },
   { group: "tabs", id: "tab.close", actions: ["tab.close", "command-bar.close_tab"], title: "Close the tab" },
 
   // Panes
@@ -127,8 +127,8 @@ const RULES = [
   { group: "terminal", id: "terminal.program", actions: ["terminal"], match: /^send:/, title: "Straight to the program, not the workspace" },
 
   // App and window
-  { group: "app", id: "app.palette", actions: ["app.palette"], title: "Command palette" },
-  { group: "app", id: "app.settings", actions: ["app.settings"], title: "Settings" },
+  { group: "app", id: "app.palette", actions: ["app.palette", "command-bar.open_palette"], title: "Command palette" },
+  { group: "app", id: "app.settings", actions: ["app.settings", "command-bar.open_settings", "command-bar.open_settings_machines"], title: "Settings" },
   { group: "app", id: "layout.switch", actions: ["layout.switch"], title: "Switch layout" },
   { group: "app", id: "app.zoom_in", actions: ["app.zoom_in"], title: "Bigger" },
   { group: "app", id: "app.zoom_out", actions: ["app.zoom_out"], title: "Smaller" },

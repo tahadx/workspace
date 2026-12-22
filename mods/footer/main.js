@@ -252,7 +252,7 @@ export default class Status extends View {
             )
             .tooltip("Machines")
             .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-            .on_click(() => run("app.settings", { section: "machines" }))
+            .on_click(() => run("command-bar.open_settings_machines"))
             .child(
               div()
                 .size(20)
@@ -297,7 +297,7 @@ export default class Status extends View {
               this.button(
                 "footer-settings",
                 "mods/icons/settings.svg",
-                () => run("app.settings"),
+                () => run("command-bar.open_settings"),
                 "Settings",
               ),
             ),

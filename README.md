@@ -101,7 +101,7 @@ cd workspace
 herdr-app do layout.switch --name workspace
 ```
 
-`install.sh` copies the layout, its twelve mods and its theme into
+`install.sh` copies the layout, its mods and its theme into
 `~/.config/herdr-app`, then merges this layout's keys into `keys.json`, adding
 only the bindings your file is missing. `HERDR_APP_HOME` installs elsewhere.
 
@@ -127,7 +127,10 @@ muted 1 px accent-tinted-edged flat menus, Hyprland's live corner rounding (0 ma
 every surface square), and the fontconfig `monospace` alias `omarchy font set`
 writes for both UI and terminals. Without Omarchy those two syncs are skipped:
 the committed theme stays as-is, corners stay square, and the user's own font
-settings are left untouched.
+settings are left untouched. Herdr's command palette, Settings screen, Files and
+Changes panels, and its dialogs (rename, confirm, Add a machine, Go to…) are
+replaced by workspace-owned mods in the same chrome and opened without Herdr's
+rounded, shadowed frame; the command bar re-applies the frame look on every load.
 
 ## More
 

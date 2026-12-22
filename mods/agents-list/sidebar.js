@@ -1768,7 +1768,8 @@ export class Sidebar extends Workspace {
         SEP,
         ...(isWorktreeSpace ? [] : [{ id: "sm-pin", icon: pin ? "pin-off" : "pin", label: pin ? "Unpin space" : "Pin space to the top",
           act: then(() => this.setPin(s)) }]),
-        { id: "sm-rename", icon: "square-pen", label: "Rename", act: then(() => run("space.rename", { id: s.id })) },
+        { id: "sm-rename", icon: "square-pen", label: "Rename", act: then(() => sidebarDialog({ mod: "workspace-prompt", kind: "dialog", width: 380, frame: "none",
+          props: { title: "Rename space", value: s.named ? s.name : "", command: { name: "space.rename", args: { id: s.id } } } })) },
         SEP,
         // A pinned space is never closed, and a worktree's space is ended by
         // removing its checkout: neither is offered a close of its own, so the
