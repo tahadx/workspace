@@ -46,6 +46,9 @@ check("the sheet says what the sidebar key does, not its raw action",
   JSON.stringify(row("Show or hide the sidebar")));
 check("the find sheet key is in the workspace's words",
   row("Find spaces, agents and worktrees")?.keys.includes("Alt F"));
+check("the sidebar mode toggle is in the workspace's words",
+  JSON.stringify(row("Switch Spaces & agents / Threads")?.keys) === JSON.stringify(["Alt T"])
+  && keys["layout:workspace"]?.["alt-t"] === "command-bar.toggle_sidebar_view");
 check("the keybinds sheet names its own key",
   (row("Show this keybinds sheet")?.keys ?? []).includes("Ctrl ?"));
 check("numbered keys read as one range",

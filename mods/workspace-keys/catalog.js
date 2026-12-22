@@ -114,6 +114,7 @@ const RULES = [
 
   // Sidebar and find sheet
   { group: "sidebar", id: "sidebar.cycle", actions: ["command-bar.cycle_sidebar"], title: "Show or hide the sidebar" },
+  { group: "sidebar", id: "sidebar.view", actions: ["command-bar.toggle_sidebar_view"], title: "Switch Spaces & agents / Threads" },
   { group: "sidebar", id: "sidebar.focus", actions: ["command-bar.focus_sidebar"], title: "Focus the sidebar, and back" },
   { group: "sidebar", id: "sidebar.flip", actions: ["command-bar.flip_layout"], title: "Move the sidebar to the other side" },
   { group: "sidebar", id: "sheet.open", actions: ["command-bar.open_sheet", "mod.open:agents-list"], title: "Find spaces, agents and worktrees" },

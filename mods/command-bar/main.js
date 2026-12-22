@@ -90,6 +90,19 @@ function toggleSidebar() {
   run("layout.hide", { id: "sidebar" });
 }
 
+// The sidebar's two pages: the spaces/agents list or the saved/live threads.
+function sidebarView() {
+  const stack = find(layout(), "sidebar-body");
+  return stack?.active === "threads" ? "threads" : "agents";
+}
+
+function toggleSidebarView() {
+  const next = sidebarView() === "threads" ? "agents" : "threads";
+  run("layout.select", { stack: "sidebar-body", child: next });
+  setShared("sidebar.view", next);
+  showSidebar();
+}
+
 // A place's name is the workspace-engine's rule; a mod cannot import another
 // mod, so the bar reads the same pin list. A pinned place keeps the name it was
 // pinned with — the pin's own name, else the folder it names — so a `cd` into a
@@ -520,6 +533,10 @@ export default class CommandBar extends View {
           const c = await nextCommand();
           if (c === "cycle_sidebar") {
             toggleSidebar();
+            cx.notify();
+          }
+          if (c === "toggle_sidebar_view") {
+            toggleSidebarView();
             cx.notify();
           }
           if (c === "open_sheet") toggleSheet();

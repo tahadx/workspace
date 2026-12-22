@@ -83,6 +83,7 @@ the sidebar is shown or hidden.
 | `ctrl-shift-m` | Move the sidebar to the other side |
 | `ctrl-shift-d` | Make a worktree in the active space's repo |
 | `alt-b` | Put the keyboard in the sidebar, and back |
+| `alt-t` | Switch the sidebar between Spaces & agents and Threads |
 | `alt-shift-n` / `ctrl-shift-n` | Make a space (from a worktree: the repo's main checkout) |
 | `alt-shift-q` | Close the active space |
 | `alt-w` | Make a worktree |
@@ -269,6 +270,7 @@ your other sections and merges this layout's. The three sections are `global`,
     "ctrl-shift-d": "command-bar.worktree_new",
     "ctrl-shift-b": "command-bar.cycle_sidebar",
     "alt-b": "command-bar.focus_sidebar",
+    "alt-t": "command-bar.toggle_sidebar_view",
     "alt-shift-n": "command-bar.new_space",
     "ctrl-shift-n": "command-bar.new_space",
     "alt-shift-q": "command-bar.close_space",

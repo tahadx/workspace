@@ -112,6 +112,7 @@
     "ctrl-shift-d": "command-bar.worktree_new",
     "ctrl-shift-b": "command-bar.cycle_sidebar",
     "alt-b": "command-bar.focus_sidebar",
+    "alt-t": "command-bar.toggle_sidebar_view",
     "alt-shift-n": "command-bar.new_space",
     "ctrl-shift-n": "command-bar.new_space",
     "alt-shift-q": "command-bar.close_space",
