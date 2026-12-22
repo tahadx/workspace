@@ -15,6 +15,8 @@ export const MARKER = "// OMARCHY_FRAME_PATCH";
 // Written in two pieces: tests/methods.test.mjs reads every member call in a
 // mod and would see a call here that only exists in the patched frame source.
 const CLOSE_CALL = "this." + "close()";
+const GO_CALL = "this." + "go(";
+const ROWS_CALL = "this." + "rows(";
 
 export const HELPER = `${MARKER}
 // Shell control shades over the active theme, the one Omarchy radius.
@@ -49,8 +51,8 @@ function omarchyNative(t) {
     input: omarchyMix(bg, fg, 0.40),
     edge: omarchyMix(bg, fg, 0.40),
     hoverEdge: omarchyMix(bg, fg, 0.25),
-    frame: omarchyMix(bg, acc, 0.18),
-    frameHover: omarchyMix(bg, acc, 0.30),
+    frame: omarchyMix(bg, fg, 0.07),
+    frameHover: omarchyMix(bg, fg, 0.25),
     muted: typeof t.ansi8 === "string" && /^#[0-9a-fA-F]{6}$/.test(t.ansi8) ? t.ansi8 : omarchyMix(bg, fg, 0.58),
     dim: omarchyMix(bg, fg, 0.44),
     focus: omarchyMix(bg, acc, 0.45),
@@ -77,6 +79,17 @@ function replaceAll(source, from, to) {
 export function patchPalette(source) {
   if (!source || source.includes(MARKER)) return source;
   let next = inject(source, HELPER);
+  // The search is a plain filter like the find sheet's: no text input and no
+  // caret, the root handles typing itself.
+  next = next.replace(
+    `    this.input = InputState.new({ placeholder: "Type a command…" });
+    this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; cx.notify(); });
+    this.input.on("submit", () => ${GO_CALL}${ROWS_CALL})[this.at]?.e));
+    this.input.focus();
+    cx.timer.after(600, () => this.input.focus());
+`,
+    "",
+  );
   // Open/close signal so Ctrl+Shift+P can toggle the palette we opened.
   next = next.replace(
     '    this.query = "";\n',
@@ -84,7 +97,7 @@ export function patchPalette(source) {
   );
   next = next.replace(
     "    this.handle = cx.focus_handle();\n",
-    '    this.handle = cx.focus_handle();\n    cx.timer.every(200, (cx) => {\n      const at = shared("palette.close") ?? 0;\n      if (at !== this.closeAt) { this.closeAt = at; ' + CLOSE_CALL + '; }\n    });\n',
+    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    cx.timer.after(80, () => this.handle.focus());\n    cx.timer.after(600, () => this.handle.focus());\n    cx.timer.every(200, (cx) => {\n      const at = shared("palette.close") ?? 0;\n      if (at !== this.closeAt) { this.closeAt = at; ' + CLOSE_CALL + '; }\n    });\n',
   );
   next = next.replace(
     "  close() {\n    closeOverlay(props().overlay);\n  }",
@@ -126,9 +139,90 @@ export function patchPalette(source) {
   // Flat background, 1px accent-tinted frame, the one radius.
   next = next.replace(
     "      .p(18)\n      .gap(10)\n      .bg(t.popover)",
-    "      .p(18)\n      .gap(10)\n      .bg(t.background)\n      .border_1()\n      .border_color(t.frame)\n      .rounded(omarchyRadius())\n      .overflow_hidden()",
+    "      .p(18)\n      .gap(10)\n      .bg(t.background)\n      .border_1()\n      .border_color(t.border)\n      .rounded(omarchyRadius())\n      .overflow_hidden()",
   );
-  next = next.replace(".border_color(t.accent)", ".border_color(t.focus)");
+  // The root handles typing like the find sheet; the search is a filter div,
+  // never a text input, so no caret is drawn.
+  next = next.replace(
+    `      .on_key_down((e, cx) => {
+        const k = e.key;
+        if (k === "escape") return ${CLOSE_CALL};
+        // Stops at the ends: wrapping jumps out of sight.
+        if (k === "down") this.at = Math.min(this.at + 1, rows.length - 1);
+        else if (k === "up") this.at = Math.max(this.at - 1, 0);
+        else if (k === "pagedown") this.at = Math.min(this.at + SHOWN, rows.length - 1);
+        else if (k === "pageup") this.at = Math.max(this.at - SHOWN, 0);
+        else return;
+        cx.stop_propagation();
+        cx.notify();
+      })`,
+    `      .on_key_down((e, cx) => {
+        const k = e.key;
+        const m = e.modifiers ?? {};
+        const ctrl = Boolean(m.control);
+        if (k === "escape") return ${CLOSE_CALL};
+        if (k === "enter") { ${GO_CALL}rows[this.at]?.e); cx.stop_propagation(); return cx.notify(); }
+        if (k === "backspace") {
+          this.query = ctrl ? this.query.replace(/\\\\s*[^\\\\s]+\\\\s*$/, "") : this.query.slice(0, -1);
+          this.at = 0;
+        } else if (k === "space") {
+          this.query += " ";
+          this.at = 0;
+        } else if (k.length === 1 && !ctrl && !m.alt && !m.platform) {
+          this.query += k;
+          this.at = 0;
+        } else if (k === "down") this.at = Math.min(this.at + 1, rows.length - 1);
+        else if (k === "up") this.at = Math.max(this.at - 1, 0);
+        else if (k === "pagedown") this.at = Math.min(this.at + SHOWN, rows.length - 1);
+        else if (k === "pageup") this.at = Math.max(this.at - SHOWN, 0);
+        else return;
+        cx.stop_propagation();
+        cx.notify();
+      })`,
+  );
+  // The search field is the find sheet's: 42 px, hairline frame, flush
+  // background, the search mark, and a clear button once there is text.
+  next = next.replace(
+    `        h_flex()
+          .h(36)
+          .flex_none()
+          .px(10)
+          .gap(10)
+          .items_center()
+          .rounded(9)
+          .border_1()
+          .border_color(t.accent)
+          .bg(t.background)
+          .child(svg(win()?.platform === "macos" ? "frame/palette/command.svg" : "mods/workspace-chrome/search.svg").size(16).text_color(t.dim))
+          .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground))
+          .child(div().text_size(11).text_color(t.dim).child("Esc")),`,
+    `        h_flex()
+          .h(42)
+          .flex_none()
+          .px(12)
+          .gap(9)
+          .items_center()
+          .rounded(omarchyRadius())
+          .border_1()
+          .border_color(t.border)
+          .bg(t.background)
+          .child(svg(win()?.platform === "macos" ? "frame/palette/command.svg" : "mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
+          .child(h_flex().flex_1().min_w(0).h_full().items_center()
+            .child(div().flex_1().min_w(0).flex().items_center()
+              .child(div().min_w(0).truncate().text_size(13).text_color(this.query ? t.foreground : omarchyWash(t.muted, "e6"))
+                .child(this.query || "Type a command…"))))
+          .when(Boolean(this.query), (el) => el.child(div().id("palette-clear").size(20).flex_none().rounded(omarchyRadius())
+            .flex().items_center().justify_center().text_color(t.muted)
+            .hover((s) => s.bg(omarchyWash(t.foreground, "12")).text_color(t.foreground))
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              this.query = "";
+              this.at = 0;
+              this.handle.focus();
+              cx.notify();
+            })
+            .child(svg("mods/agents-list/x.svg").size(12)))),`,
+  );
   next = applyRadius(next);
   next = replaceAll(next, "const t = theme();", "const t = omarchyNative(theme());");
   return next;
@@ -152,7 +246,7 @@ export function patchSettings(source) {
   // Root frame: the overlay opens without Herdr's rounded, shadowed frame.
   next = next.replace(
     "      .h(Math.max(1, Math.min(620, viewport.height * 0.85 / zoom - 2)))\n      .min_h(0)\n      .items_start()",
-    "      .h(Math.max(1, Math.min(620, viewport.height * 0.85 / zoom - 2)))\n      .min_h(0)\n      .items_start()\n      .bg(t.background)\n      .border_1()\n      .border_color(t.frame)\n      .rounded(omarchyRadius())\n      .overflow_hidden()",
+    "      .h(Math.max(1, Math.min(620, viewport.height * 0.85 / zoom - 2)))\n      .min_h(0)\n      .items_start()\n      .bg(t.background)\n      .border_1()\n      .border_color(t.border)\n      .rounded(omarchyRadius())\n      .overflow_hidden()",
   );
   // Accent marks state, never an opaque surface: switches and primary buttons
   // use the shell's selected/raised shades with the accent kept on the mark.
@@ -161,23 +255,23 @@ export function patchSettings(source) {
   next = replaceAll(
     next,
     ".bg(t.accent).text_color(t.accent_foreground)",
-    ".bg(t.raised).border_1().border_color(t.frame).text_color(t.foreground)",
+    ".bg(t.raised).border_1().border_color(t.border).text_color(t.foreground)",
   );
   next = replaceAll(
     next,
     ".bg(t.accent)\n      .text_color(t.accent_foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.opacity(0.9))",
-    ".bg(t.raised)\n      .border_1()\n      .border_color(t.frame)\n      .text_color(t.foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.bg(t.hover))",
+    ".bg(t.raised)\n      .border_1()\n      .border_color(t.border)\n      .text_color(t.foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.bg(t.hover))",
   );
   next = next.replace(".shadow_md()\n", "");
   next = replaceAll(next, 'name: "machine-add"', 'name: "workspace-machine-add"');
   // Popovers use the accent-tinted frame, like the workspace's own menus.
   next = next.replace(
     "      .rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.popover)",
-    "      .rounded(8)\n      .border_1()\n      .border_color(t.frame)\n      .bg(t.popover)",
+    "      .rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.popover)",
   );
   next = next.replace(
     "      .rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.background)\n      // Let the child's native scroll run",
-    "      .rounded(8)\n      .border_1()\n      .border_color(t.frame)\n      .bg(t.background)\n      // Let the child's native scroll run",
+    "      .rounded(8)\n      .border_1()\n      .border_color(t.border)\n      .bg(t.background)\n      // Let the child's native scroll run",
   );
   next = applyRadius(next);
   next = replaceAll(next, "const t = theme();", "const t = omarchyNative(theme());");

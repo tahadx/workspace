@@ -241,7 +241,7 @@ export default class Picker extends View {
       .p(18)
       .gap(10)
       .bg(t.background)
-      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.border).rounded(radius()).overflow_hidden()
       .text_size(13)
       .on_key_down((e, cx) => {
         const k = e.key;
@@ -259,7 +259,7 @@ export default class Picker extends View {
       })
       .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Go to…")).child(div().id("picker-esc").px(6).py(2).rounded(radius()).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(
-        h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(radius()).border_1().border_color(t.focus).bg(t.background)
+        h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(radius()).border_1().border_color(t.border).bg(t.background)
           .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
           .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground)),
       )

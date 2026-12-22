@@ -135,8 +135,8 @@ from your current theme on every theme switch, so a local diff after switching
 is expected: the committed copy is the default for users without the Omarchy
 integration, and everyone else's is generated on their own machine. The chrome
 follows Omarchy natively: the shell's 4/8/12/18/22/25/40% control shades and
-muted 1 px accent-tinted-edged flat menus, Hyprland's live corner rounding (0 makes
-every surface square), and the fontconfig `monospace` alias `omarchy font set`
+flat 1 px 7% foreground hairlines on every frame, menu and input (no accent edges),
+Hyprland's live corner rounding (0 makes every surface square), and the fontconfig `monospace` alias `omarchy font set`
 writes for both UI and terminals. Without Omarchy those two syncs are skipped:
 the committed theme stays as-is, corners stay square, and the user's own font
 settings are left untouched. Herdr's command palette, Settings screen, Files and

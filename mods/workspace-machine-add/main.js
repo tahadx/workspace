@@ -162,7 +162,7 @@ export default class MachineAdd extends View {
   logoutCard(t, m) {
     const command = `sudo loginctl enable-linger -- ${shellArg(m.logout_linger_user ?? "<user>")}`;
     return v_flex().id(`ma-logout-${m.name}`).mx(10).mb(8).p(12).gap(8).rounded(radius())
-      .bg(t.blocked + "14").border_1().border_color(t.blocked + "40")
+      .bg(t.blocked + "14").border_1().border_color(t.border)
       .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`Agents on ${m.name} stop when you disconnect`))
       .child(div().text_size(12.5).line_height("18px").text_color(t.muted)
         .child("The server ends your programs when your last login closes, for example when your laptop sleeps."))
@@ -185,7 +185,7 @@ export default class MachineAdd extends View {
       .rounded(radius())
       .bg(t.blocked + "14")
       .border_1()
-      .border_color(t.blocked + "40")
+      .border_color(t.border)
       .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`${mac.name} is a Mac: allow its folders once`))
       .child(
         div()
@@ -207,7 +207,7 @@ export default class MachineAdd extends View {
               .flex()
               .items_center()
               .rounded(radius())
-              .bg(t.selected).border_1().border_color(t.frame)
+              .bg(t.selected).border_1().border_color(t.border)
               .text_color(t.foreground)
               .text_size(12)
               .font_medium()
@@ -260,7 +260,7 @@ export default class MachineAdd extends View {
               .items_center()
               .rounded(radius())
               .border_1()
-              .border_color(t.input)
+              .border_color(t.border)
               .bg(t.raised)
               .text_size(12)
               .font_medium()
@@ -302,7 +302,7 @@ export default class MachineAdd extends View {
       .min_h(0)
       .p(18)
       .bg(t.background)
-      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.border).rounded(radius()).overflow_hidden()
       .text_color(t.foreground)
       .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child("Add a machine")).child(div().id("ma-esc").px(6).py(2).rounded(radius()).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(
@@ -342,7 +342,7 @@ export default class MachineAdd extends View {
               .items_center()
               .rounded(radius())
               .border_1()
-              .border_color(this.inputFocused ? t.focus : t.border)
+              .border_color(t.border)
               .bg(t.background)
               .text_size(13)
               .text_color(t.foreground),
@@ -355,7 +355,7 @@ export default class MachineAdd extends View {
               .flex()
               .items_center()
               .rounded(radius())
-              .bg(t.selected).border_1().border_color(t.frame)
+              .bg(t.selected).border_1().border_color(t.border)
               .text_color(t.foreground)
               .text_size(12.5)
               .font_medium()

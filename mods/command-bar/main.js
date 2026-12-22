@@ -285,7 +285,7 @@ function toggleKeys() {
 // keys, buttons and palette entries toggle the same overlay.
 function togglePalette() {
   if (shared("palette.open")) { setShared("palette.close", Date.now()); return; }
-  openOverlay({ mod: "frame-palette", kind: "dialog", width: 620, height: 408, frame: "none" });
+  openOverlay({ mod: "frame-palette", kind: "dialog", width: 620, height: 414, frame: "none" });
 }
 
 function toggleSettings(section) {
@@ -605,7 +605,7 @@ export default class CommandBar extends View {
       .p(5)
       .bg(t.popover)
       .border(1)
-      .border_color(t.frame)
+      .border_color(t.border)
       .rounded(radius())
       .overflow_hidden()
       .text_size(12)
@@ -680,7 +680,7 @@ export default class CommandBar extends View {
     const tabs = (spaces().find((s) => s.active)?.tabs ?? []).filter((tab) => this.hiddenMenu.ids.includes(tab.id));
     const pick = (tab) => { close(); run("tab.select", { id: tab.id }); };
     return v_flex().id("hidden-tabs").track_focus(this.hiddenMenu.focus).w_full().min_h(0).p(5).bg(t.popover)
-      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden().text_size(12.8)
+      .border(1).border_color(t.border).rounded(radius()).overflow_hidden().text_size(12.8)
       .when(tabs.length > 9, (el) => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.hiddenMenu.scroll))
       .on_key_down((e, cx) => {
         if (e.key === "escape") close();
@@ -818,12 +818,12 @@ export default class CommandBar extends View {
       .rounded(radius())
       .border(1)
       .border_color("#00000000")
-      .when(a.focused, (el) => el.bg(t.selected).border_color(wash(t.accent, "66")))
-      .when(!a.focused && a.status === "blocked", (el) => el.bg(wash(t.blocked, "12")).border_color(wash(t.blocked, "33")))
+      .when(a.focused, (el) => el.bg(t.selected).border_color(t.border))
+      .when(!a.focused && a.status === "blocked", (el) => el.bg(wash(t.blocked, "12")).border_color(t.border))
       .items_center()
       .cursor_pointer()
       .tooltip(presenceLabel(a))
-      .hover((s) => s.bg(t.hover).border_color(wash(t.accent, "44")))
+      .hover((s) => s.bg(t.hover).border_color(t.border))
       .on_mouse_down("left", stopPress)
       .on_click((_e, cx) => {
         cx.stop_propagation();

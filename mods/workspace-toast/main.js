@@ -46,7 +46,7 @@ export default class Toast extends View {
       .when(!p.fitHeight, (el) => el.size_full())
       .bg(t.background)
       .border(1)
-      .border_color(t.frame)
+      .border_color(t.border)
       .rounded(radius())
       .overflow_hidden()
       .cursor_pointer()

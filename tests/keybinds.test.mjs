@@ -147,10 +147,10 @@ const paletteSample = [
   'const list = NAMED.filter(([n]) => known.has(n))',
   'const HIDDEN = new Set([\n  "space.move",\n]);',
   "class Palette{",
-  '  init() {\n    this.query = "";\n    this.handle = cx.focus_handle();\n  }',
+  '  init() {\n    this.query = "";\n    this.input = InputState.new({ placeholder: "Type a command…" });\n    this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; cx.notify(); });\n    this.input.on("submit", () => this.go(this.rows()[this.at]?.e));\n    this.input.focus();\n    cx.timer.after(600, () => this.input.focus());\n    this.handle = cx.focus_handle();\n  }',
   "  close() {\n    closeOverlay(props().overlay);\n  }",
   '  go(e) {\n      run(e.name, e.name === "layout.clone" && !e.args.name ? { name: shared("layout") ?? "main" } : e.args);\n  }',
-  "  render() {\n    const t = theme();\n    return v_flex()\n      .p(18)\n      .gap(10)\n      .bg(t.popover).child(div().rounded(7).border_color(t.accent));\n  }",
+  '  render() {\n    const t = theme();\n    return v_flex()\n      .p(18)\n      .gap(10)\n      .bg(t.popover)\n      .child(\n        h_flex()\n          .h(36)\n          .flex_none()\n          .px(10)\n          .gap(10)\n          .items_center()\n          .rounded(9)\n          .border_1()\n          .border_color(t.accent)\n          .bg(t.background)\n          .child(svg(win()?.platform === "macos" ? "frame/palette/command.svg" : "mods/workspace-chrome/search.svg").size(16).text_color(t.dim))\n          .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground))\n          .child(div().text_size(11).text_color(t.dim).child("Esc")),\n      )\n      .on_key_down((e, cx) => {\n        const k = e.key;\n        if (k === "escape") return this.close();\n        // Stops at the ends: wrapping jumps out of sight.\n        if (k === "down") this.at = Math.min(this.at + 1, rows.length - 1);\n        else if (k === "up") this.at = Math.max(this.at - 1, 0);\n        else if (k === "pagedown") this.at = Math.min(this.at + SHOWN, rows.length - 1);\n        else if (k === "pageup") this.at = Math.max(this.at - SHOWN, 0);\n        else return;\n        cx.stop_propagation();\n        cx.notify();\n      });\n  }',
   "}",
 ].join("\n");
 const patchedPalette = patchPalette(paletteSample);
@@ -167,9 +167,16 @@ check("the palette patch injects Omarchy chrome and the close/Keys/Settings wiri
   && patchedPalette.includes('command-bar.confirm_close_tab')
   && patchedPalette.includes('{ name: "workspace-picker" }')
   && patchedPalette.includes("omarchyNative(theme())")
-  && patchedPalette.includes(".bg(t.background)\n      .border_1()\n      .border_color(t.frame)")
-  && patchedPalette.includes(".border_color(t.focus)")
-  && patchedPalette.includes(".rounded(omarchyRadius())"));
+  && patchedPalette.includes(".bg(t.background)\n      .border_1()\n      .border_color(t.border)")
+  && patchedPalette.includes(".h(42)")
+  && patchedPalette.includes(".border_color(t.border)")
+  && patchedPalette.includes('"palette-clear"')
+  && patchedPalette.includes(".rounded(omarchyRadius())")
+  && !patchedPalette.includes("InputState.new")
+  && !patchedPalette.includes("Input.new(")
+  && !patchedPalette.includes("this.input")
+  && patchedPalette.includes('k === "backspace"')
+  && patchedPalette.includes("this.handle.focus()"));
 check("the palette patch is idempotent", patchPalette(patchedPalette) === patchedPalette);
 
 const settingsSample = [
@@ -194,7 +201,7 @@ check("the settings patch draws the Omarchy frame and shell surfaces",
   && patchedSettings.includes('setShared("settings.open", true)')
   && patchedSettings.includes('shared("settings.close")')
   && patchedSettings.includes("this.close(); run(\"app.whats_new\")")
-  && patchedSettings.includes(".bg(t.background)\n      .border_1()\n      .border_color(t.frame)\n      .rounded(omarchyRadius())")
+  && patchedSettings.includes(".bg(t.background)\n      .border_1()\n      .border_color(t.border)\n      .rounded(omarchyRadius())")
   && patchedSettings.includes(".bg(on ? t.selected : t.hover)")
   && patchedSettings.includes(".bg(on ? t.accent : t.muted)")
   && !patchedSettings.includes(".shadow_md()")

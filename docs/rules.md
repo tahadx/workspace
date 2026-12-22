@@ -38,7 +38,8 @@ disagree, stop and ask — do not pick one.
 - While the sidebar is shown, the fixed **Spaces** row carries agent activity. While the
   sidebar is hidden, the command bar carries the same agents as a presence rail: one chip
   per agent in the app's stable order, with its space's mark and name, its program and its
-  state. The focused agent's chip is filled and ringed in `accent`; the chips are the count.
+  state. The focused agent's chip is filled and marked with its space's mark; borders stay the
+  7% foreground hairline, never accent. The chips are the count.
   A click focuses that agent; a right click opens its menu; `+N` opens the rest with
   arrows/Home/End, `Enter` to focus and `Esc` to close. `Alt+J` / `Alt+K` step them
   (`Alt+N` / `Alt+P` are aliases); with the sidebar shown, the same keys use its order.
@@ -231,8 +232,9 @@ disagree, stop and ask — do not pick one.
 - **The palette and Settings follow it too.** They are Herdr's own frame screens;
   the command bar opens them with `frame: "none"` and re-applies the Omarchy
   chrome on every load (`mods/command-bar/frame-omarchy.js`, because Herdr
-  rewrites `frame/*/main.js` on start): flat `background`, the 1 px accent
-  frame, the one radius, shell shades, no shadows and no opaque accent surfaces.
+  rewrites `frame/*/main.js` on start): flat `background`, the same 1 px 7%
+  foreground hairline as the sidebar and find sheet (never an accent border),
+  the one radius, shell shades, no shadows and no opaque accent surfaces.
   Their keys (`ctrl-shift-p`, `ctrl-,`), the command bar's palette button, the
   footer's settings button, the palette's Settings entry and its Workspace Keys
   entry all go through the bar; the palette carries no Herdr App → Keys entry.
@@ -250,11 +252,10 @@ disagree, stop and ask — do not pick one.
 - **Omarchy native chrome.** Every surface sits on the theme's `background`; controls use
   the shell's foreground-over-background shades (3% resting fill, 5% hover/focus, 7%
   hairline, 10% selected, 14% pressed, 25% hover edge, 40% control edge). Menus, popovers,
-  dialogs are flat `background` with a muted 1 px accent-tinted edge
-  (18% accent over background) and no shadow; the find sheet is flat `background` on
-  the same 7% foreground hairline as the sidebar and top bar, with no accent in its
-  frame, icon tile or search field; tooltips use a 4% fill and the same edge, and
-  other focused inputs use a 45% accent tint. Every framed surface takes the one
+  dialogs, panels, inputs, notifications and every other framed surface are flat
+  `background` on the same 7% foreground hairline as the sidebar and top bar, with
+  no accent in any border, frame, icon tile or search field and no shadow; tooltips
+  use a 4% fill and the same hairline. Every framed surface takes the one
   radius published by the command bar as `shared("omarchy.radius")`, read live from
   Hyprland's `decoration:rounding` (0 squares everything, dots and pills included); the
   command bar also syncs the fontconfig `monospace` alias into `settings.json`'s `font` and
@@ -263,8 +264,8 @@ disagree, stop and ask — do not pick one.
   the command bar carries the same 1 px `border` along its bottom edge: clean
   separation, no frame.
 - Every pane is a flat `background` card cut by the one Omarchy radius and separated by
-  the 1 px seam. Focus is a 1 px `accent` ring on the focused card, following its corners.
-  The resting border is the same 1 px in the pane background, so focus never moves text,
+  the 1 px seam. Focus is the 1 px `border` hairline on the focused card, following its
+  corners. The resting border is the same 1 px in the pane background, so focus never moves text,
   nothing dims, and a lone pane has no ring.
 - Read colours from `theme()` through each mod's `native.js`, write sizes in px at
   **zoom 1**, and take fonts and terminal metrics from settings. Never hardcode a font
@@ -325,6 +326,7 @@ disagree, stop and ask — do not pick one.
 | Piece | File |
 | --- | --- |
 | Window, sidebar block, command bar, pane chrome | `layouts/workspace.json` |
+| Layout preview (the Settings → Look thumbnail) | `layouts/workspace.svg` — flat Omarchy vector: sidebar marks, active tab, main pane, Files/Changes panel |
 | Files and Changes panels | `mods/workspace-files/`, `mods/workspace-changes/` (Omarchy-styled copies of Herdr's) |
 | Prompt, confirm, machine-add and picker dialogs | `mods/workspace-prompt/`, `mods/workspace-confirm/`, `mods/workspace-machine-add/`, `mods/workspace-picker/` |
 | Notifications | `mods/workspace-toast/` (layout root `toast`) |
@@ -352,9 +354,12 @@ herdr-app check mods/command-bar
 herdr-app check mods/glass-pane
 herdr-app check mods/worktrees
 herdr-app check mods/workspace-keys
+herdr-app check mods/workspace-toast
+herdr-app check mods/workspace-files
+herdr-app check mods/workspace-changes
 ```
 
 The tests named `engine`, `search`, `names`, `count`, `pins`, `pinned`, `reorder`, `removed`,
 `pending`, `sessions`, `split`, `children`, `worktree`, `stale-worktree`, `presence`,
-`bindings` and `keybinds` guard these rules. If a rule has no test, add one before
-changing the behaviour.
+`bindings`, `keybinds`, `initials` and `install` guard these rules. If a rule has no
+test, add one before changing the behaviour.

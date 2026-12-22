@@ -129,8 +129,8 @@ check("stepping focuses the next agent in that order",
   "the pressed key must move focus to the next chip, not open a list");
 check("the sidebar shown still uses the app's agent order",
   /if \(sidebarShown\(\)\) \{\s*run\(step > 0 \? "agent\.next" : "agent\.prev"\);/.test(bar));
-check("the focused chip is filled and ringed, with no bottom border",
-  /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(wash\(t\.accent/.test(bar)
+check("the focused chip is filled with the neutral hairline, no bottom border",
+  /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(t\.border\)/.test(bar)
   && !/\.bottom\(2\)/.test(bar),
   "the selection must read from the chip's own fill and ring, not an underline");
 check("the rail carries no step-key hint",
@@ -155,7 +155,7 @@ check("the chip's mark is the same space colour the sidebar uses",
   /const fill = spaceFill\(space, marks, t\)/.test(bar),
   "the chip and the sidebar must not disagree about a place's colour");
 check("only the agent on screen is filled",
-  /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(wash\(t\.accent/.test(bar)
+  /\.when\(a\.focused, \(el\) => el\.bg\(t\.selected\)\.border_color\(t\.border\)/.test(bar)
   && /\.when\(!a\.focused && a\.status === "blocked"/.test(bar));
 check("every chip carries the same parts: space, program, state",
   /const label = spaceLabel\(space, a\)/.test(bar)

@@ -28,7 +28,7 @@ export default class Confirm extends View {
     const p = props() ?? {};
     const button = (id, label, primary, onClick) =>
       h_flex().id(id).h(32).px(14).items_center().rounded(radius())
-        .border(1).border_color(primary ? t.frame : t.border)
+        .border(1).border_color(primary ? t.border : t.border)
         .bg(primary ? t.selected : t.raised).text_color(t.foreground)
         .text_size(12.5).font_medium().cursor_pointer().hover((s) => s.bg(t.hover))
         .on_click(onClick).child(label);
@@ -46,7 +46,7 @@ export default class Confirm extends View {
       .p(18)
       .gap(12)
       .bg(t.background)
-      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.border).rounded(radius()).overflow_hidden()
       .text_size(13)
       .child(h_flex().items_center()
         .child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(p.title ?? "Are you sure?"))

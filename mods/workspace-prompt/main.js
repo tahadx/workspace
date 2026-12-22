@@ -40,17 +40,17 @@ export default class Prompt extends View {
     const p = props() ?? {};
     const label = (text) => div().pt(16).pb(7).text_size(11.5).text_color(t.dim).child(text);
     const button = (id, text, primary, action) => h_flex().id(id).h(32).px(14).items_center().rounded(radius())
-      .border(1).border_color(primary ? t.frame : t.border)
+      .border(1).border_color(primary ? t.border : t.border)
       .bg(primary ? t.selected : t.raised)
       .text_color(t.foreground).text_size(12.5).font_medium().cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_click(action).child(text);
     return v_flex().id("prompt").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
-      .w_full().min_h(0).p(18).bg(t.background).border(1).border_color(t.frame).rounded(radius()).overflow_hidden().text_color(t.foreground)
+      .w_full().min_h(0).p(18).bg(t.background).border(1).border_color(t.border).rounded(radius()).overflow_hidden().text_color(t.foreground)
       .child(h_flex().items_center()
         .child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child((p.title ?? "").replace(/^./, (c) => c.toUpperCase())))
         .child(div().text_size(11).text_color(t.dim).child("Esc")))
       .child(label("Name"))
-      .child(Input.new(this.input).h(36).px(10).rounded(radius()).border(1).border_color(this.inputFocused ? t.focus : t.input).bg(t.background).text_size(12.8).text_color(t.foreground))
+      .child(Input.new(this.input).h(36).px(10).rounded(radius()).border(1).border_color(t.border).bg(t.background).text_size(12.8).text_color(t.foreground))
       .when(Boolean(p.hint), (el) => el.child(div().pt(6).text_size(11.5).text_color(t.dim).child(p.hint)))
       .child(h_flex().pt(20).gap(8).justify_end()
         .child(button("pm-cancel", "Cancel", false, () => closeOverlay(p.overlay)))

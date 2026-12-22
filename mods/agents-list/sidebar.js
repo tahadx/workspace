@@ -1808,7 +1808,7 @@ export class Sidebar extends Workspace {
     };
     let seen = -1;
     return v_flex().id(menu.kind === "agent" ? "agent-menu" : "space-menu").w_full().p(6).gap(1).bg(t.popover)
-      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden().text_size(13)
+      .border(1).border_color(t.border).rounded(radius()).overflow_hidden().text_size(13)
       .when(Boolean(handle), (el) => el.track_focus(handle).on_key_down((e, cx) => {
         if (e.key === "escape" || e.key === "q") { close(); cx.stop_propagation(); }
         else if (e.key === "down") step(1, cx);
@@ -1877,7 +1877,7 @@ export class Sidebar extends Workspace {
       .hover((s) => s.bg(wash(t.foreground, "0b")))
       .on_click(() => this.focusAgent(k))
       .child(this.childMark(t))
-      .child(div().mr(5).child(programTile(t, k.program, 18, 11.5).when(on, (el) => el.border_color(wash(t.accent, "70")))))
+      .child(div().mr(5).child(programTile(t, k.program, 18, 11.5).when(on, (el) => el.border_color(t.border))))
       .child(div().flex_1().min_w(0).truncate().text_color(t.foreground)
         .when(on, (el) => el.font_medium())
         .child(k.name || k.template || k.program?.name || k.address))
@@ -2123,7 +2123,7 @@ const when = this.since(a);
             this.helperTouched.add(a.address);
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
-          })).child(programTile(t, a.program, 18, 12.5).when(a.focused, (el) => el.border_color(wash(t.accent, "70")))))
+          })).child(programTile(t, a.program, 18, 12.5).when(a.focused, (el) => el.border_color(t.border))))
         .child(h_flex().flex_1().min_w(0).gap(5).items_center()
           .child(div().flex_1().min_w(0).max_w(full && more ? 150 : 200).truncate().text_size(13)
             .when(a.focused, (el) => el.font_medium())
@@ -2458,7 +2458,7 @@ const when = this.since(a);
             marks === "letter"
               ? div().w(18).h(18).flex_none().rounded(radius()).bg(wash(fill, "26")).relative()
                 .flex().items_center().justify_center()
-                .border(1).border_color(s.active ? wash(t.accent, "66") : wash(fill, "3a"))
+                .border(1).border_color(s.active ? t.border : wash(fill, "3a"))
                 .text_size(8.5).font_semibold().text_color(fill).child(spaceInitials(label))
                 // Pinned is the one section not named after a state, so there the
                 // tile carries it as a bead on the corner, like a portrait's status.
@@ -2951,7 +2951,7 @@ const when = this.since(a);
       // command bar's.
       .border(1)
       .border_t(0)
-      .border_color(this.kbPaint ? wash(t.accent, "7a") : t.chrome)
+      .border_color(this.kbPaint ? t.border : t.chrome)
       .when(this.kbPaint, (el) => el.bg(wash(t.accent, "08")))
       .text_size(13)
       .track_focus(this.handle)

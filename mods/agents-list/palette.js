@@ -1132,7 +1132,7 @@ export class Palette extends Workspace {
           .when(Boolean(r.depth) || this.isWorktree(s), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
           // A worktree space reads as a branch, not as a space of its own.
           .when(!this.isWorktree(s), (el) => el.child(this.avatar(t, s, Boolean(r.inPins), shown)
-            .when(s.active, (a) => a.border_color(wash(t.accent, "b0")))))
+            .when(s.active, (a) => a.border_color(t.border))))
           .when(this.isWorktree(s), (el) => el.child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted)))
           .child(this.label(shown, t, 13, s.active ? t.foreground : wash(t.foreground, "e6"), s.active, false).max_w(230))
           // The spine and the filled row already say "current"; a pill on top of
@@ -1213,7 +1213,7 @@ export class Palette extends Workspace {
           .on_click(() => this.openRow(this.paletteRow(r)))
           // A child of a space, marked the way a worktree child is.
           .when(Boolean(r.depth), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
-          .child(programTile(t, p, 20, 13).when(a.focused, (el) => el.border_color(wash(t.accent, "70"))))
+          .child(programTile(t, p, 20, 13).when(a.focused, (el) => el.border_color(t.border)))
           .child(h_flex().flex_1().min_w(0).gap(6).items_center()
             .child(this.label(a.title || p?.name || a.app || "agent", t, 13, a.status === "idle" ? t.muted : t.foreground, a.focused))
             .when(Boolean(a.tab_name) && !/^\d+$/.test(a.tab_name ?? ""), (el) => el.child(div().flex_none().max_w(90).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(a.tab_name))))

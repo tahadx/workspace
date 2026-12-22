@@ -48,16 +48,14 @@ hover edge at 25% and the control edge at 40%. `muted` is the palette's muted
 stop and `dim` is a 44% foreground mix. Text selection is the theme's
 `selection` with the bright foreground.
 
-`accent` marks focus, the active place's spine, the keyboard row's wash, the
-working state and the focused split's ring; it is never an opaque surface.
-Menus, popovers and dialogs are flat `background` framed with a muted 1 px
-accent-tinted edge (18% accent over background), and tooltips are a 4% raised
-fill with the same edge. The find sheet is flat `background` like the sidebar
-and top bar, on their 7% foreground hairline with no accent in its frame, icon
-tile or search field. Other focused inputs use a slightly stronger 45% accent
-tint, never full-strength accent or white. The sidebar search pill stays on the
-same 7% foreground hairline as the sidebar and top-bar separators, with no
-accent. There are no shadows, gradients or translucent chrome. Space marks and
+`accent` marks focus (the active place's spine, the keyboard row's wash, the
+working state, the active tab's unzoom mark); it is never an opaque surface and
+never draws a border. Menus, popovers, dialogs, panels, notifications, tooltips
+and inputs are flat `background` (or the shell's small fills) framed with the
+same 1 px 7% foreground hairline as the sidebar and top bar, with no accent in
+any frame, icon tile or search field and never a full-strength accent or white
+border. Focus is carried by fills, weight and spines, not an accent outline. The
+sidebar search pill stays on the same 7% foreground hairline as the separators. There are no shadows, gradients or translucent chrome. Space marks and
 program tiles are the only saturated fills. A space mark is one small square
 tile in both modes, tinted with the space's colour and edged in that same colour:
 Color mode holds only a small solid square of the colour; Letter mode holds the
@@ -95,22 +93,22 @@ the sidebar is hidden, the command bar's right edge takes on the live agents as
 a compact presence rail: one quiet chip per agent with its space's mark and
 name, its program's mark and its state inline (a breathing `!`, a turning ring, a
 finished dot, a hollow idle ring). Every chip has the same parts. Only the agent
-on screen is filled and ringed in `accent`, matching
-the active tab's filled card; the rest are plain text until hovered. The chips
+on screen is filled in `selected`, matching the active tab's filled card, with
+the neutral hairline; the rest are plain text until hovered. The chips
 are the only count — no label, no aggregate pill. Seven fit on a wide bar; `+N`
 opens a scrollable list of the rest. `Alt+J` / `Alt+K` step the focused agent in the
-rail's order (`Alt+N` / `Alt+P` are aliases); its chip is filled and ringed in
-`accent`. It is the sidebar's list kept in view, never a second copy of it.
+rail's order (`Alt+N` / `Alt+P` are aliases); its chip is filled in `selected`
+with the neutral hairline. It is the sidebar's list kept in view, never a second copy of it.
 
 ## Elevation & Depth
 
 Flatness is the native depth language. There are no soft shadows, blur or
 gradients: depth is carried by the shell's 4/8/12/18/22/40% foreground mixes
-and by muted 1 px accent-tinted edges (18%) on controls, menus, popovers and
-dialogs, with 7% foreground hairlines for rules and the find sheet. Never a
-full-strength accent or white frame. Every overlay opens without Herdr's own rounded, shadowed frame so
+and by 1 px 7% foreground hairlines on controls, menus, popovers, dialogs,
+panels, notifications and rules alike. Never an accent-tinted, full-strength
+accent or white border. Every overlay opens without Herdr's own rounded, shadowed frame so
 the mod draws that flat soft edge itself. Focus is carried by the active tab,
-and inside a split by a 1 px `accent` ring on the focused pane. Every pane's
+and inside a split by a 1 px `border` hairline on the focused pane. Every pane's
 corners follow the one Omarchy radius, and the ring follows that curve. Its
 resting border is the same 1 px in the pane's background, so gaining focus
 never moves or reflows the text, and nothing dims. Split panes are joined by a
@@ -154,9 +152,10 @@ app so a refresh after a Herdr update is one copy.
 - Do keep the sidebar's two states — shown at its remembered width, or hidden —
   reachable from one control and from the same key.
 - Do keep every colour on `theme()` and the shell's 4/8/12/18/22/25/40% mixes,
-  every framed surface on the one Omarchy radius, every popup on its flat 1 px
-  edge with no shadow, and the find sheet on the 7% foreground hairline — never
-  a full-strength accent or white border.
+  every framed surface on the one Omarchy radius and its flat 1 px 7% foreground
+  hairline with no shadow — sidebar, find sheet, panels, menus, dialogs,
+  notifications, palette, Settings and inputs alike — never an accent-tinted,
+  full-strength accent or white border.
 - Do let the Omarchy theme, `omarchy font set` and Hyprland's corners land
   live: the shell and T3 Code already follow them, and this window must too.
 - Don't add floating tabs, a second accent, a selected-row border, a second

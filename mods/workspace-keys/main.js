@@ -4,8 +4,8 @@
 // rebind lands here with no edit to this file. Context keys the sidebar and the
 // find sheet read themselves sit under their own headings.
 
-import { View, div } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { View, div, svg } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
 import { keys, props, closeOverlay, theme, window, shared, setShared } from "herdr";
 import { native, radius } from "./native.js";
 import { sheet } from "./catalog.js";
@@ -16,19 +16,13 @@ export default class WorkspaceKeys extends View {
   init(_props, cx) {
     this.overlay = props()?.overlay ?? null;
     this.filter = "";
-    this.input = InputState.new({ placeholder: "Search keys or actions…" });
-    this.input.on("change", (_e, cx) => { this.filter = this.input.value(); cx.notify(); });
-    this.inputFocused = true;
-    this.input.on("focus", (_e, cx) => { this.inputFocused = true; cx.notify(); });
-    this.input.on("blur", (_e, cx) => { this.inputFocused = false; cx.notify(); });
     this.closeAt = shared("keys.close") ?? 0;
     setShared("keys.open", true);
     this.handle = cx.focus_handle();
     // The overlay mounts after init: ask for the keyboard on the first frame
     // and again once it has laid out, or typing would land on the pane behind.
     this.handle.focus();
-    this.input.focus();
-    cx.timer.after(100, () => { this.handle.focus(); this.input.focus(); });
+    cx.timer.after(100, () => this.handle.focus());
     cx.timer.every(200, (cx) => {
       const at = shared("keys.close") ?? 0;
       if (at !== this.closeAt) { this.closeAt = at; this.close(); }
@@ -74,17 +68,26 @@ export default class WorkspaceKeys extends View {
       .id("workspace-keys")
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
-        if (e.key === "escape") {
-          cx.stop_propagation();
-          this.close();
-        }
+        const k = e.key;
+        const m = e.modifiers ?? {};
+        const ctrl = Boolean(m.control);
+        if (k === "escape") this.close();
+        else if (k === "backspace") {
+          this.filter = ctrl ? this.filter.replace(/\s*[^\s]+\s*$/, "") : this.filter.slice(0, -1);
+        } else if (k === "space") {
+          this.filter += " ";
+        } else if (k.length === 1 && !ctrl && !m.alt && !m.platform) {
+          this.filter += k;
+        } else return;
+        cx.stop_propagation();
+        cx.notify();
       })
       .size_full()
       .min_h(0)
       .p(16)
       .gap(10)
       .bg(t.popover)
-      .border(1).border_color(t.frame).rounded(radius()).overflow_hidden()
+      .border(1).border_color(t.border).rounded(radius()).overflow_hidden()
       .text_size(13)
       .child(
         h_flex().items_center().justify_between()
@@ -98,9 +101,23 @@ export default class WorkspaceKeys extends View {
       )
       .child(div().text_size(11).text_color(t.dim).child("Only the keys this workspace uses, read live from keys.json."))
       .child(
-        Input.new(this.input).h(34).flex_none().px(10).items_center().rounded(radius())
-          .border(1).border_color(this.inputFocused ? t.focus : t.frame)
-          .bg(t.background).text_size(12.5).text_color(t.foreground),
+        h_flex().h(42).flex_none().px(12).gap(9).items_center().rounded(radius())
+          .border(1).border_color(t.border).bg(t.background)
+          .child(svg("mods/icons/search.svg").size(15).flex_none().text_color(t.dim))
+          .child(h_flex().flex_1().min_w(0).h_full().items_center()
+            .child(div().flex_1().min_w(0).flex().items_center()
+              .child(div().min_w(0).truncate().text_size(13).text_color(this.filter ? t.foreground : wash(t.muted, "e6"))
+                .child(this.filter || "Search keys or actions…"))))
+          .when(Boolean(this.filter), (el) => el.child(div().id("workspace-keys-clear").size(20).flex_none().rounded(radius())
+            .flex().items_center().justify_center().text_color(t.muted)
+            .hover((s) => s.bg(wash(t.foreground, "12")).text_color(t.foreground))
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              this.filter = "";
+              this.handle.focus();
+              cx.notify();
+            })
+            .child(svg("mods/agents-list/x.svg").size(12)))),
       )
       .child(
         div().flex_1().min_h(0).overflow_y_scrollbar().py(2)

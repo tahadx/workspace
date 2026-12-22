@@ -190,7 +190,7 @@
                   },
                   "focus": {
                     "width": 1,
-                    "color": "accent"
+                    "color": "border"
                   },
                   "focus_lone": false,
                   "corners": {
