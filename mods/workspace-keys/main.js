@@ -16,17 +16,13 @@ export default class WorkspaceKeys extends View {
   init(_props, cx) {
     this.overlay = props()?.overlay ?? null;
     this.filter = "";
-    this.closeAt = shared("keys.close") ?? 0;
     setShared("keys.open", true);
     this.handle = cx.focus_handle();
     // The overlay mounts after init: ask for the keyboard on the first frame
     // and again once it has laid out, or typing would land on the pane behind.
     this.handle.focus();
-    cx.timer.after(100, () => this.handle.focus());
-    cx.timer.every(200, (cx) => {
-      const at = shared("keys.close") ?? 0;
-      if (at !== this.closeAt) { this.closeAt = at; this.close(); }
-    });
+    cx.timer.after(0, () => this.handle.focus());
+    cx.timer.after(60, () => this.handle.focus());
   }
 
   // Esc and the header's button close it; the host calls close(cx) on teardown.

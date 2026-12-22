@@ -93,11 +93,11 @@ export function patchPalette(source) {
   // Open/close signal so Ctrl+Shift+P can toggle the palette we opened.
   next = next.replace(
     '    this.query = "";\n',
-    '    this.query = "";\n    this.closeAt = shared("palette.close") ?? 0;\n    setShared("palette.open", true);\n',
+    '    this.query = "";\n    setShared("palette.open", true);\n',
   );
   next = next.replace(
     "    this.handle = cx.focus_handle();\n",
-    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    cx.timer.after(80, () => this.handle.focus());\n    cx.timer.after(600, () => this.handle.focus());\n    cx.timer.every(200, (cx) => {\n      const at = shared("palette.close") ?? 0;\n      if (at !== this.closeAt) { this.closeAt = at; ' + CLOSE_CALL + '; }\n    });\n',
+    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    cx.timer.after(0, () => this.handle.focus());\n    cx.timer.after(60, () => this.handle.focus());\n',
   );
   next = next.replace(
     "  close() {\n    closeOverlay(props().overlay);\n  }",
@@ -238,7 +238,7 @@ export function patchSettings(source) {
   );
   next = next.replace(
     "    this.handle = cx.focus_handle();\n    this.handle.focus();",
-    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    setShared("settings.open", true);\n    this.closeAt = shared("settings.close") ?? 0;\n    cx.timer.every(200, (cx) => {\n      const at = shared("settings.close") ?? 0;\n      if (at !== this.closeAt) { this.closeAt = at; ' + CLOSE_CALL + '; }\n    });',
+    '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    setShared("settings.open", true);\n    cx.timer.after(0, () => this.handle.focus());\n',
   );
   next = next.replace(
     "  close() {\n    closeOverlay(props().overlay);\n  }",

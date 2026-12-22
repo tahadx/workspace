@@ -266,16 +266,33 @@ function relay(command) {
 // draws Omarchy's own flat 2px foreground border over the theme background.
 // Alt+F and every mark run this through the always-mounted bar, so it toggles
 // the same way mod.open did.
+let sheetOverlay = null;
+let keysOverlay = null;
+let paletteOverlay = null;
+let settingsOverlay = null;
+
 function toggleSheet() {
-  if (shared("search.open")) { setShared("search.close", Date.now()); return; }
-  openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
+  if (shared("search.open")) {
+    setShared("search.open", false);
+    if (sheetOverlay) closeOverlay(sheetOverlay);
+    else setShared("search.close", Date.now());
+    sheetOverlay = null;
+    return;
+  }
+  sheetOverlay = openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
 }
 
 // The workspace's own keybinds sheet: the same toggle from Ctrl+?, the footer's
 // keys button and the right-click menu, all through this always-mounted bar.
 function toggleKeys() {
-  if (shared("keys.open")) { setShared("keys.close", Date.now()); return; }
-  openOverlay({ mod: "workspace-keys", kind: "dialog", width: 820, height: 620, frame: "none" });
+  if (shared("keys.open")) {
+    setShared("keys.open", false);
+    if (keysOverlay) closeOverlay(keysOverlay);
+    else setShared("keys.close", Date.now());
+    keysOverlay = null;
+    return;
+  }
+  keysOverlay = openOverlay({ mod: "workspace-keys", kind: "dialog", width: 820, height: 620, frame: "none" });
 }
 
 // Herdr's command palette and settings are its own frame screens, and Herdr
@@ -284,13 +301,25 @@ function toggleKeys() {
 // first one opens. shared("palette.open") / shared("settings.open") let the
 // keys, buttons and palette entries toggle the same overlay.
 function togglePalette() {
-  if (shared("palette.open")) { setShared("palette.close", Date.now()); return; }
-  openOverlay({ mod: "frame-palette", kind: "dialog", width: 620, height: 416, frame: "none" });
+  if (shared("palette.open")) {
+    setShared("palette.open", false);
+    if (paletteOverlay) closeOverlay(paletteOverlay);
+    else setShared("palette.close", Date.now());
+    paletteOverlay = null;
+    return;
+  }
+  paletteOverlay = openOverlay({ mod: "frame-palette", kind: "dialog", width: 620, height: 416, frame: "none" });
 }
 
 function toggleSettings(section) {
-  if (shared("settings.open")) { setShared("settings.close", Date.now()); return; }
-  openOverlay({
+  if (shared("settings.open")) {
+    setShared("settings.open", false);
+    if (settingsOverlay) closeOverlay(settingsOverlay);
+    else setShared("settings.close", Date.now());
+    settingsOverlay = null;
+    return;
+  }
+  settingsOverlay = openOverlay({
     mod: "frame-settings",
     kind: "dialog",
     width: 880,
@@ -458,26 +487,11 @@ export default class CommandBar extends View {
             toggleSidebar();
             cx.notify();
           }
-          if (c === "open_sheet") {
-            toggleSheet();
-            cx.notify();
-          }
-          if (c === "open_keys") {
-            toggleKeys();
-            cx.notify();
-          }
-          if (c === "open_palette") {
-            togglePalette();
-            cx.notify();
-          }
-          if (c === "open_settings") {
-            toggleSettings();
-            cx.notify();
-          }
-          if (c === "open_settings_machines") {
-            toggleSettings("machines");
-            cx.notify();
-          }
+          if (c === "open_sheet") toggleSheet();
+          if (c === "open_keys") toggleKeys();
+          if (c === "open_palette") togglePalette();
+          if (c === "open_settings") toggleSettings();
+          if (c === "open_settings_machines") toggleSettings("machines");
           if (c === "rename_tab") renameTabPrompt();
           if (c === "rename_space") renameSpacePrompt();
           if (c === "rename_pane") renamePanePrompt();
@@ -920,7 +934,7 @@ export default class CommandBar extends View {
         await syncOmarchy();
       };
       cx.spawn(async () => { await sync(); });
-      cx.timer.every(4000, () => { if (window()?.visible) sync(); });
+      cx.timer.every(15000, () => { if (window()?.visible) sync(); });
     }
     const shown = sidebarShown();
     // The agent marks exist only while the sidebar is hidden; with it shown the

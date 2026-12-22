@@ -90,6 +90,13 @@ check("the footer has the keys button",
   && existsSync(join(root, "mods", "icons", "keyboard.svg")));
 check("the command bar has the palette button",
   /id\("cb-palette"\)[\s\S]{0,520}run\("command-bar\.open_palette"\)/.test(bar));
+check("the bar closes the overlays it opened immediately, without polling",
+  /let keysOverlay = null;/.test(bar)
+  && /closeOverlay\(keysOverlay\)/.test(bar)
+  && /closeOverlay\(sheetOverlay\)/.test(bar)
+  && /closeOverlay\(paletteOverlay\)/.test(bar)
+  && /closeOverlay\(settingsOverlay\)/.test(bar)
+  && !/if \(c === "open_keys"\) \{\n\s+toggleKeys\(\);\n\s+cx\.notify\(\);/.test(bar));
 check("the palette Button, footer and keys open Herdr's screens through the bar",
   layout["ctrl-shift-p"] === "command-bar.open_palette"
   && layout["ctrl-,"] === "command-bar.open_settings"
@@ -161,8 +168,8 @@ const patchedPalette = patchPalette(paletteSample);
 check("the palette patch injects Omarchy chrome and the close/Keys/Settings wiring",
   patchedPalette.includes(MARKER)
   && patchedPalette.includes(" shared, setShared,")
-  && patchedPalette.includes('shared("palette.close")')
   && patchedPalette.includes('setShared("palette.open", true)')
+  && !patchedPalette.includes("closeAt")
   && patchedPalette.includes('section !== "global" && section !== "layout:workspace"')
   && patchedPalette.includes('known.has(n) && n !== "app.help"')
   && patchedPalette.includes('const HIDDEN = new Set([\n  "app.help",')
@@ -203,7 +210,7 @@ check("the settings patch draws the Omarchy frame and shell surfaces",
   patchedSettings.includes(MARKER)
   && patchedSettings.includes(" shared, setShared,")
   && patchedSettings.includes('setShared("settings.open", true)')
-  && patchedSettings.includes('shared("settings.close")')
+  && !patchedSettings.includes("closeAt")
   && patchedSettings.includes("this.close(); run(\"app.whats_new\")")
   && patchedSettings.includes(".bg(t.background)\n      .border_1()\n      .border_color(t.border)\n      .rounded(omarchyRadius())")
   && patchedSettings.includes(".bg(on ? t.selected : t.hover)")

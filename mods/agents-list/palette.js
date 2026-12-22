@@ -81,10 +81,11 @@ export class Palette extends Workspace {
       this.handle?.focus();
       cx.notify();
     };
-    cx.timer.after(80, grab);
+    this.handle.focus();
+    cx.timer.after(0, grab);
     let tries = 0;
-    cx.timer.every(200, (cx) => {
-      if (this.everFocused || ++tries > 20) return;
+    cx.timer.every(30, (cx) => {
+      if (this.everFocused || ++tries > 40) return;
       grab(cx);
     });
     // A dialog opened from here takes the keyboard; when it closes, take it back.
@@ -93,7 +94,7 @@ export class Palette extends Workspace {
     // the sheet is not a reason to run a subprocess.
     let closed = shared("overlay.closed");
     let seenRev = shared("workspace.rev") ?? 0;
-    cx.timer.every(250, (cx) => {
+    cx.timer.every(50, (cx) => {
       // A new space from the sidebar is a place to go, so the sheet goes. The
       // sidebar raises this signal because the overlay cannot depend on its own
       // render arriving before the space does (a missed frame left the sheet
