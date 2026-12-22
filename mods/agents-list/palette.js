@@ -938,8 +938,6 @@ export class Palette extends Workspace {
     if (this.removingNow !== undefined && removingNow !== this.removingNow) this.load(cx);
     this.removingNow = removingNow;
     const t = native(theme());
-    // Whether the keyboard is on the panel, which the caret and border follow.
-    const live = Boolean(this.handle?.is_focused?.());
     const rows = this.rows();
     const pick = rows.filter((r) => r.kind !== "head");
     if (this.at === null) {
@@ -1363,19 +1361,9 @@ export class Palette extends Workspace {
         .bg(t.background)
         .child(svg("mods/icons/search.svg").size(15).flex_none().text_color(t.dim))
         .child(h_flex().flex_1().min_w(0).h_full().items_center()
-          // The caret is drawn where text goes, not laid out beside it: over the
-          // first character while the field is empty, right after the query once
-          // there is one. Laid out, it pushed the text aside.
           .child(div().flex_1().min_w(0).flex().items_center()
-            // The caret is a bar beside the text, sitting on the line's own height,
-            // so it reads as the text cursor: just left of the first character
-            // while the field is empty, just right of the query once there is one.
-            .when(live && !this.filter, (el) => el.child(div().w(1).h(16).flex_none().ml(-1).rounded(radius()).bg(t.accent)
-              .loop("opacity", { from: 0.15, to: 1, period: 900 })))
             .child(div().min_w(0).truncate().text_size(13).text_color(this.filter ? t.foreground : wash(t.muted, "e6"))
-              .child(this.filter || "Search spaces, worktrees, agents…"))
-            .when(live && Boolean(this.filter), (el) => el.child(div().w(1).h(16).flex_none().ml(1).rounded(radius()).bg(t.accent)
-              .loop("opacity", { from: 0.15, to: 1, period: 900 })))))
+              .child(this.filter || "Search spaces, worktrees, agents…"))))
         .when(Boolean(this.filter), (el) => el.child(div().id("pal-clear").size(20).flex_none().rounded(radius())
           .flex().items_center().justify_center().text_color(t.muted)
           .hover((s) => s.bg(wash(t.foreground, "12")).text_color(t.foreground))
