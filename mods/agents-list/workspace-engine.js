@@ -75,9 +75,10 @@ export function programTile(t, p, size = 22, glyph = 14) {
     .when(!pic && (plain || !p?.name), (el) => el.child(svg(plain ? "mods/icons/terminal.svg" : "mods/icons/layers.svg").size(glyph).text_color(t.muted)));
 }
 
-// A small keyboard cap, so shortcuts read as keys rather than as prose.
-export const keycap = (t, label, tone = t.muted) => div().flex_none().h(18).px(5).rounded(radius())
-  .bg(wash(t.foreground, "10")).border(1).border_color(wash(t.foreground, "1c"))
+// A small keyboard cap, so shortcuts read as keys rather than as prose: the
+// same flat raised tile and neutral hairline as the keybinds sheet.
+export const keycap = (t, label, tone = t.foreground) => div().flex_none().h(19).px(5).rounded(radius())
+  .bg(t.raised).border(1).border_color(t.border)
   .text_size(9.5).font_medium().text_color(tone).flex().items_center().child(label);
 
 // A place's tag in a quiet pill, so it reads as a badge and not as one more piece

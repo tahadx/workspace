@@ -231,6 +231,11 @@ export function patchPalette(source) {
 export function patchSettings(source) {
   if (!source || source.includes(MARKER)) return source;
   let next = inject(source, HELPER);
+  // The section icons are the workspace's minimal 1.5 px set, not Herdr's stock frame icons.
+  next = next.replace(
+    "const I = (name) => `frame/settings/${name}.svg`;",
+    "const I = (name) => `mods/icons/settings-${name}.svg`;",
+  );
   next = next.replace(
     "    this.handle = cx.focus_handle();\n    this.handle.focus();",
     '    this.handle = cx.focus_handle();\n    this.handle.focus();\n    setShared("settings.open", true);\n    this.closeAt = shared("settings.close") ?? 0;\n    cx.timer.every(200, (cx) => {\n      const at = shared("settings.close") ?? 0;\n      if (at !== this.closeAt) { this.closeAt = at; ' + CLOSE_CALL + '; }\n    });',

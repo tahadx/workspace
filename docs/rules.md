@@ -234,7 +234,9 @@ disagree, stop and ask — do not pick one.
   chrome on every load (`mods/command-bar/frame-omarchy.js`, because Herdr
   rewrites `frame/*/main.js` on start): flat `background`, the same 1 px 7%
   foreground hairline as the sidebar and find sheet (never an accent border),
-  the one radius, shell shades, no shadows and no opaque accent surfaces.
+  the one radius, shell shades, no shadows and no opaque accent surfaces. The
+  Settings section icons are the workspace's own 1.5 px line icons
+  (`mods/icons/settings-*.svg`), not Herdr's heavier stock frame icons.
   Their keys (`ctrl-shift-p`, `ctrl-,`), the command bar's palette button, the
   footer's settings button, the palette's Settings entry and its Workspace Keys
   entry all go through the bar; the palette carries no Herdr App → Keys entry.

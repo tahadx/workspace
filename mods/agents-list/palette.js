@@ -1239,7 +1239,7 @@ export class Palette extends Workspace {
         const pinned = !this.isWorktree(sel.s) && Boolean(this.spacePin(sel.s));
         const close = this.isWorktree(sel.s) ? "remove worktree" : "close space";
         return [
-          { k: "↵", l: "switch" },
+          { k: "Enter", l: "switch" },
           { k: "⌃J/K", l: "move" },
           { k: "⌃R", l: "rename" },
           { k: "⌃A", l: "worktree" },
@@ -1248,18 +1248,18 @@ export class Palette extends Workspace {
           ...(pinned ? [] : [{ k: "⌃D", l: close }]),
         ];
       }
-      if (sel?.kind === "pin") return [{ k: "↵", l: "open shell" }, { k: "⌃P", l: "unpin" }];
-      if (sel?.kind === "worktree") return [{ k: "↵", l: "open" }, { k: "⌃A", l: "worktree" }, { k: "⌃D", l: "remove" }];
+      if (sel?.kind === "pin") return [{ k: "Enter", l: "open shell" }, { k: "⌃P", l: "unpin" }];
+      if (sel?.kind === "worktree") return [{ k: "Enter", l: "open" }, { k: "⌃A", l: "worktree" }, { k: "⌃D", l: "remove" }];
       if (sel?.kind === "agent") {
         const s = frameCache("spaces", spaces).find((x) => x.id === sel.a.space);
         return [
-          { k: "↵", l: "focus" },
+          { k: "Enter", l: "focus" },
           { k: "⌃A", l: "worktree" },
           { k: "⌃P", l: this.spacePin(s) ? "unpin" : "pin" },
           { k: "⌃D", l: sel.a.parent ? "ends with its parent" : "stop" },
         ];
       }
-      return [{ k: "↑↓", l: "choose" }, { k: "↵", l: "open" }];
+      return [{ k: "↑↓", l: "choose" }, { k: "Enter", l: "open" }];
     })();
 
     // One chip per state that has something in it: the panel opens saying where
@@ -1411,15 +1411,15 @@ export class Palette extends Workspace {
           .child(div().absolute().bottom(11).left(0).right(0).h(8).bg(wash(t.popover, "33")))))
       // The hint strip sits centred between its hairline and the panel's edge, so
       // it reads as a footer rather than as text pressed against the bottom.
-      .child(h_flex().flex_none().gap(10).items_center().pt(14).border_t(1).border_color(wash(t.foreground, "08")).overflow_hidden()
+      .child(h_flex().flex_none().gap(10).items_center().pt(14).border_t(1).border_color(t.border).overflow_hidden()
         .when(Boolean(this.note), (el) => el.child(div().flex_none().max_w(240).truncate().text_size(10).text_color(t.accent).child(this.note)))
-        .children(hints.map((h) => h_flex().flex_none().gap(5).items_center()
+        .children(hints.map((h) => h_flex().flex_none().gap(6).items_center()
           .child(keycap(t, h.k))
-          .child(div().text_size(10).text_color(t.muted).child(h.l))))
+          .child(div().text_size(10.5).text_color(t.muted).child(h.l))))
         .child(div().flex_1())
-        .child(h_flex().flex_none().gap(5).items_center()
-          .child(keycap(t, "esc"))
-          .child(div().text_size(10).text_color(t.dim).child("close"))));
+        .child(h_flex().flex_none().gap(6).items_center()
+          .child(keycap(t, "Esc"))
+          .child(div().text_size(10.5).text_color(t.muted).child("close"))));
     } finally { endPaint(); }
   }
 }

@@ -118,6 +118,10 @@ check("renames and closes open the workspace's own prompt and confirm dialogs",
   && /"shift-f2": "command-bar\.rename_space"/.test(read("keys.json"))
   && /if \(c === "rename_tab"\) renameTabPrompt\(\)/.test(bar)
   && /if \(c === "confirm_close_tab"\) confirmCloseTab\(\)/.test(bar));
+check("Settings section icons use the workspace's minimal 1.5 px icon set",
+  /mods\/icons\/settings-\$\{name\}\.svg/.test(read("mods/command-bar/frame-omarchy.js"))
+  && ["palette", "server", "bell", "refresh", "shield", "keyboard"].every((name) =>
+    existsSync(join(root, "mods", "icons", `settings-${name}.svg`))));
 check("notifications use the workspace toast with a close button and mode-matched icon",
   JSON.parse(read("layouts/workspace.json")).toast === "workspace-toast"
   && /\bworkspace-toast\b/.test(read("install.sh"))
