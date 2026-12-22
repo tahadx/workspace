@@ -447,7 +447,7 @@ function updateFromRow(rec, row, now) {
   const snapshot = () => JSON.stringify([
     rec.address, rec.session, rec.sessionPath, rec.title, rec.spaceId, rec.tabId, rec.spaceName,
     rec.spaceFolder, rec.cwd, rec.branch, rec.machine, rec.programKey, rec.app,
-    rec.argv, rec.when, rec.pinned,
+    rec.status, rec.argv, rec.when, rec.pinned,
   ]);
   const before = snapshot();
   rec.address = row.address ?? rec.address ?? null;
@@ -469,6 +469,7 @@ function updateFromRow(rec, row, now) {
   rec.programKey = row.program?.key ?? rec.programKey ?? "";
   if (row.program) rec.program = programSnapshot(row.program);
   rec.app = row.app ?? rec.app ?? null;
+  if (row.status) rec.status = row.status;
   if (row.argv?.length) rec.argv = strings(row.argv);
   // Reopening a saved thread in a new terminal must not move its row: keep
   // the time it already had, and only follow activity while it stays in the
@@ -492,7 +493,7 @@ function recordRow(rec, shell) {
     spaceFolder: rec.spaceFolder ?? null,
     spaceName: rec.spaceName || "Herdr",
     title: rec.title || "Agent",
-    status: null,
+    status: rec.status ?? null,
     program: rec.program ?? null,
     app: rec.app ?? null,
     cwd: rec.cwd ?? "",
@@ -555,6 +556,7 @@ function mergeThread(keep, drop) {
   if (!keep.program?.agent && drop.program?.agent) keep.program = drop.program;
   if (!keep.programKey && drop.programKey) keep.programKey = drop.programKey;
   if (!keep.app && drop.app) keep.app = drop.app;
+  if (!keep.status && drop.status) keep.status = drop.status;
   if (typeof drop.title === "string" && drop.title && genericTitle(keep.title, keep.program, keep.app)
     && !genericTitle(drop.title, drop.program, drop.app)) keep.title = drop.title;
   const hasSession = (argv, session) => Boolean(session && argv?.includes(session));
@@ -742,6 +744,7 @@ export function syncThreads(doc, liveRows, now = Date.now()) {
         app: row.app ?? null,
         when: row.when ?? now,
         pinned: Boolean(row.pinned),
+        status: row.status ?? null,
       };
       threads.push(rec);
       updateFromRow(rec, row, now);

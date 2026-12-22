@@ -55,36 +55,22 @@ const HEADER_H = 38;
 const PAD_TOP = 2;
 const PAD_BOTTOM = 6;
 
-// Every state that is present, not just the loudest one: blocked, working,
-// done and idle each keep their own mark and count. The marks are the rows'
-// own language, so a finished or idle thread never disappears behind a
-// spinner.
+// The same activity readout the Spaces header carries: blocked first, then
+// working, done, and finally all clear.
 function activityReadout(t) {
-  const all = Array.isArray(agents()) ? agents() : [];
+  const all = agents();
   const blocked = all.filter((a) => a.status === "blocked").length;
   const working = all.filter((a) => a.status === "working").length;
   const done = all.filter((a) => a.status === "done").length;
-  const idle = all.filter((a) => a.status === "idle").length;
-  if (!blocked && !working && !done && !idle) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
+  if (blocked) return div().h(20).px(7).flex_none().flex().items_center().gap(6).rounded(radius())
+    .bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked)
+    .child(`!  ${blocked} need${blocked === 1 ? "s" : ""} you`);
+  if (working) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.working)
+    .child(svg("mods/icons/spinner.svg").id("spin-threads-activity").size(11).spin(900)).child(String(working));
+  if (done) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.done)
+    .child(div().size(6).rounded(radius()).bg(t.done)).child(String(done));
+  return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
     .child(svg("mods/icons/circle-check.svg").size(11)).child("All clear");
-  const chip = (key, tone, mark, count, tip) => h_flex().id(`threads-activity-${key}`)
-    .flex_none().gap(3).items_center().text_size(10).font_medium().text_color(tone).tooltip(tip)
-    .child(mark)
-    .child(String(count));
-  return h_flex().flex_none().gap(7).items_center()
-    .when(blocked > 0, (el) => el.child(chip("blocked", t.blocked,
-      div().size(14).flex_none().rounded(radius()).bg(wash(t.blocked, "26")).text_size(9).font_bold().text_color(t.blocked)
-        .flex().items_center().justify_center().child("!"),
-      blocked, `${blocked} need${blocked === 1 ? "s" : ""} you`)))
-    .when(working > 0, (el) => el.child(chip("working", t.working,
-      svg("mods/icons/spinner.svg").id("spin-threads-activity").size(11).flex_none().spin(900),
-      working, "working")))
-    .when(done > 0, (el) => el.child(chip("done", t.done,
-      div().size(6).flex_none().rounded(radius()).bg(t.done),
-      done, "done")))
-    .when(idle > 0, (el) => el.child(chip("idle", t.idle ?? t.dim,
-      div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim),
-      idle, "idle")));
 }
 const OVERSCAN = 148;
 
@@ -130,13 +116,23 @@ function hashColor(text) {
   return PALETTE[n] ?? PALETTE[11];
 }
 
+function threadSpace(th) {
+  if (th?.space) return th.space;
+  const all = typeof spaces === "function" ? spaces() : [];
+  return all.find((s) => th?.spaceId && s.id === th.spaceId)
+    ?? all.find((s) => th?.spaceName && s.name === th.spaceName)
+    ?? (th?.spaceId
+      ? { id: th.spaceId, name: th.spaceName ?? "", folder: th.spaceFolder ?? "" }
+      : { id: null, name: th?.spaceName ?? "", folder: th?.spaceFolder ?? "" });
+}
+
 function spaceColor(t, space) {
   const raw = space?.id ? (shared("space.colors") ?? {})[space.id] : null;
   if (typeof raw === "string") {
     if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
-    return MARK[raw] ?? t?.[raw] ?? hashColor(space?.name ?? space?.folder);
+    return MARK[raw] ?? t?.[raw] ?? hashColor(space?.name ?? space?.folder ?? "herdr");
   }
-  return hashColor(space?.name ?? space?.folder ?? "herdr");
+  return hashColor(space?.name ?? space?.folder ?? space?.id ?? "herdr");
 }
 
 function initials(name) {
@@ -575,7 +571,13 @@ export default class Threads extends View {
       ? parseDoc(JSON.stringify(sharedDoc))
       : this.doc;
     const result = syncThreads(doc, live, Date.now());
-    return this.decorateRows(result.rows);
+    // Keep the search copy's document and rows in step with what it draws:
+    // opening a saved result needs its record, and matchingLiveRow needs the
+    // live rows, not the search copy's own (empty/scoped) localStorage.
+    this.doc = result.doc;
+    this.docJson = JSON.stringify(this.doc);
+    this.threads = this.decorateRows(result.rows);
+    return this.threads;
   }
 
   argvFor(rec) {
@@ -857,7 +859,9 @@ export default class Threads extends View {
   }
 
   threadRow(t, th, index) {
-    const color = th.space ? spaceColor(t, th.space) : hashColor(th.spaceName);
+    const space = threadSpace(th);
+    const color = spaceColor(t, space);
+    const letters = (layoutOptions().space_marks ?? "color") === "letter";
     const focusedRow = this.kb() && this.sel === index;
     const mark = this.statusMark(t, th.status, th.id ?? th.address ?? index);
     const prog = th.program?.icon
@@ -892,9 +896,13 @@ export default class Threads extends View {
           this.openThreadMenu(th);
         })
         .child(h_flex().h(18).flex_none().items_center().gap(7)
-          .child(div().size(18).flex_none().rounded(radius()).bg(wash(color, "24"))
-            .flex().items_center().justify_center()
-            .child(div().text_size(8.5).font_semibold().text_color(color).child(th.monogram)))
+          .child(letters
+            ? div().size(18).flex_none().rounded(radius()).bg(wash(color, "24"))
+              .flex().items_center().justify_center()
+              .child(div().text_size(8.5).font_semibold().text_color(color).child(th.monogram))
+            : div().size(18).flex_none().rounded(radius()).bg(wash(color, "24"))
+              .border(1).border_color(wash(color, "38")).flex().items_center().justify_center()
+              .child(div().size(7).flex_none().rounded(radius()).bg(color)))
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(th.spaceName))
           .when(Boolean(mark), (el) => el.child(mark))
           .child(div().flex_none().text_size(11).text_color(t.dim).child(age(th.when))))
@@ -983,10 +991,6 @@ export default class Threads extends View {
 
   searchStatus(t, th) {
     const key = th.tid ?? th.address ?? th.title ?? "row";
-    if (th.dormant) {
-      return div().flex_none().px(5).h(15).rounded(radius()).bg(wash(t.foreground, "08"))
-        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("saved");
-    }
     if (th.status === "working") {
       return svg("mods/icons/spinner.svg").id(`spin-threads-search-${key}`).size(11.5).flex_none()
         .text_color(t.accent).spin(900);
@@ -997,6 +1001,10 @@ export default class Threads extends View {
     }
     if (th.status === "done") return div().size(6).flex_none().rounded(radius()).bg(t.done);
     if (th.status === "idle") return div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim);
+    if (th.dormant) {
+      return div().flex_none().px(5).h(15).rounded(radius()).bg(wash(t.foreground, "08"))
+        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("saved");
+    }
     return div().size(6).flex_none();
   }
 
@@ -1022,11 +1030,11 @@ export default class Threads extends View {
     if (pick.length) this.searchAt = Math.max(0, Math.min(this.searchAt ?? 0, pick.length - 1));
     else this.searchAt = 0;
     const sel = pick[this.searchAt] ?? null;
-    const H = { head: 28, thread: 56 };
-    const listRows = result.rows;
+    const H = { thread: 56 };
+    const listRows = result.rows.filter((r) => r.kind === "thread");
     const tops = [];
     let y = 0;
-    listRows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 56; });
+    listRows.forEach((r) => { tops.push(y); y += H.thread; });
     const total = y;
     const height = Math.max(36, this.searchListHeight ?? 380);
     const fixed = total > height;
@@ -1094,15 +1102,6 @@ export default class Threads extends View {
     };
 
     const row = (r, i) => {
-      if (r.kind === "head") {
-        return h_flex().h(28).px(4).pt(10).gap(7).items_center()
-          .child(div().size(5).flex_none().rounded(radius()).bg(r.placeHit ? t.accent : (r.hit ? t.muted : t.dim)))
-          .child(div().flex_none().text_size(10).font_semibold().text_color(t.dim).child(String(r.label ?? "Threads").toUpperCase()))
-          .when(r.count > 0, (el) => el.child(div().flex_none().px(5).h(15).rounded(radius())
-            .bg(wash(t.foreground, "08")).flex().items_center()
-            .text_size(9.5).font_medium().text_color(t.muted).child(String(r.count))))
-          .child(div().h(1).flex_1().bg(wash(t.foreground, "07")));
-      }
       const entry = r.entry;
       const th = r.row;
       const on = sel === r;
