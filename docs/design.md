@@ -58,9 +58,12 @@ tile or search field. Other focused inputs use a slightly stronger 45% accent
 tint, never full-strength accent or white. The sidebar search pill stays on the
 same 7% foreground hairline as the sidebar and top-bar separators, with no
 accent. There are no shadows, gradients or translucent chrome. Space marks and
-program tiles are the only saturated fills — a colour chip by default, or a
-tile whose initials stay white on the solid colour, chosen in Settings — and
-they keep their identity colours from the theme or program table.
+program tiles are the only saturated fills. A space mark is one small square
+tile in both modes, tinted with the space's colour and edged in that same colour:
+Color mode holds only a small solid square of the colour; Letter mode holds the
+space's two uppercase initials in the colour (first letters of the first two
+words, else the first and last letter) — never white on a solid fill, chosen in
+Settings. Both keep their identity colours from the theme or program table.
 
 Space marks, program tiles and status colours follow the theme palette;
 `working`, `blocked`, `done` and `idle` are the theme's own semantic colours,

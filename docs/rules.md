@@ -219,6 +219,11 @@ disagree, stop and ask — do not pick one.
 - The layout's own live choices are **Pane gaps** (Off / 4 / 8 / 12, Off by default),
   **Space marks** (Color / Letter, Color by default) and **Helpers** (Show / Folded, Show
   by default). No choice may be honoured in one view only; mods read `layoutOptions()`.
+  A space's mark is one small 18 px tile in every view, tinted and edged in the
+  space's own colour: Color holds only a 7 px square of that colour, Letter holds
+  the space's two initials in that colour (`spaceInitials`: first letters of the
+  first two words, else the first and last letter of the word), never white on a
+  solid fill.
 - **The palette and Settings follow it too.** They are Herdr's own frame screens;
   the command bar opens them with `frame: "none"` and re-applies the Omarchy
   chrome on every load (`mods/command-bar/frame-omarchy.js`, because Herdr

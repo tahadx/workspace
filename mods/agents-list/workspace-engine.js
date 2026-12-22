@@ -211,12 +211,27 @@ export function spaceColor(t, p) {
   return c.startsWith("#") ? c : (MARK[c] ?? t[c]);
 }
 
-// A colour mark keeps the theme's own colour, as the app's default list does;
-// only the lettered tile needs a strong fill for its white initial.
+// A colour mark keeps the theme's own colour, as the app's default list does.
 export function spaceDot(t, p) {
   if (p.name === "~") return t.dim;
   const c = spaceColors()[p.id] ?? PROJECT_COLORS[0];
   return c.startsWith("#") ? c : (t[c] ?? MARK[c]);
+}
+
+// The two letters a space's lettered tile wears: first letters of the first two
+// words ("reel-main" -> RM), else first and last letter of the word ("volt" -> VT).
+export function spaceInitials(name) {
+  const words = String(name ?? "").trim().split(/[\s\-_/]+/).filter(Boolean);
+  if (!words.length) return "?";
+  const letters = (word) => [...word].filter((ch) => /[\p{L}\p{N}]/u.test(ch));
+  if (words.length >= 2) {
+    const a = letters(words[0])[0], b = letters(words[1])[0];
+    if (a && b) return (a + b).toUpperCase();
+  }
+  const first = letters(words[0]);
+  if (first.length >= 2) return (first[0] + first[first.length - 1]).toUpperCase();
+  if (first.length === 1) return first[0].toUpperCase();
+  return ([...words[0]][0] ?? "?").toUpperCase();
 }
 
 // The key bound to a command, for an action row ("ctrl-shift-n" -> "Ctrl+Shift+N").

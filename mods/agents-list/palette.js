@@ -7,7 +7,7 @@ import { spaces, agents, panes, run, closeOverlay, props, theme, settings, share
 import {
   Workspace, MARK, wash, marks, keycap, placeBadge, shortcutOf, place,
   pinnedList, pinnedRepo, removalOf, removingList, folderColor, pinLabel, norm, base,
-  tidyPath, spaceColor, spaceDot, worktreeTree, RANK, askGit, listedCheckouts, pictureKey,
+  tidyPath, spaceColor, spaceDot, spaceInitials, worktreeTree, RANK, askGit, listedCheckouts, pictureKey,
   beginPaint, endPaint, frameCache, scoreTerms, termsOf, spaceRecord,
   groupKeyOf, orderedPaths, orderedPlaces, placeCount, placeGroup, groupPlaces, ribbonPins, movePathWithin, machineIndexOf, persistWorkspace,
   touchWorkspace, agentFolders, dedupeSessions, SEP, programTile
@@ -15,7 +15,7 @@ import {
 import { native, radius } from "./native.js";
 
 // Settings > Look marks the places in both views: the theme-coloured chip or the
-// strong lettered tile.
+// two-letter tinted tile.
 const lettersOn = () => (layoutOptions().space_marks ?? "color") === "letter";
 
 // A checkout's row while git works on it, and after a failed attempt. The row
@@ -871,13 +871,14 @@ export class Palette extends Workspace {
     const bead = badged && s.status && s.status !== "idle"
       ? (s.status === "working" ? t.accent : (t[s.status] ?? t.dim)) : null;
     if (!letters) {
-      return h_flex().size(20).flex_none().items_center().justify_center()
-        .child(div().size(9).flex_none().rounded(radius()).bg(color));
+      return h_flex().w(18).h(18).flex_none().rounded(radius()).bg(wash(color, "24"))
+        .border(1).border_color(wash(color, "38")).items_center().justify_center()
+        .child(div().size(7).flex_none().rounded(radius()).bg(color));
     }
-    return h_flex().size(20).flex_none().rounded(radius()).bg(color).relative().items_center().justify_center()
-      .border(1).border_color(wash(t.foreground, "1a"))
-      .text_size(11).font_semibold().text_color("#ffffff")
-      .child([...label][0]?.toUpperCase() ?? "?")
+    return h_flex().w(18).h(18).flex_none().rounded(radius()).bg(wash(color, "26")).relative().items_center().justify_center()
+      .border(1).border_color(wash(color, "3a"))
+      .text_size(8.5).font_semibold().text_color(color)
+      .child(spaceInitials(label))
       .when(Boolean(bead), (el) => el.child(div().absolute().right(-2).bottom(-2).size(6).rounded(radius())
         .bg(bead).border(1).border_color(t.popover).flex_none()
         .tooltip(s.status === "blocked" ? "Needs you" : s.status === "done" ? "Done" : "Working")));
@@ -1167,12 +1168,13 @@ export class Palette extends Workspace {
           .hover((x) => x.bg(t.hover))
           .on_click(() => this.openRow(this.paletteRow(r)))
           .child(lettersOn()
-            ? h_flex().size(20).flex_none().rounded(radius()).bg(fill).items_center().justify_center()
-              .border(1).border_color(wash(t.foreground, "1a"))
-              .text_size(11).font_semibold().text_color("#ffffff")
-              .child([...r.name][0]?.toUpperCase() ?? "?")
-            : h_flex().size(20).flex_none().items_center().justify_center()
-              .child(div().size(9).flex_none().rounded(radius()).bg(fill)))
+            ? h_flex().w(18).h(18).flex_none().rounded(radius()).bg(wash(fill, "26")).items_center().justify_center()
+              .border(1).border_color(wash(fill, "3a"))
+              .text_size(8.5).font_semibold().text_color(fill)
+              .child(spaceInitials(r.name))
+            : h_flex().w(18).h(18).flex_none().rounded(radius()).bg(wash(fill, "24"))
+              .border(1).border_color(wash(fill, "38")).items_center().justify_center()
+              .child(div().size(7).flex_none().rounded(radius()).bg(fill)))
           .child(this.label(r.name, t, 13, t.muted, false, false).max_w(230))
           .when(Boolean(g), (el) => {
             const tag = this.gitTag(g, r.name);

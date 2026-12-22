@@ -7,7 +7,7 @@ import { agents, terminals, panes, focused, spaces, machines, run, exec, hc, the
 import {
   Workspace, wash, place, norm, tidyPath, base, inWorktrees, removingList, removalOf, setRemovalFailure, clearRemovalFailure,
   pinnedList, pinnedRepo, isPinned, checkouts, dropGitCache, worktreeTree, spaceColor, RANK, MARK,
-  pinLabel, folderColor, placeCount, spaceDot,
+  pinLabel, folderColor, placeCount, spaceDot, spaceInitials,
   onGitRefresh, takeGitAsk, touchWorkspace, listedCheckouts, pictureKey,
   beginPaint, endPaint, frameCache, spaceRecord, pinSpace, persistWorkspace, spaceRead, inside,
   checkoutRecordOf, groupKeyOf, worktreeSiblings, movePathWithin, machineIndexOf,
@@ -206,8 +206,7 @@ function duration(ms) {
   return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
 }
 
-// The letter a space's avatar wears, and the word a state says in a tooltip.
-const initial = (name) => ([...(name ?? "")][0] ?? "?").toUpperCase();
+// The word a state says in a tooltip.
 const STATE = { working: "working", blocked: "needs you", done: "done", idle: "idle" };
 
 // The agent's icon from the app's program table: a one-color glyph or a picture.
@@ -1975,8 +1974,8 @@ export class Sidebar extends Workspace {
     const placeName = (s) => this.spaceName(s);
     // One layout read for the width and the header. `layout()` copies the
     // whole tree, and this frame used to ask for it twice.
-    // Settings > Look: the theme-coloured chip by default, or the initials
-    // tile. The find sheet draws the same choice.
+    // Settings > Look: the colour-only tile by default, or the two-letter tile.
+    // The find sheet draws the same choice.
     const marks = layoutOptions().space_marks ?? "color";
     const sidePx = find(frameCache("layout", layout), "sidebar")?.size?.px ?? Infinity;
     // New space lives in the header, beside the count; the count gives way
@@ -2457,10 +2456,10 @@ const when = this.since(a);
           .when(linked, (el) => el.child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted)))
           .when(!tree && !linked, (el) => el.child(
             marks === "letter"
-              ? div().size(18).flex_none().rounded(radius()).bg(fill).relative()
+              ? div().w(18).h(18).flex_none().rounded(radius()).bg(wash(fill, "26")).relative()
                 .flex().items_center().justify_center()
-                .border(1).border_color(s.active ? wash(t.accent, "66") : wash(t.foreground, "17"))
-                .text_size(10).font_semibold().text_color("#ffffff").child([...label][0]?.toUpperCase() ?? "?")
+                .border(1).border_color(s.active ? wash(t.accent, "66") : wash(fill, "3a"))
+                .text_size(8.5).font_semibold().text_color(fill).child(spaceInitials(label))
                 // Pinned is the one section not named after a state, so there the
                 // tile carries it as a bead on the corner, like a portrait's status.
                 .when(/pinned$/.test(sect) && Boolean(s.status) && s.status !== "idle", (el) => el.child(div()
@@ -2468,9 +2467,10 @@ const when = this.since(a);
                   .bg(s.status === "working" ? t.accent : (t[s.status] ?? t.dim))
                   .border(1).border_color(t.chrome)
                   .tooltip(s.status === "blocked" ? "Needs you" : s.status === "done" ? "Done" : "Working")))
-              // The same 18 px slot keeps every row's name on one line.
-              : div().w(18).flex_none().flex().items_center().justify_center()
-                .child(div().size(9).flex_none().rounded(radius()).bg(fill))
+              // The same slot keeps every row's name on one line in Color mode.
+              : div().w(18).h(18).flex_none().rounded(radius()).bg(wash(fill, "24"))
+                .border(1).border_color(wash(fill, "38")).flex().items_center().justify_center()
+                .child(div().size(7).flex_none().rounded(radius()).bg(fill))
           ))
           // The name comes first and keeps its room up to 120 px; past that it
           // truncates like any other label instead of running under the counts.
@@ -2604,7 +2604,7 @@ const when = this.since(a);
         // folder's own colour.
         const tone = p.color ?? folderColor(p.folder);
         // The dot reads in the theme's colour; the tile keeps the strong fill
-        // its white initial needs.
+        // the same tile shape.
         const color = tone.startsWith("#") ? tone
           : marks === "letter" ? (MARK[tone] ?? t[tone] ?? t.dim) : (t[tone] ?? MARK[tone] ?? t.dim);
         const name = pinLabel(p);
@@ -2634,13 +2634,14 @@ const when = this.since(a);
           })
           .on_click(() => this.openRow({ kind: "pin", pin: { ...p } }))
           .child(marks === "letter"
-            ? div().size(18).flex_none().rounded(radius()).bg(color)
+            ? div().w(18).h(18).flex_none().rounded(radius()).bg(wash(color, "26"))
               .flex().items_center().justify_center()
-              .border(1).border_color(wash(t.foreground, "17"))
-              .text_size(10).font_semibold().text_color("#ffffff")
-              .child([...name][0]?.toUpperCase() ?? "?")
-            : div().w(18).flex_none().flex().items_center().justify_center()
-              .child(div().size(9).flex_none().rounded(radius()).bg(color)))
+              .border(1).border_color(wash(color, "3a"))
+              .text_size(8.5).font_semibold().text_color(color)
+              .child(spaceInitials(name))
+            : div().w(18).h(18).flex_none().rounded(radius()).bg(wash(color, "24"))
+              .border(1).border_color(wash(color, "38")).flex().items_center().justify_center()
+              .child(div().size(8).flex_none().rounded(radius()).bg(color)))
           .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12)
             .text_color(wash(t.foreground, "e6")).child(name))
           .when(Boolean(g), (el) => {

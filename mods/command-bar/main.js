@@ -108,13 +108,29 @@ function placeName(space) {
 }
 
 // A place's mark, resolved exactly as the sidebar and the bar's own identity do:
-// a theme-coloured chip in Color mode, the strong lettered tile in Letter mode.
+// a colour-only tile in Color mode, the two-letter tinted tile in Letter mode.
 function spaceFill(space, marks, t) {
   const raw = space?.name === "~" ? null : (shared("space.colors") ?? {})[space?.id] ?? FALLBACK;
   return !raw ? t.dim
     : raw.startsWith("#") ? raw
       : marks === "letter" ? (MARK[raw] ?? t[raw] ?? t.accent)
         : (t[raw] ?? MARK[raw] ?? t.accent);
+}
+
+// Two letters for a lettered tile: first letters of the first two words
+// ("reel-main" -> RM), else first and last letter of the word ("volt" -> VT).
+function spaceInitials(name) {
+  const words = String(name ?? "").trim().split(/[\s\-_/]+/).filter(Boolean);
+  if (!words.length) return "?";
+  const letters = (word) => [...word].filter((ch) => /[\p{L}\p{N}]/u.test(ch));
+  if (words.length >= 2) {
+    const a = letters(words[0])[0], b = letters(words[1])[0];
+    if (a && b) return (a + b).toUpperCase();
+  }
+  const first = letters(words[0]);
+  if (first.length >= 2) return (first[0] + first[first.length - 1]).toUpperCase();
+  if (first.length === 1) return first[0].toUpperCase();
+  return ([...words[0]][0] ?? "?").toUpperCase();
 }
 
 // The space an agent belongs to, by id, so the rail reads the same name and
@@ -612,7 +628,6 @@ export default class CommandBar extends View {
         const space = agentSpace(a);
         const fill = spaceFill(space, marks, t);
         const label = spaceLabel(space, a) || a.program?.name || a.address;
-        const initial = [...label][0]?.toUpperCase() ?? "?";
         const p = a.program;
         const pic = p?.icon
           ? (p.tint
@@ -644,9 +659,10 @@ export default class CommandBar extends View {
             openOverlay({ mod: "agents-list", kind: "popup", width: 234, frame: "none", props: { menu: { kind: "agent", id: a.address } } });
           })
           .child(marks === "letter"
-            ? div().size(16).flex_none().rounded(radius()).bg(fill).flex().items_center().justify_center()
-              .text_size(9).font_bold().text_color("#ffffff").child(initial)
-            : div().size(7).flex_none().rounded(radius()).bg(fill))
+            ? div().size(18).flex_none().rounded(radius()).bg(wash(fill, "26")).flex().items_center().justify_center()
+              .border(1).border_color(wash(fill, "38")).text_size(8).font_semibold().text_color(fill).child(spaceInitials(label))
+            : div().size(16).flex_none().rounded(radius()).bg(wash(fill, "24")).flex().items_center().justify_center()
+              .border(1).border_color(wash(fill, "38")).child(div().size(6).flex_none().rounded(radius()).bg(fill)))
           .child(h_flex().flex_1().min_w(0).gap(7).items_center()
             .child(div().flex_1().min_w(0).truncate().text_size(12)
               .when(a.focused, (el) => el.font_medium())
@@ -784,7 +800,6 @@ export default class CommandBar extends View {
     const space = agentSpace(a);
     const fill = spaceFill(space, marks, t);
     const label = spaceLabel(space, a) || "Agent";
-    const initial = [...label][0]?.toUpperCase() ?? "?";
     const p = a.program;
     const glyph = [...(p?.name ?? "?")][0]?.toUpperCase() ?? "?";
     const pic = p?.icon
@@ -819,9 +834,10 @@ export default class CommandBar extends View {
         openOverlay({ mod: "agents-list", kind: "popup", width: 234, frame: "none", props: { menu: { kind: "agent", id: a.address } } });
       })
       .child(marks === "letter"
-        ? div().size(14).flex_none().rounded(radius()).bg(fill).flex().items_center().justify_center()
-          .text_size(8).font_bold().text_color("#ffffff").child(initial)
-        : div().size(6).flex_none().rounded(radius()).bg(fill))
+        ? div().size(16).flex_none().rounded(radius()).bg(wash(fill, "26")).flex().items_center().justify_center()
+          .border(1).border_color(wash(fill, "38")).text_size(7.5).font_semibold().text_color(fill).child(spaceInitials(label))
+        : div().size(16).flex_none().rounded(radius()).bg(wash(fill, "24")).flex().items_center().justify_center()
+          .border(1).border_color(wash(fill, "38")).child(div().size(5).flex_none().rounded(radius()).bg(fill)))
       .when(Boolean(pic), (el) => el.child(pic))
       .when(!pic, (el) => el.child(div().text_size(9.5).font_semibold().text_color(tone).child(glyph)))
       .child(div().min_w(0).max_w(80).truncate().text_size(10.5)
@@ -924,10 +940,9 @@ export default class CommandBar extends View {
     // The sidebar keeps each place's avatar colour by space id; use the same one
     // so the bar's tile is the space's icon, not the app's.
     // The mark follows Settings > Look, as the sidebar's does: a theme-coloured
-    // chip for Color, the strong lettered tile for Letter.
+    // chip for Color, the two-letter tinted tile for Letter.
     const marks = layoutOptions().space_marks ?? "color";
     const fill = spaceFill(here, marks, t);
-    const initial = [...(hereName ?? "")][0]?.toUpperCase() ?? "?";
     const panel = find(layout(), "panel"), body = find(layout(), "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(here, panel, body, enabled);
@@ -1157,27 +1172,30 @@ export default class CommandBar extends View {
           .flex_none()
           .child(marks === "letter"
             ? div()
-              .size(20)
+              .size(18)
               .flex_none()
               .rounded(radius())
-              .bg(fill)
+              .bg(wash(fill, "26"))
               .flex()
               .items_center()
               .justify_center()
               .border(1)
-              .border_color(wash(t.foreground, "14"))
-              .text_size(11)
-              .font_bold()
-              .text_color("#ffffff")
-              .child(initial)
+              .border_color(wash(fill, "38"))
+              .text_size(8.5)
+              .font_semibold()
+              .text_color(fill)
+              .child(spaceInitials(hereName))
             : div()
-              .w(20)
-              .h(20)
+              .size(18)
               .flex_none()
+              .rounded(radius())
+              .bg(wash(fill, "24"))
+              .border(1)
+              .border_color(wash(fill, "38"))
               .flex()
               .items_center()
               .justify_center()
-              .child(div().size(9).flex_none().rounded(radius()).bg(fill)))
+              .child(div().size(7).flex_none().rounded(radius()).bg(fill)))
           .child(div().max_w(180).truncate().font_medium().text_color(t.foreground).child(hereName ?? "Workspace"))
       )
 
