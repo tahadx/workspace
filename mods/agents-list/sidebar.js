@@ -64,12 +64,6 @@ const removalTag = (t, removal) => {
     .child(div().text_size(10).text_color(t.blocked).child("Couldn't remove"));
 };
 
-// The list's bar: this far in from the top and bottom, and the width of the
-// lane the pointer can grab (the thumb itself is thinner).
-const BAR_INSET = 3;
-const BAR_LANE = 9;
-const BAR_WIDTH = 3;
-
 // A watch event counts when it can change the branch, the ahead/behind counts,
 // or the checkout list. The index, the object store and a file save do not.
 // A batch that names the git dir itself means the whole dir changed.
@@ -264,16 +258,14 @@ export class Sidebar extends Workspace {
     // The keyboard in the sidebar: Alt+B hands it here and takes it back. The
     // rows it moves through are collected on each render, in the order drawn.
     this.handle = cx.focus_handle();
-    // The list scrolls here (see `scroller`): the app's bar cannot be made
-    // thin or accented from a mod, so this one is drawn instead of it.
+    // The list scrolls here (see `scroller`): the wheel, keyboard reveal and
+    // measured rows stay the mod's, with no scrollbar drawn.
     this.scrollTop = 0;
     this.viewH = {};     // the list's viewport height, per view
     this.contentH = {};  // everything inside it, per view
     this.rowH = {};      // each row's height, per view: how reveal knows where one is
     this.pad = {};       // the list's own top padding, per view
-    this.bar = null;     // the drawn thumb's geometry, read by the pointer
-    this.barDrag = null; // the grab that owns the pointer, while one does
-    this.barHover = false;
+    this.bar = null;     // the current list's key and scroll range
     this.sel = null;
     this.entries = [];
     // The shared walk counter: the app's Ctrl+J/K binding bypasses a focused
@@ -1204,7 +1196,6 @@ export class Sidebar extends Workspace {
   // The keyboard left the list: a press outside, or a pane asked for it. Never
   // steal it back — the press that took it away is already doing its own work.
   blur(cx) {
-    this.barDrag = null;
     this.blurred = true;
     this.kbd = false;
     this.kbdSeen = false;
@@ -1217,9 +1208,6 @@ export class Sidebar extends Workspace {
   // Back inside: the press will focus the panel itself (track_focus), so only the
   // "left already" answer is cleared here.
   touch(cx) {
-    // A press anywhere in the panel ends a bar drag the pointer let go of
-    // somewhere the release never came back from.
-    this.barDrag = null;
     if (!this.blurred) return;
     this.blurred = false;
     this.kbd = true;
@@ -1320,24 +1308,20 @@ export class Sidebar extends Workspace {
     this.reveal(list[at].at, this.bar?.key ?? "spaces");
   }
 
-  // ---- The list's own scroll, and the bar drawn for it --------------------
+  // ---- The list's own scroll ---------------------------------------------
   //
   // The app's bar is sixteen pixels wide, square and grey, and a mod cannot
   // change any of that: its width, its colours and its radius are the base
-  // theme's, written in Rust, with no setter in this API. Clipping it only
-  // hides the grey, never tints it.
-  //
-  // So the list scrolls here instead. The wheel moves `scrollTop`, the rows are
-  // drawn `scrollTop` pixels up, and the bar is a thumb this mod paints: three
-  // pixels of the theme's accent, fully rounded, no track, a little wider while
-  // the pointer is on it. The wheel, the press on the bar, its drag and the
-  // keyboard's reveal all do what they did before; only the grey pipe is gone.
+  // theme's, written in Rust, with no setter in this API. The list therefore
+  // scrolls here, with no bar drawn at all: the wheel moves `scrollTop`, the
+  // rows are drawn `scrollTop` pixels up, and the keyboard's reveal follows the
+  // measured row heights.
   //
   // `key` names the list ("spaces"): its rows and heights are this view's, kept
   // apart from any other list this mod may draw.
 
-  // The list, its rows, and the lane the pointer grabs. Everything inside is
-  // absolutely placed so it can be moved without the viewport resizing it.
+  // The list and its rows. Everything inside is absolutely placed so it can be
+  // moved without the viewport resizing it.
   scroller(t, rows, key, opts = {}) {
     const padTop = opts.padTop ?? 0;
     const padBottom = opts.padBottom ?? 0;
@@ -1348,11 +1332,7 @@ export class Sidebar extends Workspace {
     const max = Math.max(0, contentH - viewH);
     // A list that shrank under the pointer leaves the offset past its end.
     this.scrollTop = Math.max(0, Math.min(this.scrollTop, max));
-    const track = Math.max(0, viewH - BAR_INSET * 2);
-    const on = track > 0 && max > 0.5;
-    const thumbH = on ? Math.min(track, Math.max(26, track * viewH / contentH)) : 0;
-    const thumbY = on ? (track - thumbH) * (this.scrollTop / max) : 0;
-    this.bar = { key, track, thumbH, thumbY, max };
+    this.bar = { key, max };
     return v_flex()
       .relative()
       .flex_1()
@@ -1365,21 +1345,14 @@ export class Sidebar extends Workspace {
         cx.notify();
       })
       .on_scroll_wheel((e, cx) => this.listWheel(e, cx))
-      .on_mouse_move((e, cx) => this.barMove(e, cx))
       .on_mouse_up("left", (_e, cx) => {
-        let again = false;
         // A drag let go outside the rows leaves no pointer-up on a row: clear it
         // here, so the next click can't read as a move.
         if (this.pressed !== null) {
           this.pressed = null;
           this.over = null;
-          again = true;
+          cx.notify();
         }
-        if (this.barDrag) {
-          this.barDrag = null;
-          again = true;
-        }
-        if (again) cx.notify();
       })
       .child(v_flex()
         // Absolute, so its height is the rows' own however tall they get, and
@@ -1404,64 +1377,7 @@ export class Sidebar extends Workspace {
           .id(`${key}-row-${i}`)
           .flex_none()
           .on_size_change((size) => { hs[i] = size.height / (settings().zoom || 1); })
-          .child(row))))
-      .when(on, (el) => el.child(div()
-        .id(`${key}-bar`)
-        .absolute()
-        .top(BAR_INSET)
-        .bottom(BAR_INSET)
-        .right(0)
-        .w(BAR_LANE)
-        .cursor_default()
-        .on_hover((over, cx) => {
-          if (this.barHover === over) return;
-          this.barHover = over;
-          cx.notify();
-        })
-        .on_mouse_down("left", (e, cx) => this.barDown(e, cx))
-        .child(div()
-          .absolute()
-          .right(BAR_INSET)
-          .top(Math.round(thumbY))
-          .w(this.barHover ? BAR_WIDTH + 1 : BAR_WIDTH)
-          .h(Math.round(thumbH))
-          .rounded(radius())
-          // Quiet at rest, the accent's own strength under the pointer: a bar
-          // that sits in the corner without asking to be looked at.
-          .bg(this.barHover ? wash(t.accent, "cc") : wash(t.accent, "80")))));
-  }
-
-  // Where a pointer at `y` in the track scrolls to: the thumb's travel is the
-  // track less its own length, and that maps onto the offset's whole range.
-  scrollToY(y) {
-    const g = this.bar;
-    if (!g) return 0;
-    const span = Math.max(1, g.track - g.thumbH);
-    return Math.max(0, Math.min((y / span) * g.max, g.max));
-  }
-
-  // A press on the bar takes the thumb, or jumps there and takes it from the
-  // press, the way a scrollbar has always worked.
-  barDown(e, cx) {
-    const g = this.bar;
-    if (!g || !(g.track > 0) || !(g.max > 0)) return;
-    const y = Math.max(0, Math.min((e.local_position?.y ?? 0) / (settings().zoom || 1), g.track));
-    const held = y >= g.thumbY && y <= g.thumbY + g.thumbH;
-    const grab = held ? y - g.thumbY : g.thumbH / 2;
-    this.barDrag = { grab };
-    if (!held) this.scrollTop = this.scrollToY(y - grab);
-    cx.stop_propagation();
-    cx.notify();
-  }
-
-  // The pointer, while it holds the thumb. The lane starts BAR_INSET down,
-  // and the move arrives against the list's own box.
-  barMove(e, cx) {
-    if (!this.barDrag) return;
-    const next = this.scrollToY((e.local_position?.y ?? 0) / (settings().zoom || 1) - BAR_INSET - this.barDrag.grab);
-    if (next === this.scrollTop) return;
-    this.scrollTop = next;
-    cx.notify();
+          .child(row))));
   }
 
   listWheel(e, cx) {
