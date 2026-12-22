@@ -224,6 +224,10 @@ disagree, stop and ask — do not pick one.
   the space's two initials in that colour (`spaceInitials`: first letters of the
   first two words, else the first and last letter of the word), never white on a
   solid fill.
+- **Notification sounds.** The T3 Code completion chime is `sounds/t3code-done.mp3`
+  (`sounds.done`) and its input-needed chime is `sounds/t3code-blocked.mp3`
+  (`sounds.blocked`); `install.sh` copies them and fills only empty paths in
+  `settings.json`, so a sound the person chose stays.
 - **The palette and Settings follow it too.** They are Herdr's own frame screens;
   the command bar opens them with `frame: "none"` and re-applies the Omarchy
   chrome on every load (`mods/command-bar/frame-omarchy.js`, because Herdr

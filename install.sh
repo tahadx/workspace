@@ -4,9 +4,10 @@
 #   ./install.sh                      # into ~/.config/herdr-app
 #   HERDR_APP_HOME=/path ./install.sh # into another home (a test one, say)
 #
-# Copies the layout, the mods it uses and its theme, then merges the keys the
-# layout needs into keys.json. The old keys.json is kept beside it. Nothing else
-# in your Herdr home is touched, and Herdr's own mods are never written to.
+# Copies the layout, the mods it uses, its theme and notification sounds, then
+# merges the keys the layout needs into keys.json and fills empty sound paths in
+# settings.json. Existing keys and custom sounds are kept. Nothing else in your
+# Herdr home is touched, and Herdr's own mods are never written to.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -37,6 +38,10 @@ for mod in $BUNDLE; do
   rm -f "$home/mods/$mod/jsconfig.json" "$home/mods/$mod"/*.d.ts
 done
 [ -f "$here/themes/omarchy.json" ] && cp "$here/themes/omarchy.json" "$home/themes/"
+if [ -d "$here/sounds" ]; then
+  mkdir -p "$home/sounds"
+  cp "$here/sounds/"*.mp3 "$home/sounds/"
+fi
 
 # The keys this setup expects, taken from this repo's own keys.json so the file a
 # person reads (and docs/bindings.md copies) is the file install.sh merges. The
@@ -88,6 +93,41 @@ section of this bundle's keys.json to $keys by hand, and its "global" and
 
   $here/keys.json
 EOF
+fi
+
+# The notification sounds: T3 Code's completion (done) and input-needed
+# (blocked) chimes, kept in the bundle's sounds/ directory. Only empty paths are
+# filled; a sound the person already chose is left alone.
+settings="$home/settings.json"
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "$settings" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+try:
+    data = json.loads(path.read_text()) if path.exists() else {}
+except Exception:
+    print("settings.json: left unchanged; set sounds.done and sounds.blocked by hand")
+    raise SystemExit(0)
+if not isinstance(data, dict):
+    print("settings.json: left unchanged; set sounds.done and sounds.blocked by hand")
+    raise SystemExit(0)
+sounds = data.setdefault("sounds", {})
+if not isinstance(sounds, dict):
+    print("settings.json: sounds left unchanged; set done and blocked by hand")
+    raise SystemExit(0)
+changed = []
+if not sounds.get("done"):
+    sounds["done"] = "sounds/t3code-done.mp3"
+    changed.append("done")
+if not sounds.get("blocked"):
+    sounds["blocked"] = "sounds/t3code-blocked.mp3"
+    changed.append("blocked")
+if changed:
+    path.write_text(json.dumps(data, indent=2) + "\n")
+    print(f"settings.json: notification sound(s) set: {', '.join(changed)}")
+PY
+else
+  echo "python3 was not found, so settings.json was not updated; set sounds.done to sounds/t3code-done.mp3 and sounds.blocked to sounds/t3code-blocked.mp3 by hand."
 fi
 
 cat <<EOF

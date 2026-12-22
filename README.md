@@ -5,12 +5,18 @@ tabs in a quiet command bar, the find sheet at the top left, and every action on
 a key, from anywhere in the window.
 
 <p align="center">
-  <img src="preview.png?v=9" alt="The workspace with the sidebar shown, a music player in the active tab, and the space list beside it" width="32%">
-  <img src="preview-find.png?v=2" alt="The find sheet over the workspace" width="32%">
-  <img src="preview-hidden.png?v=1" alt="The workspace with the sidebar hidden and the presence rail in the command bar" width="32%">
+  <img src="preview.png?v=10" alt="The workspace with the sidebar shown, lettered space marks, a music player in the active tab, and the space list beside it" width="32%">
+  <img src="preview-find.png?v=3" alt="The find sheet over the workspace" width="32%">
+  <img src="preview-hidden.png?v=2" alt="The workspace with the sidebar hidden and the presence rail in the command bar" width="32%">
+</p>
+<p align="center">
+  <img src="preview-editor.png?v=1" alt="A Neovim pane beside the sidebar" width="24%">
+  <img src="preview-keybinds.png?v=1" alt="The workspace keybinds sheet" width="24%">
+  <img src="preview-palette.png?v=1" alt="The Omarchy-styled command palette" width="24%">
+  <img src="preview-settings.png?v=1" alt="The Omarchy-styled Settings screen" width="24%">
 </p>
 
-*Left: the sidebar shown with the active tab's workspace. Middle: the find sheet over the workspace. Right: the sidebar hidden, with the presence rail carrying the live agents in the command bar.*
+*Top: the sidebar shown with the active tab's workspace, the find sheet over it, and the sidebar hidden with the presence rail in the command bar. Bottom: an editor pane, the workspace keybinds sheet, the command palette and Settings — all in the same Omarchy chrome.*
 
 ## The search sheet — `Alt+F`
 
@@ -68,7 +74,11 @@ beside it hides the sidebar, which reappears at the width it remembered.
 - **Pins first**, then the rest. Click a row to go there, right-click for its
   menu.
 - **Settings > Look.** This layout's own choices: pane gaps (off by default, a 1 px seam; 4, 8 or 12 widen it),
-  space marks (a colour chip or the lettered tile, in the sidebar, the sheet and the bar) and helpers (shown or folded).
+  space marks and helpers (shown or folded). A space's mark is a compact 18 px
+  tinted tile in its own colour everywhere — the sidebar, pins, find sheet,
+  command bar and notifications: **Color** holds only the small colour square,
+  **Letter** holds the space's two initials in that colour (`VT` for `volt`,
+  `RM` for `reel-main`).
 - **A bar of its own.** When a list outgrows its box, a 3 px accent thumb runs
   down its edge — no track, 4 px under the pointer — and the keyboard keeps its
   row on screen.
@@ -87,8 +97,10 @@ the active one filled with the terminal's own background (or the colour a
 full-screen program paints) and lifted by small feet. A tab carries the
 program's tile, its live name, a working spinner or a blocked/done dot, an
 `accent` unzoom mark and a close button on the active one. `+` opens the new-tab
-menu; `Files` and `Changes` sit at the right. Click selects, the wheel switches,
-a drag reorders, a double click renames, a right click opens the tab menu.
+menu; the command palette button, `Files` and `Changes` sit at the right. Click
+selects, the wheel switches, a drag reorders, a double click renames, a right
+click opens the tab menu. The sidebar footer carries the keyboard button for
+the keybinds sheet and Settings.
 
 ## Install
 
@@ -132,6 +144,14 @@ Changes panels, notifications, and its dialogs (rename, confirm, Add a machine,
 Go to…) are replaced by workspace-owned mods in the same chrome and opened
 without Herdr's rounded, shadowed frame; the command bar re-applies the frame
 look on every load. Notification marks follow the Space marks setting.
+
+## Sounds
+
+Notifications use T3 Code's chimes: `sounds/t3code-done.mp3` when an agent
+finishes and `sounds/t3code-blocked.mp3` when one needs you. `install.sh` copies
+them and fills `settings.json`'s `sounds.done` / `sounds.blocked` when those
+paths are empty, keeping any sound you already chose. Settings → Alerts previews
+and replaces them like any other Herdr sound.
 
 ## More
 

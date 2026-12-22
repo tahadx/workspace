@@ -35,6 +35,12 @@ try {
     global: { "my-key": "space.new", "ctrl-shift-t": "tab.new" },
     terminal: { "ctrl-shift-c": "terminal.copy" },
   }, null, 2) + "\n");
+  // A person's settings: a custom done sound must be kept while the missing
+  // blocked path is filled, and unrelated settings stay.
+  writeFileSync(join(home, "settings.json"), JSON.stringify({
+    zoom: 1.2,
+    sounds: { enabled: true, done: "custom-done.wav" },
+  }, null, 2) + "\n");
 
   execFileSync("sh", [join(root, "install.sh")], {
     cwd: root,
@@ -46,7 +52,18 @@ try {
   const layout = keys["layout:workspace"] ?? {};
 
   check("install.sh copies the layout", existsSync(join(home, "layouts", "workspace.json")));
+  check("install.sh copies the layout preview", existsSync(join(home, "layouts", "workspace.svg"))
+    && JSON.parse(readFileSync(join(home, "layouts", "workspace.json"), "utf8")).preview === "layouts/workspace.svg");
   check("install.sh copies the theme", existsSync(join(home, "themes", "omarchy.json")));
+  check("install.sh copies the notification sounds",
+    existsSync(join(home, "sounds", "t3code-done.mp3"))
+    && existsSync(join(home, "sounds", "t3code-blocked.mp3")));
+  const settings = JSON.parse(readFileSync(join(home, "settings.json"), "utf8"));
+  check("install.sh fills an empty blocked sound but keeps a chosen done sound",
+    settings.sounds?.done === "custom-done.wav"
+    && settings.sounds?.blocked === "sounds/t3code-blocked.mp3"
+    && settings.zoom === 1.2 && settings.sounds?.enabled === true,
+    JSON.stringify(settings));
   check("install.sh copies the sidebar mod", existsSync(join(home, "mods", "agents-list", "main.js")));
   check("install.sh does not copy the removed search mod", !existsSync(join(home, "mods", "search")));
   check("install.sh does not copy the removed handle mod", !existsSync(join(home, "mods", "handle")));
@@ -108,6 +125,11 @@ try {
     keys.terminal?.["ctrl-shift-c"] === "terminal.copy");
   check("a fresh install still has the layout's own keys",
     keys["layout:workspace"]?.["alt-f"] === "command-bar.open_sheet");
+  const fresh = JSON.parse(readFileSync(join(empty, "settings.json"), "utf8"));
+  check("a fresh install wires both T3 Code notification sounds",
+    fresh.sounds?.done === "sounds/t3code-done.mp3"
+    && fresh.sounds?.blocked === "sounds/t3code-blocked.mp3",
+    JSON.stringify(fresh));
 } finally {
   rmSync(empty, { recursive: true, force: true });
 }
