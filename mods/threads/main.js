@@ -16,6 +16,7 @@ import {
   layout,
   shared,
   spaces,
+  agents,
   panes,
   terminals,
   focused,
@@ -47,8 +48,27 @@ import {
 } from "./thread-store.js";
 
 const ROW_H = 74;
+const HEADER_H = 38;
 const PAD_TOP = 2;
 const PAD_BOTTOM = 6;
+
+// The same activity readout the Spaces header carries: blocked first, then
+// working, done, and finally all clear.
+function activityReadout(t) {
+  const all = agents();
+  const blocked = all.filter((a) => a.status === "blocked").length;
+  const working = all.filter((a) => a.status === "working").length;
+  const done = all.filter((a) => a.status === "done").length;
+  if (blocked) return div().h(20).px(7).flex_none().flex().items_center().gap(6).rounded(radius())
+    .bg(wash(t.blocked, "26")).text_size(10).font_semibold().text_color(t.blocked)
+    .child(`!  ${blocked} need${blocked === 1 ? "s" : ""} you`);
+  if (working) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.working)
+    .child(svg("mods/icons/spinner.svg").size(11).spin(900)).child(String(working));
+  if (done) return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.done)
+    .child(div().size(6).rounded(radius()).bg(t.done)).child(String(done));
+  return h_flex().flex_none().gap(5).items_center().text_size(10).text_color(t.dim)
+    .child(svg("mods/icons/circle-check.svg").size(11)).child("All clear");
+}
 const OVERSCAN = 148;
 
 const wash = (c, a = "14") => (/^#[0-9a-fA-F]{6}$/.test(c ?? "") ? c + a : c);
@@ -631,7 +651,7 @@ export default class Threads extends View {
   }
 
   reveal(index) {
-    const viewH = this.viewH || 600;
+    const viewH = this.viewH || 600 - HEADER_H;
     const top = PAD_TOP + index * ROW_H;
     const bottom = top + ROW_H;
     if (top < this.scrollTop) this.scrollTop = Math.max(0, top);
@@ -662,6 +682,43 @@ export default class Threads extends View {
     cx.notify();
   }
 
+  headerView(t, rows) {
+    const side = find(layout(), "sidebar");
+    const width = side?.size?.px ?? 223;
+    const roomy = width >= 210;
+    return h_flex()
+      .id("threads-header")
+      .h(HEADER_H)
+      .flex_none()
+      .px(11)
+      .pt(3)
+      .pb(4)
+      .gap(7)
+      .items_center()
+      .child(div().flex_none().text_size(12).text_color(t.dim).child("Threads"))
+      .when(roomy, (el) => el.child(div().flex_none().text_size(10).text_color(t.dim)
+        .child(String(rows.length))))
+      .child(activityReadout(t))
+      .child(div().flex_1())
+      .child(div()
+        .id("threads-new")
+        .size(28)
+        .flex_none()
+        .rounded(radius())
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(t.muted)
+        .hover((x) => x.bg(wash(t.foreground, "0e")).text_color(t.foreground))
+        .tooltip("New thread")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "workspace-new-menu", kind: "popup", width: 250, frame: "none" });
+        })
+        .child(svg("mods/icons/plus.svg").size(13)));
+  }
+
   statusMark(t, status) {
     if (status === "working") {
       return svg("mods/icons/spinner.svg").size(11.5).mx(1).flex_none().text_color(t.accent).spin(900);
@@ -689,7 +746,7 @@ export default class Threads extends View {
       .absolute()
       .left(0)
       .right(0)
-      .top(PAD_TOP + index * ROW_H - this.scrollTop)
+      .top(HEADER_H + PAD_TOP + index * ROW_H - this.scrollTop)
       .h(ROW_H)
       .px(7)
       .py(3)
@@ -749,7 +806,7 @@ export default class Threads extends View {
       this.sel = focusedAt >= 0 ? focusedAt : Math.max(0, openAt);
     }
 
-    const viewH = this.viewH || 600;
+    const viewH = this.viewH || 600 - HEADER_H;
     const contentH = PAD_TOP + rows.length * ROW_H + PAD_BOTTOM;
     const maxScroll = Math.max(0, contentH - viewH);
     this.scrollTop = Math.max(0, Math.min(this.scrollTop, maxScroll));
@@ -757,7 +814,7 @@ export default class Threads extends View {
 
     let body;
     if (!rows.length) {
-      body = [v_flex().absolute().left(0).right(0).top(30).px(18).gap(5).items_center()
+      body = [v_flex().absolute().left(0).right(0).top(HEADER_H + 30).px(18).gap(5).items_center()
         .child(div().text_size(12.5).font_medium().text_color(t.foreground).child("No threads"))
         .child(div().text_size(11).text_color(t.dim).text_center().child("Open an agent in a space and its thread is kept here."))];
     } else {
@@ -792,18 +849,19 @@ export default class Threads extends View {
       .border_t(0)
       .border_color(t.chrome)
       .on_size_change((size, cx) => {
-        const h = size.height / (settings().zoom || 1);
+        const h = size.height / (settings().zoom || 1) - HEADER_H;
         if (Math.abs((this.viewH || -1) - h) < 0.5) return;
         this.viewH = h;
         cx.notify();
       })
       .on_scroll_wheel((e, cx) => {
         const next = Math.max(0, Math.min(this.scrollTop - (e.delta?.y ?? 0) / (settings().zoom || 1),
-          Math.max(0, this.contentH - (this.viewH || 600))));
+          Math.max(0, this.contentH - (this.viewH || 600 - HEADER_H))));
         if (next === this.scrollTop) return;
         this.scrollTop = next;
         cx.notify();
       })
+      .child(this.headerView(t, rows))
       .children(body);
   }
 }
