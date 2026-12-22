@@ -5,7 +5,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, layoutOptions } from "herdr";
+import { props, closeOverlay, run, theme, layoutOptions, settings } from "herdr";
 import { native, radius } from "./native.js";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
@@ -31,6 +31,14 @@ export default class Toast extends View {
   render(cx) {
     const t = native(theme());
     const p = props() ?? {};
+    // Agent-finish notices are opt-in (Settings > Alerts > Finish toast, off by
+    // default): a completed agent already marks its row and its sound is the
+    // attention cue, so the toast would just cover the work.
+    const finished = /\bfinished\b/i.test(String(p.title ?? ""));
+    if (finished && settings().finish_toast !== true) {
+      if (p.overlay) closeOverlay(p.overlay);
+      return div();
+    }
     const login = /^([a-z0-9][a-z0-9_.-]{0,31}) needs login; run hc machine login \1$/.exec(p.body ?? "");
     const command = login ? `hc machine login ${login[1]}` : null;
     const tone = t[DOT[p.level] ?? "accent"] ?? t.accent;

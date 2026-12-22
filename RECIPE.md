@@ -112,7 +112,9 @@ sidebar back at its last width.
 Agent activity lives on the fixed `Spaces` row in the sidebar, not in the bar.
 **Settings > Look.** The layout declares three choices of its own: **Pane gaps**
 (Off / 4 / 8 / 12, Off by default), **Space marks** (Color / Letter, Color by
-default) and **Helpers** (Show / Folded, Show by default). Off leaves the 1 px
+default) and **Helpers** (Show / Folded, Show by default). **Finish toast** is a
+Settings > Alerts switch (`finish_toast` in settings.json, off by default) that
+lets an agent-finished toast show when enabled. Off leaves the 1 px
 seam; the others widen the gap. Every pane stays a card at the one Omarchy radius. Pane
 gaps patches the pane frame's gap through the layout's `set` map; the other two
 are read live by the sidebar and its find sheet (`layoutOptions()`), so the

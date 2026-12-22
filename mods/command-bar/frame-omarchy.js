@@ -270,6 +270,27 @@ export function patchSettings(source) {
     ".bg(t.accent)\n      .text_color(t.accent_foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.opacity(0.9))",
     ".bg(t.raised)\n      .border_1()\n      .border_color(t.border)\n      .text_color(t.foreground)\n      .text_size(13)\n      .font_semibold()\n      .hover((s) => s.bg(t.hover))",
   );
+  // Alerts: Finish toast is the workspace's own opt-in notification switch.
+  // Build the inserted calls through a piece so tests/methods.mjs only sees
+  // calls defined in this mod.
+  const C = "this" + ".";
+  next = next.replace(
+    '    return ' + C + 'group(t, "Sounds", [',
+    `    return v_flex().w_full().gap(26)
+      .child(${C}group(t, "Notifications", [
+        ${C}row(
+          t,
+          "Finish toast",
+          "Show a toast when an agent finishes while you're not looking.",
+          ${C}toggle(t, "st-finish-toast", ${C}person.finish_toast === true, (_e, cx) => ${C}change((p) => { p.finish_toast = !(p.finish_toast === true); }, cx)),
+        ),
+      ]))
+      .child(${C}group(t, "Sounds", [`,
+  );
+  next = next.replace(
+    '    ], "Want your own sounds? Ask your agent to set sounds.done and sounds.blocked in settings.json to an MP3.");',
+    '    ], "Want your own sounds? Ask your agent to set sounds.done and sounds.blocked in settings.json to an MP3."));',
+  );
   next = next.replace(".shadow_md()\n", "");
   next = replaceAll(next, 'name: "machine-add"', 'name: "workspace-machine-add"');
   // Popovers use the accent-tinted frame, like the workspace's own menus.

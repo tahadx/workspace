@@ -239,8 +239,9 @@ disagree, stop and ask — do not pick one.
 - **A settings change lands everywhere at once** — sidebar, find sheet, command bar, pane
   chrome, terminals, dialogs and overlays — with no restart and no layout switch.
 - The layout's own live choices are **Pane gaps** (Off / 4 / 8 / 12, Off by default),
-  **Space marks** (Color / Letter, Color by default) and **Helpers** (Show / Folded, Show
-  by default). No choice may be honoured in one view only; mods read `layoutOptions()`.
+  **Space marks** (Color / Letter, Color by default), **Helpers** (Show / Folded, Show
+  by default) and **Finish toasts** (off by default; when off, an agent finishing
+  while away does not post a toast, while its sound and status marks remain). No choice may be honoured in one view only; mods read `layoutOptions()`.
   A space's mark is one small 18 px tile in every view, tinted and edged in the
   space's own colour: Color holds only a 7 px square of that colour, Letter holds
   the space's two initials in that colour (`spaceInitials`: first letters of the

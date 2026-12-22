@@ -141,6 +141,11 @@ check("the sheet reads the sidebar's full saved document, not a partial copy", (
     && /const rowsNow = this\.searchRows\(\)/.test(mainSrc)
     && !/const rowsNow = this\.sync\(\)/.test(mainSrc);
 })());
+check("thread cards take live status from agents() so done is shown too", (() => {
+  return /const statusOf = new Map\(\)/.test(mainSrc)
+    && /statusOf\.get\(addr\)/.test(mainSrc)
+    && /status === "done"[^\n]*bg\(t\.done\)/.test(mainSrc);
+})());
 
 console.log(failures ? `\n${failures} thread search check(s) failed` : "\nall thread search checks passed");
 process.exit(failures ? 1 : 0);

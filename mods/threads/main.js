@@ -210,6 +210,9 @@ function collectThreads(runs) {
   const allSpaces = typeof spaces === "function" ? spaces() : [];
   const allPanes = typeof panes === "function" ? panes() : [];
   const allTerms = typeof terminals === "function" ? terminals() : [];
+  const allAgents = typeof agents === "function" ? agents() : [];
+  const statusOf = new Map();
+  for (const a of allAgents) if (a?.address && a.status) statusOf.set(a.address, a.status);
   const spaceById = new Map(allSpaces.map((s) => [s.id, s]));
   const tabById = new Map();
   for (const s of allSpaces) for (const tab of s.tabs ?? []) tabById.set(tab.id, { space: s, tab });
@@ -234,7 +237,7 @@ function collectThreads(runs) {
     const tab = link?.tab ?? null;
     const tabsOfSpace = space?.tabs ?? [];
     const tabInfo = tabsOfSpace.find((x) => x.id === tab?.id) ?? null;
-    const status = term.status ?? term.report?.state ?? pane?.status ?? null;
+    const status = statusOf.get(addr) ?? term.status ?? term.report?.state ?? pane?.status ?? null;
     const app = term.report?.app ?? term.app ?? pane?.app ?? null;
     const program = term.program ?? pane?.program ?? null;
     const cwd = pane?.cwd || labels["herdr.cwd"] || term.cwd || space?.folder || "";
