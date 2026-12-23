@@ -76,6 +76,8 @@ export class Palette extends Workspace {
     // The sidebar's "new space" signal: a timer, not a render, closes on it.
     this.closeAt = shared("search.close") ?? 0;
     this.overlay = _props?.overlay ?? null;
+    this.opened = false;
+    this.openedAt = Date.now();
     this.folder = place(this.active);
     this.on = this.active?.machine ?? null;
     // A checkout made before this sheet opened is already in the shared list.
@@ -117,9 +119,15 @@ export class Palette extends Workspace {
       // A new space from the sidebar is a place to go, so the sheet goes. The
       // sidebar raises this signal because the overlay cannot depend on its own
       // render arriving before the space does (a missed frame left the sheet
-      // floating over the new space with an old list).
+      // floating over the new space with an old list). A close signal from
+      // before this sheet opened is stale and must not close it on the first
+      // tick (a lingering shared value from a reload or the last run).
       const closeAt = shared("search.close") ?? 0;
-      if (closeAt !== this.closeAt) { this.closeAt = closeAt; this.close(); return; }
+      if (closeAt !== this.closeAt) {
+        const stale = closeAt < (this.openedAt ?? 0);
+        this.closeAt = closeAt;
+        if (!stale) { this.close(); return; }
+      }
       // The same rule for a space made by any other path (the app's own command
       // or a terminal): the overlay's paint is not guaranteed, so compare the
       // live ids here rather than trusting the last frame to notice.
@@ -180,6 +188,7 @@ export class Palette extends Workspace {
   // Keys/clicks call close() with no argument; the app calls close(cx) on teardown.
   // The next open starts clean: no filter, and the active space highlighted.
   close(cx) {
+    this.opened = false;
     if (shared("search.open") && shared("search.kind") === "agents") setShared("search.open", false);
     this.at = null;
     this.scrollTop = 0;
@@ -1157,7 +1166,8 @@ export class Palette extends Workspace {
     // A fresh open starts clean and on the active space, even when this copy
     // lived through the previous open. Spaces made while it was closed are not
     // news: only one made while it is open closes it.
-    if (!shared("search.open")) {
+    if (!this.opened) {
+      this.opened = true;
       setShared("search.open", true);
       setShared("search.kind", "agents");
       this.at = null;

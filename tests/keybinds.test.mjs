@@ -94,6 +94,15 @@ check("Alt+F opens one unified find sheet in both sidebar modes",
 check("the command bar toggles the sheet",
   /function toggleKeys\(\)[\s\S]{0,240}mod: "workspace-keys"/.test(bar)
   && /if \(c === "open_keys"\)[\s\S]{0,80}toggleKeys\(\)/.test(bar));
+const sheetPalette = read("mods/agents-list/palette.js");
+check("a stale open flag cannot block or instantly close the find sheet",
+  /function openSheetOverlay\(\)[\s\S]{0,420}setShared\("search\.open", true\)[\s\S]{0,160}openOverlay\(/.test(bar)
+  && /function toggleSheet\(cx\)/.test(bar)
+  && /shared\("search\.open"\) && sheetOverlay/.test(bar)
+  && /if \(c === "open_sheet"\) toggleSheet\(cx\)/.test(bar)
+  && /this\.opened = false/.test(sheetPalette)
+  && /if \(!this\.opened\)/.test(sheetPalette)
+  && /closeAt < \(this\.openedAt \?\? 0\)/.test(sheetPalette));
 check("the workspace menu's Keybinds opens it",
   /\["Keybinds", "command-bar\.open_keys"/.test(read("mods/workspace-menu/main.js")));
 check("the footer has the keys button",

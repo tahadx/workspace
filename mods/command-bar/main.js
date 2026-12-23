@@ -97,9 +97,12 @@ function sidebarView() {
 }
 
 function openSheetOverlay() {
-  // One find sheet everywhere: native spaces/worktrees/agents plus the
-  // Sessions sidebar's saved sessions merged under their places.
+  // One find sheet: spaces, worktrees, agents and the Sessions snapshot.
+  // Publish its state before it mounts so a second press toggles it closed.
+  setShared("search.kind", "agents");
+  setShared("search.open", true);
   sheetOverlay = openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
+  if (!sheetOverlay) setShared("search.open", false);
 }
 
 function toggleSidebarView() {
@@ -327,13 +330,44 @@ let keysOverlay = null;
 let paletteOverlay = null;
 let settingsOverlay = null;
 
-function toggleSheet() {
-  if (shared("search.open")) {
+function toggleSheet(cx) {
+  // The shared flag persists across restarts and survives a bar reload, so it
+  // is not proof that a sheet is on screen. Close only the overlay this bar
+  // opened; when the flag says open but no overlay is recorded (a stale flag
+  // from the last run, or a sheet opened before this copy existed), ask a live
+  // sheet to close itself and open only if none answered.
+  if (shared("search.open") && sheetOverlay) {
     setShared("search.open", false);
-    if (sheetOverlay) closeOverlay(sheetOverlay);
-    else setShared("search.close", Date.now());
+    closeOverlay(sheetOverlay);
     sheetOverlay = null;
     return;
+  }
+  if (shared("search.open")) {
+    if (sheetOverlay) {
+      const stale = sheetOverlay;
+      sheetOverlay = null;
+      closeOverlay(stale);
+    }
+    setShared("search.close", Date.now());
+    if (!cx) {
+      setShared("search.open", false);
+      openSheetOverlay();
+      return;
+    }
+    cx.timer.after(120, (cx) => {
+      // The sheet's close() clears search.open within a tick. Still set means
+      // no sheet was listening: the flag was stale, so open now.
+      if (!shared("search.open")) return;
+      setShared("search.open", false);
+      openSheetOverlay();
+      cx.notify();
+    });
+    return;
+  }
+  if (sheetOverlay) {
+    const old = sheetOverlay;
+    sheetOverlay = null;
+    closeOverlay(old);
   }
   openSheetOverlay();
 }
@@ -547,7 +581,7 @@ export default class CommandBar extends View {
             toggleSidebarView();
             cx.notify();
           }
-          if (c === "open_sheet") toggleSheet();
+          if (c === "open_sheet") toggleSheet(cx);
           if (c === "open_keys") toggleKeys();
           if (c === "open_palette") togglePalette();
           if (c === "open_settings") toggleSettings();
