@@ -401,6 +401,52 @@ check("a dormant session keeps its saved title in the list",
       && gone[0].title === "Restore open agent like t3code";
   })());
 
+check("removing a live row with no reported session id removes its saved record for good",
+  (() => {
+    // The saved record knows ses_old; the live `opencode --auto --continue`
+    // row reports no session id of its own.
+    const first = store.syncSessions(store.emptyDoc(), [agentRow()], 2000);
+    const live = store.syncSessions(
+      first.doc,
+      [agentRow({ session: null, address: "t2jm", id: "t2jm", argv: ["opencode", "--auto", "--continue"] })],
+      3000,
+    );
+    const row = live.rows[0];
+    const removed = store.removeSession(live.doc, { session: row.session, address: row.address, sid: row.sid }, 4000);
+    const whileLive = store.syncSessions(
+      removed,
+      [agentRow({ session: null, address: "t2jm", id: "t2jm", argv: ["opencode", "--auto", "--continue"] })],
+      5000,
+    );
+    const newSession = store.syncSessions(
+      removed,
+      [agentRow({ session: "ses_new", address: "t2jm", id: "t2jm", title: "New work" })],
+      6000,
+    );
+    return row.session === "ses_abc"
+      && row.sid === first.doc.sessions[0].id
+      && removed.sessions.length === 0
+      && removed.hidden.length === 1
+      && removed.hidden[0].sid === first.doc.sessions[0].id
+      && whileLive.rows.length === 0
+      && whileLive.doc.sessions.length === 0
+      && newSession.rows.length === 1
+      && newSession.rows[0].session === "ses_new";
+  })());
+
+check("removing by saved record id hides a record even when the row reports no session id",
+  (() => {
+    const first = store.syncSessions(store.emptyDoc(), [agentRow()], 2000);
+    const rec = first.doc.sessions[0];
+    const removed = store.removeSession(first.doc, { sid: rec.id, address: rec.address }, 3000);
+    const after = store.syncSessions(
+      removed,
+      [agentRow({ session: null, address: "t2jm", id: "t2jm", argv: ["opencode", "--auto", "--continue"] })],
+      4000,
+    );
+    return removed.sessions.length === 0 && after.rows.length === 0 && after.doc.sessions.length === 0;
+  })());
+
 check("clicking a session moves focus but never its row",
   (() => {
     const a = agentRow({ id: "t1", address: "t1", session: "ses_1", title: "Alpha", when: 1000, focused: false });

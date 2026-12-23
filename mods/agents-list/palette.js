@@ -226,9 +226,13 @@ export class Palette extends Workspace {
 
   // Where a session hangs in the workspace tree: its live space, an unopened
   // checkout of the repo, or the pin that holds its folder. Sessions without a
-  // home are still drawn as top-level rows.
+  // home are still drawn as top-level rows. A saved session is placed by the
+  // folder it actually ran in (`cwd`), never by the folder its old space was
+  // made in: a shell can `cd` before starting an agent, and the old folder may
+  // belong to an unrelated live space now.
   sessionHome(th, all, trees, pins, ps = this.paneSnap) {
-    const dirs = [th.cwd, th.spaceFolder].filter(Boolean).map(tidyPath);
+    const cwd = tidyPath(th.cwd ?? "");
+    const dirs = cwd ? [cwd] : [th.spaceFolder].filter(Boolean).map(tidyPath);
     const listed = Array.isArray(all) ? all : [];
     const byId = th.spaceId ? listed.find((s) => s.id === th.spaceId) : null;
     if (byId) return `space\u0000${byId.id}`;

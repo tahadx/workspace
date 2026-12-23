@@ -1197,7 +1197,11 @@ export default class Sessions extends View {
     if (this.menu) return this.menuView(t, cx);
     const action = this.nextAction();
     if (action?.kind === "remove") {
-      this.doc = removeSession(this.doc, { session: action.session, address: action.address }, Number(action.at) || Date.now());
+      this.doc = removeSession(this.doc, {
+        session: action.session,
+        address: action.address,
+        sid: action.sid,
+      }, Number(action.at) || Date.now());
       this.docJson = "";
       this.persist();
     }

@@ -254,6 +254,10 @@ search pill open it.
   with its parent. Resume matches only that save's own session id, session
   path, or terminal slot. It does not resume another live agent that only
   shares the title and program.
+- **A saved session hangs by where it ran.** Its own folder (`cwd`) decides its
+  place, never the made-in folder of its old space (`spaceFolder`): a session
+  started after a `cd` in a space from another repo does not appear under that
+  repo's live space.
 
 ## Sessions page
 
@@ -290,7 +294,10 @@ does not replace the find sheet.
   (settled live), **Close session** (live; asks before ending its terminal or
   agent), **Resume session** (saved), and **Remove session** or **Remove
   settled session**. A live card has no Focus terminal item, because clicking
-  the card focuses it.
+  the card focuses it. Removing hides the saved record and any live row for
+  that session; a live row that reports no session id is matched through its
+  saved record and terminal slot, and a later agent with a new session id in
+  that slot shows again.
 - A saved session whose worktree or checkout folder no longer exists is dropped
   from the list. It is already absent from the find sheet while it sits on the
   Settled shelf. The card's bottom line shows its worktree branch, including
@@ -518,6 +525,6 @@ herdr-app check mods/workspace-changes
 ```
 
 The tests named `engine`, `search`, `names`, `count`, `pins`, `pinned`,
-`reorder`, `removed`, `pending`, `sessions`, `split`, `children`, `worktree`,
-`stale-worktree`, `presence`, `bindings`, `keybinds`, `initials`, and
-`install` guard these rules.
+`reorder`, `removed`, `pending`, `sessions`, `session-home`, `session-store`,
+`split`, `children`, `worktree`, `stale-worktree`, `presence`, `bindings`,
+`keybinds`, `initials`, and `install` guard these rules.

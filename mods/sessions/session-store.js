@@ -383,35 +383,46 @@ export function parseDoc(raw) {
     if (!entry || typeof entry !== "object") continue;
     const session = typeof entry.session === "string" && entry.session ? entry.session : null;
     const address = typeof entry.address === "string" && entry.address ? entry.address : null;
-    if (!session && !address) continue;
-    out.hidden.push({ session, address, at: Number(entry.at) || 0 });
+    const sid = typeof entry.sid === "string" && entry.sid ? entry.sid : null;
+    if (!session && !address && !sid) continue;
+    out.hidden.push({ session, address, ...(sid ? { sid } : {}), at: Number(entry.at) || 0 });
   }
   out.hidden = out.hidden.slice(-MAX_SESSIONS);
   if (typeof doc.open === "string" && ids.has(doc.open)) out.open = doc.open;
   return out;
 }
 
-function isHidden(hidden, session, address) {
-  if (session) return hidden.some((entry) => entry.session === session);
-  if (!address) return false;
-  return hidden.some((entry) => entry.address === address);
+function isHidden(hidden, session, address, recordId = null) {
+  return (Array.isArray(hidden) ? hidden : []).some((entry) => {
+    if (recordId && entry.sid && entry.sid === recordId) return true;
+    if (session && entry.session && entry.session === session) return true;
+    // A row with no reported session id (opencode --auto --continue) is hidden
+    // by its terminal slot until a new session id shows up there.
+    if (!session && address && entry.address === address) return true;
+    return false;
+  });
 }
 
 // Remove a session from the list for good: hide the saved record and any live
 // terminal still carrying this session (or, for a plain shell card, this
-// address). A later agent with a new session in the same terminal shows again.
-export function removeSession(doc, { session, address } = {}, now = Date.now()) {
+// address). `sid` is the saved record id, used when the live row reports no
+// session id of its own. A later agent with a new session in the same terminal
+// shows again.
+export function removeSession(doc, { session, address, sid: recordId } = {}, now = Date.now()) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
   const hidden = (Array.isArray(base.hidden) ? base.hidden : []).map((entry) => ({ ...entry }));
   const sid = typeof session === "string" && session ? session : null;
   const addr = typeof address === "string" && address ? address : null;
-  if (!sid && !addr) return base;
+  const rid = typeof recordId === "string" && recordId ? recordId : null;
+  if (!sid && !addr && !rid) return base;
   const exists = hidden.some((entry) =>
-    sid ? entry.session === sid : (!entry.session && entry.address === addr));
-  if (!exists) hidden.push({ session: sid, address: addr, at: now });
+    (rid && entry.sid === rid)
+    || (sid && entry.session === sid)
+    || (!sid && !rid && !entry.session && !entry.sid && addr && entry.address === addr));
+  if (!exists) hidden.push({ session: sid, address: addr, ...(rid ? { sid: rid } : {}), at: now });
   const trimmed = hidden.slice(-MAX_SESSIONS);
   const sessions = (Array.isArray(base.sessions) ? base.sessions : [])
-    .filter((rec) => !isHidden(trimmed, rec.session ?? null, rec.address ?? null));
+    .filter((rec) => !isHidden(trimmed, rec.session ?? null, rec.address ?? null, rec.id ?? null));
   const open = sessions.some((rec) => rec.id === base.open) ? base.open : null;
   return { ...base, v: 1, hidden: trimmed, sessions, open: open ?? null };
 }
@@ -701,7 +712,7 @@ export function syncSessions(doc, liveRows, now = Date.now()) {
     .map((rec) => ({ ...rec }))
     .filter((rec) => !(rec.program?.shell && !rec.session && (!rec.programKey || rec.programKey === "shell")))
     .filter((rec) => rec.program?.agent || rec.session || Boolean(AGENT_RUN[String(rec.programKey ?? "").toLowerCase()]))
-    .filter((rec) => !isHidden(hidden, rec.session ?? null, rec.address ?? null));
+    .filter((rec) => !isHidden(hidden, rec.session ?? null, rec.address ?? null, rec.id ?? null));
   const sessions = dedupeSessions(loaded, base.open ?? null);
   const rows = Array.isArray(liveRows) ? liveRows : [];
   const claimed = new Set();
@@ -805,6 +816,10 @@ export function syncSessions(doc, liveRows, now = Date.now()) {
     }
     claimed.add(rec.id);
     row.sid = rec.id;
+    // A live agent that did not report its session id (`opencode --auto
+    // --continue`) still is the saved record it matched: carry its session id
+    // so removing the row hides the session by id too.
+    if (!row.session && rec.session) row.session = rec.session;
     row.title = rec.title;
     row.saved = true;
     row.settled = Boolean(rec.settledAt);
