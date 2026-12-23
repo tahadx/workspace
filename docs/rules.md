@@ -164,9 +164,11 @@ Place order and agent status are different. Do not use one to "fix" the other.
   comes back to that slot. A pin whose space is gone opens a shell in its
   folder. A pin whose space is live opens by id.
 - **A pin at a repo opens the repo, not a branch.** When the pinned space moves
-  into a worktree, that space is the checkout row under its repo. The pin still
-  opens the main checkout. Only a pin made inside a checkout names that
-  worktree.
+  into a worktree, that space is the checkout row under its repo. When it leaves
+  the repo's main checkout — into another repo, a worktree of this one, or a
+  folder with no repo — the pin lets go: the moved space is an unpinned space
+  where its shell is. The pin still opens the main checkout. Only a pin made
+  inside a checkout names that worktree.
 - **A pinned worktree keeps its checkout** across a `cd` into the main checkout,
   a subfolder, another repo, or a folder with no repo. Only a move into another
   checkout of the same repo follows the shell. An unpinned worktree space

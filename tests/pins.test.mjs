@@ -128,8 +128,12 @@ const check = (label, ok, extra = "") => {
   const pinnedList = top("mods/agents-list/workspace-engine.js", "pinnedList");
   const cls = ["spacePin", "setPin", "bindPins", "movePinSlot", "movePinRow"].map((m) => method("mods/agents-list/workspace-engine.js", m)
     .replace(`function ${m}`, m)).join("\n");
+  const inside = new Function("norm", `${top("mods/agents-list/workspace-engine.js", "inside")}; return inside;`)(norm);
+  const pinnedRepo = new Function("SEP", "tidyPath",
+    `${top("mods/agents-list/workspace-engine.js", "pinnedRepo")}; return pinnedRepo;`)("\u001f", norm);
   const palette = new Function("shared", "setShared", "spaces", "norm", "pinnedList", "pinKey", "samePin",
-    "place", "writePins", "spaceAt", "spaceRecord", "groupKeyOf", "spaceColors", `${pinnedList}
+    "place", "writePins", "spaceAt", "spaceRecord", "groupKeyOf", "spaceColors", "SEP", "inside", "pinnedRepo",
+    `${pinnedList}
     return class P {
       ${cls}
     };`);
@@ -148,7 +152,7 @@ const check = (label, ok, extra = "") => {
   const make = () => new (palette((key) => (key === "pin.opening" ? copy(opening) : copy(pins)),
     (key, v) => { if (key === "pin.opening") opening = v; else pins = v; }, () => live, norm,
     () => copy(pins), pinKey, samePin, place, (next) => { pins = next; }, spaceAt,
-    () => pinRecord, () => null, () => copy(pinColors)))();
+    () => pinRecord, () => null, () => copy(pinColors), "\u001f", inside, pinnedRepo))();
 
   const F = "/work/shared";
   pins = [{ folder: F, machine: null }];
@@ -298,6 +302,48 @@ const check = (label, ok, extra = "") => {
   p.bindPins();
   check("palette: a repo pin lets go of the worktree its space moved into",
     pins.length === 1 && pins[0].id === "m", JSON.stringify(pins));
+  pinRecord = null;
+
+  // A repo pin also lets go of a space that moved into another repository
+  // (reel -> cd ../omareel): the moved space is an unpinned space there, and
+  // the pin stays a place row for the repo it names.
+  const OTHER = "/work/omareel";
+  pins = [{ id: "r", folder: MAIN, machine: null, name: "reel", named: false, repo: `\u001f${MAIN}` }];
+  live = [{ id: "r", folder: MAIN, cwd: OTHER, machine: null, name: "omareel", named: false }];
+  pinRecord = { groupKey: `\u001f${OTHER}`, main: OTHER, worktreePath: null, root: OTHER, branch: "feat/reel-merge", isWorktree: false };
+  p = make();
+  p.bindPins();
+  check("palette: a repo pin lets go of a space that moved into another repository",
+    pins.length === 1 && pins[0].id === null && pins[0].folder === MAIN,
+    JSON.stringify(pins));
+  live = [
+    { id: "r", folder: MAIN, cwd: OTHER, machine: null, name: "omareel", named: false },
+    { id: "m", folder: MAIN, cwd: MAIN, machine: null, name: "reel", named: false },
+  ];
+  p = make();
+  p.bindPins();
+  check("palette: a repo pin takes the space standing in its repo when its old space moved away",
+    pins.length === 1 && pins[0].id === "m", JSON.stringify(pins));
+
+  // A pin made inside a worktree keeps its pin when its shell moves into
+  // another repository (the pinned-worktree rule).
+  const MAIN_WT = "/work/reel-wt";
+  pins = [{ id: "w", folder: MAIN_WT, machine: null, name: "reel-wt", named: false, repo: `\u001f${MAIN}` }];
+  live = [{ id: "w", folder: MAIN_WT, cwd: OTHER, machine: null, name: "omareel", named: false }];
+  pinRecord = { groupKey: `\u001f${MAIN}`, main: MAIN, worktreePath: MAIN_WT, root: MAIN_WT, branch: "feat/wt", isWorktree: true };
+  p = make();
+  p.bindPins();
+  check("palette: a pinned worktree keeps its pin when its shell moves into another repository",
+    pins.length === 1 && pins[0].id === "w", JSON.stringify(pins));
+
+  // A repo pin whose shell only moved inside its repo (a subfolder) stays bound.
+  pins = [{ id: "r", folder: MAIN, machine: null, name: "reel", named: false, repo: `\u001f${MAIN}` }];
+  live = [{ id: "r", folder: MAIN, cwd: `${MAIN}/src`, machine: null, name: "src", named: false }];
+  pinRecord = { groupKey: `\u001f${MAIN}`, main: MAIN, worktreePath: null, root: MAIN, branch: "main", isWorktree: false };
+  p = make();
+  p.bindPins();
+  check("palette: a repo pin stays bound while its space is still inside the repo",
+    pins.length === 1 && pins[0].id === "r", JSON.stringify(pins));
   pinRecord = null;
 
   // The row must promise what the click gives: an unnamed pin opens a space that

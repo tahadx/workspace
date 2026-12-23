@@ -271,7 +271,9 @@ the same thing. An unpinned space is only a place its shell is in, so it follows
 a subfolder and Herdr names it after that folder. A worktree is always named by its
 checkout's branch, pinned or not. The find sheet searches the name it draws, so typing what a
 row says finds it; when a pinned place's shell has moved on, the folder it moved into is the
-quiet tag beside the name, never a second name.
+quiet tag beside the name, never a second name. A pin at a repo lets go when its space leaves
+the repo's main checkout for another repo or folder: the moved space is an unpinned space
+there, and the pin stays a place row for the repo it names.
 
 The sidebar's keys are the search sheet's own, so one map works in both places:
 `Ctrl+J`/`Ctrl+K` walk the rows (Up/Down too), `Enter` goes there, `Ctrl+D`

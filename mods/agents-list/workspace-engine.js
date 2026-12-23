@@ -1654,19 +1654,29 @@ export class Workspace extends View {
     for (const p of list) {
       const bound = p.id ? byId.get(p.id) : null;
       const rec = bound ? spaceRecord(bound) : null;
-      // A pin at a repo does not belong to the checkout its space moved into:
-      // that space is the worktree row under the repo. Let the pin go, so its
-      // row stands for the main checkout and the next click opens a shell there.
+      // A pin at a repo does not belong to a space that has left the place:
+      // one that moved into a worktree is the checkout row under the repo, and
+      // one that moved into another repo or folder is its own unpinned space
+      // there. Let the pin go, so its row stands for the place it names and its
+      // checkouts stay under that place, never under the moved space.
       const folder = norm(p.folder ?? "").replace(/\/+$/, "");
       const repo = norm(rec?.main ?? "").replace(/\/+$/, "");
+      const pinRepo = folder ? pinnedRepo(p, this.git ?? {}) : null;
+      const pinMain = norm(pinRepo ? (pinRepo.split(SEP)[1] ?? "") : "").replace(/\/+$/, "");
+      // A folder inside a repo's main checkout is that repo's place. A pin
+      // made inside a checkout names that checkout and stays put (see
+      // pinSpace), so only a repo pin lets go when its space leaves.
+      const repoPin = Boolean(folder && pinMain && inside(folder, pinMain));
       const movedToCheckout = Boolean(bound) && Boolean(rec?.isWorktree)
         && Boolean(repo) && (folder === repo || folder.startsWith(`${repo}/`));
-      if (movedToCheckout) {
+      const leftPlace = Boolean(bound) && repoPin
+        && !inside(norm(place(bound) ?? ""), pinMain);
+      if (movedToCheckout || leftPlace) {
         p.id = null;
         released.add(bound.id);
         changed = true;
       }
-      const here = movedToCheckout ? null : bound;
+      const here = (movedToCheckout || leftPlace) ? null : bound;
       // A pin taken before pins kept their repo learns it while the space is
       // still here, so its checkouts can stay listed when the space goes.
       if (here && !p.repo) {
