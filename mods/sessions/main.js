@@ -1,8 +1,8 @@
 // Herdr sessions in the T3 Code sidebar style.
 //
 // One card per live Herdr terminal: the space as the project line (its colour
-// tile, name and age), the terminal/agent title, and the place it runs (laptop
-// mark, folder/branch, program, state). Clicking a card switches to that
+// tile, name and age), the terminal/agent title, and the worktree it runs in
+// (branch mark, branch or checkout folder, program, state). Clicking a card switches to that
 // terminal; the list windows its rows and keeps its scrollbar hidden.
 //
 // Agents are also saved as sessions, like T3 Code: the last open agent is
@@ -124,6 +124,26 @@ function sessionSpace(th) {
     ?? (th?.spaceId
       ? { id: th.spaceId, name: th.spaceName ?? "", folder: th.spaceFolder ?? "" }
       : { id: null, name: th?.spaceName ?? "", folder: th?.spaceFolder ?? "" });
+}
+
+// The worktree a session works in, shown on the card's bottom line instead
+// of the machine: its branch, including main or master; only a session with
+// no known branch falls back to the checkout folder name. A session whose cwd
+// moved outside its space's checkout is in another worktree.
+function sessionWorktree(th, entry = null) {
+  const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const inside = (p, dir) => {
+    const x = norm(p), d = norm(dir);
+    return Boolean(x && d && (x === d || x.startsWith(`${d}/`)));
+  };
+  const cwd = entry?.cwd || th?.cwd || "";
+  const spaceFolder = th?.spaceFolder || entry?.folder || "";
+  const movedOut = Boolean(cwd && spaceFolder && !inside(cwd, spaceFolder));
+  const linked = Boolean(entry?.isWorktree) || movedOut;
+  const branch = entry?.branch || th?.branch || null;
+  const label = branch || (linked ? base(cwd) : base(spaceFolder)) || base(cwd) || "worktree";
+  const path = linked ? (cwd || spaceFolder) : (spaceFolder || cwd);
+  return { branch: Boolean(branch), label, path };
 }
 
 function spaceColor(t, space) {
@@ -875,18 +895,19 @@ export default class Sessions extends View {
     return null;
   }
 
-  sessionRow(t, th, index) {
+  sessionRow(t, th, index, entry = null) {
     const space = sessionSpace(th);
     const color = spaceColor(t, space);
     const letters = (layoutOptions().space_marks ?? "color") === "letter";
     const focusedRow = this.kb() && this.sel === index;
     const mark = this.statusMark(t, th.status, th.id ?? th.address ?? index);
+    const worktree = sessionWorktree(th, entry);
     const prog = th.program?.icon
       ? (th.program.tint
         ? svg(th.program.icon).size(12).flex_none().text_color(th.program.color ?? t.muted)
         : image(th.program.icon).w(12).h(12).flex_none())
       : null;
-    const tip = [th.spaceName, th.title, th.place, th.status].filter(Boolean).join(" · ");
+    const tip = [th.spaceName, th.title, worktree.path || worktree.label, th.machine, th.status].filter(Boolean).join(" · ");
     return div()
       .absolute()
       .left(0)
@@ -927,8 +948,9 @@ export default class Sessions extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(13).font_medium()
             .text_color(th.dormant ? t.muted : t.foreground).child(th.title)))
         .child(h_flex().h(16).flex_none().items_center().gap(5)
-          .child(svg("mods/sessions/laptop.svg").size(11.5).flex_none().text_color(wash(t.muted, "cc")))
-          .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(wash(t.muted, "cc")).child(th.place))
+          .child(svg("mods/icons/branch.svg").size(11.5).flex_none().text_color(wash(t.muted, "cc")))
+          .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(wash(t.muted, "cc"))
+            .tooltip(worktree.path || worktree.label).child(worktree.label))
           .when(Boolean(prog), (el) => el.child(prog))));
   }
 
@@ -1294,12 +1316,15 @@ export default class Sessions extends View {
     } else {
       const top = this.scrollTop - OVERSCAN;
       const bottom = this.scrollTop + viewH + OVERSCAN;
+      const allSpaces = typeof spaces === "function" ? spaces() : [];
+      const state = shared("workspace.state") ?? {};
+      const entries = new Map(buildSessionIndex(rows, allSpaces, state).map((e) => [e.row, e]));
       body = [];
       for (let i = 0; i < rows.length; i++) {
         const y = PAD_TOP + i * ROW_H;
         if (y + ROW_H <= top) continue;
         if (y >= bottom) break;
-        body.push(this.sessionRow(t, rows[i], i));
+        body.push(this.sessionRow(t, rows[i], i, entries.get(rows[i]) ?? null));
       }
     }
 
