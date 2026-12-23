@@ -63,7 +63,7 @@ pane follows the worktree, not the shell.
 | --- | --- |
 | `ctrl-shift-l` | Show the next layout |
 | `ctrl-shift-p` | The command palette |
-| `alt-f` | Find: spaces, pins, worktrees, branches and agents — plus sessions under their places on the Sessions page |
+| `alt-f` | Find: spaces, pins, worktrees, branches and agents — plus saved sessions under their places |
 | `ctrl-?` / `ctrl-shift-/` / `ctrl-shift-?` | The workspace's keybinds sheet (Herdr's own `app.help` in the other layouts; `keys.json` overrides it for this layout) |
 | `ctrl-,` | Settings |
 | `ctrl-+` / `ctrl-=` | Bigger |

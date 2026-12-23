@@ -61,7 +61,9 @@ export class Palette extends Workspace {
     this.hoverRow = null; // the row whose pin action is showing
     this.pressGroup = null; // the group the held row is drawn in: a drop stays inside it
     this.note = null;    // the footer's word about the last step
-    this.showSessions = Boolean(_props?.sessions);
+    // One find sheet for every sidebar page: native spaces/worktrees/agents
+    // plus the sidebar's saved sessions merged in under their places.
+    this.showSessions = true;
     const openedWith = spaces();
     this.active = openedWith.find((s) => s.active) ?? null;
     // What the sheet opened on. A space made between this line and the first
@@ -83,7 +85,7 @@ export class Palette extends Workspace {
     // Ctrl+A has to reach the palette (a worktree of the highlighted row).
     this.filter = "";
     setShared("search.open", true);
-    setShared("search.kind", this.showSessions ? "sessions" : "agents");
+    setShared("search.kind", "agents");
     // Ctrl+J/K are taken by the app keymap, so the footer hands them here.
     this.watchWalk(cx, true, "search.move");
     this.handle = cx.focus_handle();
@@ -178,9 +180,7 @@ export class Palette extends Workspace {
   // Keys/clicks call close() with no argument; the app calls close(cx) on teardown.
   // The next open starts clean: no filter, and the active space highlighted.
   close(cx) {
-    if (shared("search.open") && shared("search.kind") === (this.showSessions ? "sessions" : "agents")) {
-      setShared("search.open", false);
-    }
+    if (shared("search.open") && shared("search.kind") === "agents") setShared("search.open", false);
     this.at = null;
     this.scrollTop = 0;
     this.filter = "";
@@ -194,7 +194,11 @@ export class Palette extends Workspace {
 
   sessionSnapshot() {
     const raw = shared("sessions.search");
-    return Array.isArray(raw) ? raw.filter((r) => r && typeof r === "object") : [];
+    if (!Array.isArray(raw)) return [];
+    const live = new Set((typeof agents === "function" ? agents() : [])
+      .map((a) => a?.address).filter(Boolean));
+    return raw.filter((r) => r && typeof r === "object"
+      && (r.dormant || !live.has(r.address)));
   }
 
   sessionKey(th) {
@@ -270,7 +274,7 @@ export class Palette extends Workspace {
     if (typeof this.bindPins === "function") this.bindPins(listed);
     const listedIds = new Set(listed.map((s) => s.id));
     const sessionsMode = Boolean(this.showSessions);
-    const listedAgents = sessionsMode ? [] : (typeof agents === "function" ? dedupeSessions(agents()) : []);
+    const listedAgents = typeof agents === "function" ? dedupeSessions(agents()) : [];
     const pinned = pinnedList();
     const trees = this.liveTrees();
     const placedSessions = sessionsMode ? this.sessionsByPlace(listed, trees, pinned, ps) : null;
@@ -339,15 +343,13 @@ export class Palette extends Workspace {
     // shown under its space is not repeated further down.
     // The same home rule as the overview: an agent whose session moved into a
     // checkout hangs under that checkout in a search too, not under its space.
-    const homes = sessionsMode ? new Map() : this.agentHomes(listed, listedAgents, ps);
+    const homes = this.agentHomes(listed, listedAgents, ps);
     const agentsOf = new Map();
-    if (!sessionsMode) {
-      for (const a of listedAgents) {
-        const at = homes.get(a.address) ?? (a.space ? `space\u0000${a.space}` : null);
-        if (!at) continue;
-        if (!agentsOf.has(at)) agentsOf.set(at, []);
-        agentsOf.get(at).push(a);
-      }
+    for (const a of listedAgents) {
+      const at = homes.get(a.address) ?? (a.space ? `space\u0000${a.space}` : null);
+      if (!at) continue;
+      if (!agentsOf.has(at)) agentsOf.set(at, []);
+      agentsOf.get(at).push(a);
     }
     const kids = (id) => this.kidsOf(all, id);
     const ckids = (id) => this.checkoutsOf(all, id, trees);
@@ -370,8 +372,8 @@ export class Palette extends Workspace {
       }
     };
     const leaves = (at, depth) => {
-      if (sessionsMode) emitSessions(at, depth);
-      else emitAgents(at, depth);
+      emitAgents(at, depth);
+      emitSessions(at, depth);
     };
     const tree = (s, depth = 0) => {
       if (used.has(s.id)) return;
@@ -657,7 +659,7 @@ export class Palette extends Workspace {
     const trees = this.liveTrees();
     const placedSessions = sessionsMode ? this.sessionsByPlace(all, trees, pinned, ps) : null;
     const seenSessions = new Set();
-    const agentList = sessionsMode ? [] : dedupeSessions(agents());
+    const agentList = dedupeSessions(agents());
     const keyOf = (w) => `${w.on ?? ""}\u0000${w.c.path}`;
     const kids = (id) => this.kidsOf(all, id);
     const ckids = (id) => this.checkoutsOf(all, id);
@@ -674,7 +676,7 @@ export class Palette extends Workspace {
     };
     // An agent whose session moved into a checkout belongs under that checkout
     // row, not under the space it started in: the space keeps its own place.
-    const agentCheckout = sessionsMode ? new Map() : this.agentHomes(all, agentList, ps);
+    const agentCheckout = this.agentHomes(all, agentList, ps);
     const worktreeAgents = (w, depth) => {
       const key = keyOf(w);
       return agentList.filter((a) => agentCheckout.get(a.address) === key)
@@ -682,8 +684,8 @@ export class Palette extends Workspace {
     };
     const pushWorktree = (w, depth, seen) => {
       out.push({ kind: "worktree", c: w.c, repo: w.repo, on: w.on, depth });
+      for (const a of worktreeAgents(w, depth + 1)) out.push(a);
       if (sessionsMode) emitSessionsAt(keyOf(w), depth + 1);
-      else for (const a of worktreeAgents(w, depth + 1)) out.push(a);
       seen.add(keyOf(w));
       emitted.add(keyOf(w));
     };
@@ -693,14 +695,13 @@ export class Palette extends Workspace {
       out.push({ kind: "space", s, depth });
       seen.add(s.id);
       emitted.add(s.id);
-      // What runs there, so the overview shows leaves next to their worktrees.
-      if (sessionsMode) emitSessionsAt(`space\u0000${s.id}`, depth + 1);
-      else {
-        for (const a of agentList) {
-          const home = agentCheckout.get(a.address);
-          if (home === `space\u0000${s.id}` || (!home && a.space === s.id)) out.push({ kind: "agent", a, depth: depth + 1 });
-        }
+      // What runs there, so the overview shows agents and saved sessions next
+      // to their worktrees.
+      for (const a of agentList) {
+        const home = agentCheckout.get(a.address);
+        if (home === `space\u0000${s.id}` || (!home && a.space === s.id)) out.push({ kind: "agent", a, depth: depth + 1 });
       }
+      if (sessionsMode) emitSessionsAt(`space\u0000${s.id}`, depth + 1);
       for (const k of kids(s.id)) if (!seen.has(k.id)) emit(k, depth + 1, seen);
       for (const w of ckids(s.id)) {
         if (seen.has(keyOf(w))) continue;
@@ -844,6 +845,15 @@ export class Palette extends Workspace {
       at: Date.now(),
     });
     this.afterOpen(cx);
+  }
+
+  closeRow(r) {
+    if (r?.kind !== "session") return super.closeRow(r);
+    const th = r.th;
+    if (!th || th.dormant || !th.address) return;
+    const a = agents().find((x) => x.address === th.address)
+      ?? { address: th.address, title: th.title, program: th.program, parent: null };
+    this.askStop(a);
   }
 
   selectedRow() {
@@ -1130,7 +1140,7 @@ export class Palette extends Workspace {
     // news: only one made while it is open closes it.
     if (!shared("search.open")) {
       setShared("search.open", true);
-      setShared("search.kind", this.showSessions ? "sessions" : "agents");
+      setShared("search.kind", "agents");
       this.at = null;
       this.filter = "";
       this.scrollTop = 0;
@@ -1177,9 +1187,7 @@ export class Palette extends Workspace {
       // The first highlight is where the person already is: the focused session
       // or agent when there is one, otherwise the active space or worktree.
       const focused = agents().find((a) => a.focused);
-      const here = this.showSessions
-        ? pick.findIndex((r) => r.kind === "session" && r.th.focused)
-        : (focused ? pick.findIndex((r) => r.kind === "agent" && r.a.address === focused.address) : -1);
+      const here = focused ? pick.findIndex((r) => r.kind === "agent" && r.a.address === focused.address) : -1;
       if (here >= 0) this.at = here;
       else {
         const actives = pick.flatMap((r, i) => (r.kind === "space" && r.s.active ? [i] : []));
@@ -1227,7 +1235,7 @@ export class Palette extends Workspace {
     // A space whose agent has the window drops its own fill: the agent's row is
     // the marked one, exactly as in the sidebar.
     const focusSpaces = new Set(agents().filter((a) => a.focused).map((a) => a.space));
-    const H = { head: 30, space: 36, pin: 34, worktree: 32, agent: 36, session: 56 };
+    const H = { head: 30, space: 36, pin: 34, worktree: 32, agent: 36, session: 44 };
     const tops = [];
     let y = 0;
     rows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 32; });
@@ -1440,45 +1448,22 @@ export class Palette extends Workspace {
       }
       if (r.kind === "session") {
         const th = r.th;
-        const dirs = [th.cwd, th.spaceFolder].filter(Boolean).map(tidyPath);
-        const s = (th.spaceId ? listed.find((x) => x.id === th.spaceId) : null)
-          ?? (dirs.length ? listed.find((x) => dirs.includes(tidyPath(x.folder ?? ""))) : null);
-        const worktree = s ? this.isWorktree(s) : Boolean(th.branch && th.branch !== "main" && th.branch !== "master");
-        const fill = s ? spaceColor(t, s) : folderColor(th.spaceFolder || th.cwd || th.spaceName || "herdr");
-        const letters = lettersOn();
-        const mark = worktree
-          ? div().w(20).flex_none().flex().items_center().justify_center()
-            .child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted))
-          : (letters
-            ? div().size(18).flex_none().rounded(radius()).bg(wash(fill, "26")).flex().items_center().justify_center()
-              .border(1).border_color(on ? t.border : wash(fill, "3a"))
-              .text_size(8.5).font_semibold().text_color(fill).child(spaceInitials(th.spaceName || th.branch || "?"))
-            : div().size(18).flex_none().rounded(radius()).bg(wash(fill, "24"))
-              .border(1).border_color(wash(fill, "38")).flex().items_center().justify_center()
-              .child(div().size(7).flex_none().rounded(radius()).bg(fill)));
         const prog = th.program;
         const progName = prog?.name || th.app || "";
         const title = th.title || progName || "Session";
         const titleColor = on || th.focused || r.hit ? t.foreground : t.muted;
-        const spaceTitle = s ? this.spaceName(s) : (th.branch || th.spaceName || base(th.cwd) || "Session");
-        const key = th.sid ?? th.address ?? th.id ?? `${spaceTitle}-${title}`;
+        const key = th.sid ?? th.address ?? th.id ?? `${th.spaceName || "session"}-${title}`;
         return h_flex()
           .id(`pal-session-${key}`)
-          .relative().mx(1).pl(10 + (r.depth ?? 0) * 18).pr(8).h(56).rounded(radius()).gap(8).items_center()
+          .relative().mx(1).pl(10 + (r.depth ?? 0) * 18).pr(8).h(44).rounded(radius()).gap(8).items_center()
           .when(th.focused, (el) => el.bg(t.selected))
           .when(on, (el) => el.bg(wash(t.accent, "14")))
           .when(!th.focused && !on, (el) => el.hover((x) => x.bg(t.hover)))
           .cursor_pointer()
           .on_click(() => this.openRow(this.paletteRow(r)))
           .when(Boolean(r.depth), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
-          .child(mark)
-          .child(v_flex().flex_1().min_w(0).gap(1)
-            .child(h_flex().min_w(0).gap(6).items_center()
-              .child(div().min_w(0).truncate().text_size(10.5)
-                .text_color(on || r.hit ? wash(t.muted, "e6") : wash(t.muted, "cc"))
-                .child(spaceTitle)))
-            .child(this.label(title, t, 13, titleColor, th.focused || r.hit)))
-          .when(Boolean(prog), (el) => el.child(programTile(t, prog, 18, 11)))
+          .child(programTile(t, prog, 20, 13).when(th.focused, (el) => el.border_color(t.border)))
+          .child(this.label(title, t, 13, titleColor, th.focused || r.hit))
           .when(Boolean(progName), (el) => el.child(div().max_w(74).truncate().text_size(10).text_color(t.dim).child(progName)))
           .child(div().flex_none().text_size(10.5).text_color(t.dim).child(ageOf(th.when)))
           .child(this.sessionStatusNode(t, th, key));
@@ -1530,7 +1515,12 @@ export class Palette extends Workspace {
       }
       if (sel?.kind === "pin") return [{ k: "Enter", l: "open shell" }, { k: "⌃P", l: "unpin" }];
       if (sel?.kind === "worktree") return [{ k: "Enter", l: "open" }, { k: "⌃A", l: "worktree" }, { k: "⌃D", l: "remove" }];
-      if (sel?.kind === "session") return [{ k: "Enter", l: sel.th.dormant ? "resume" : "focus" }];
+      if (sel?.kind === "session") {
+        return [
+          { k: "Enter", l: sel.th.dormant ? "resume" : "focus" },
+          ...(sel.th.dormant ? [] : [{ k: "⌃D", l: "close" }]),
+        ];
+      }
       if (sel?.kind === "agent") {
         const s = frameCache("spaces", spaces).find((x) => x.id === sel.a.space);
         return [
@@ -1547,16 +1537,9 @@ export class Palette extends Workspace {
     // the work is, and a chip is also the filter it names.
     const tally = { "needs you": 0, working: 0, done: 0 };
     const places = this.realSpaces();
-    if (this.showSessions) {
-      for (const th of this.sessionSnapshot()) {
-        const word = th.status === "blocked" ? "needs you" : (th.status ?? "idle");
-        if (word in tally) tally[word] += 1;
-      }
-    } else {
-      for (const s of places) {
-        const word = s.status === "blocked" ? "needs you" : (s.status ?? "idle");
-        if (word in tally) tally[word] += 1;
-      }
+    for (const s of places) {
+      const word = s.status === "blocked" ? "needs you" : (s.status ?? "idle");
+      if (word in tally) tally[word] += 1;
     }
     const chipTone = { "needs you": t.blocked, working: t.accent, done: t.done };
     // Working is the sidebar's own readout, not a word: the same working ring
@@ -1634,14 +1617,12 @@ export class Palette extends Workspace {
           .flex().items_center().justify_center()
           .child(svg("mods/agents-list/layers.svg").size(15).text_color(t.accent)))
         .child(v_flex().flex_1().min_w(0).gap(2)
-          .child(div().text_size(16).font_semibold().text_color(t.foreground).child(this.showSessions ? "Sessions" : "Spaces"))
+          .child(div().text_size(16).font_semibold().text_color(t.foreground).child("Spaces"))
           .child(h_flex().gap(9).items_center()
             .child(div().flex_none().text_size(10).text_color(t.muted)
               .child(this.filter.trim()
                 ? `${rows.filter((r) => r.hit).length} ${rows.filter((r) => r.hit).length === 1 ? "match" : "matches"}`
-                : this.showSessions
-                  ? `${this.sessionTotal ?? 0} ${(this.sessionTotal ?? 0) === 1 ? "session" : "sessions"}`
-                  : `${this.placeTotal ?? places.length} ${(this.placeTotal ?? places.length) === 1 ? "space" : "spaces"}`))
+                : `${this.placeTotal ?? places.length} ${(this.placeTotal ?? places.length) === 1 ? "space" : "spaces"}`))
             .when(tally["needs you"] > 0, (el) => el.child(chip("needs you")))
             .when(tally.working > 0, (el) => el.child(chip("working")))
             .when(tally.done > 0, (el) => el.child(chip("done")))))
@@ -1655,7 +1636,7 @@ export class Palette extends Workspace {
         .child(h_flex().flex_1().min_w(0).h_full().items_center()
           .child(div().flex_1().min_w(0).flex().items_center()
             .child(div().min_w(0).truncate().text_size(13).text_color(this.filter ? t.foreground : wash(t.muted, "e6"))
-              .child(this.filter || (this.showSessions ? "Search sessions, spaces and worktrees…" : "Search spaces, worktrees, agents…")))))
+              .child(this.filter || "Search spaces, worktrees, agents, sessions…"))))
         .when(Boolean(this.filter), (el) => el.child(div().id("pal-clear").size(20).flex_none().rounded(radius())
           .flex().items_center().justify_center().text_color(t.muted)
           .hover((s) => s.bg(wash(t.foreground, "12")).text_color(t.foreground))

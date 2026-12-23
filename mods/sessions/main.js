@@ -26,6 +26,7 @@ import {
   knownAgents,
   hc,
   exec,
+  notify,
   props,
   openOverlay,
   closeOverlay,
@@ -41,7 +42,6 @@ import {
   syncSessions,
   noteOpen,
   removeSession,
-  matchingLiveRow,
   dropSessions,
   setSessionSettled,
   sessionOf,
@@ -534,6 +534,7 @@ export default class Sessions extends View {
           dormant: Boolean(th?.dormant),
           settled: Boolean(th?.settled),
           status: th?.status ?? null,
+          address: th?.address ?? null,
         },
       },
     });
@@ -568,6 +569,7 @@ export default class Sessions extends View {
     };
     const canSettle = !menu.dormant && !menu.settled && (menu.status === "done" || menu.status === "idle");
     const canUnsettle = !menu.dormant && menu.settled;
+    const canClose = !menu.dormant && Boolean(menu.address);
     const items = [
       ...(menu.dormant
         ? [{ id: "tm-open", icon: "terminal", label: "Resume session", act: () => trigger("open") }]
@@ -577,7 +579,10 @@ export default class Sessions extends View {
         : canUnsettle
           ? [{ id: "tm-unsettle", icon: "check", label: "Unsettle", act: () => trigger("unsettle") }]
           : []),
-      ...(menu.dormant || canSettle || canUnsettle ? [{ sep: true }] : []),
+      ...(canClose
+        ? [{ id: "tm-close", icon: "x", label: "Close session", act: () => trigger("close") }]
+        : []),
+      ...(menu.dormant || canSettle || canUnsettle || canClose ? [{ sep: true }] : []),
       { id: "tm-remove", icon: "minus", label: menu.dormant ? "Remove saved session" : "Remove session", act: () => trigger("remove") },
     ];
     const pick = items.filter((it) => !it.sep);
@@ -657,6 +662,26 @@ export default class Sessions extends View {
     cx?.notify?.();
   }
 
+  closeSession(th) {
+    const address = th?.address ?? null;
+    if (!address || th?.dormant) return;
+    const a = agents().find((x) => x.address === address);
+    if (a?.parent) {
+      return notify({
+        title: "A sub-agent ends with its parent",
+        body: `${a.program?.name ?? a.title ?? a.address} reports to ${a.parent}.`,
+      });
+    }
+    openOverlay({
+      mod: "worktrees",
+      kind: "dialog",
+      width: 440,
+      height: 156,
+      frame: "none",
+      props: { agent: address },
+    });
+  }
+
   setOpen(sid) {
     if (!sid || this.doc.open === sid) return;
     this.doc = { ...this.doc, open: sid };
@@ -732,6 +757,20 @@ export default class Sessions extends View {
     if (th.agent) this.setOpen(th.sid ?? th.address);
   }
 
+  // The live row that is the very same session as a saved record: its session
+  // id, session path, saved id, or terminal slot. A shared title or program in
+  // the same folder is not enough — old settled sessions often share those with
+  // what is running now, and must reopen their own conversation instead.
+  liveSessionFor(rec, rows = this.sessions) {
+    if (!rec) return null;
+    return (rows ?? []).find((r) => r && !r.dormant && r.agent && (
+      (r.sid && r.sid === rec.id)
+      || (rec.session && r.session === rec.session)
+      || (rec.sessionPath && r.sessionPath === rec.sessionPath)
+      || (rec.address && r.address === rec.address)
+    )) ?? null;
+  }
+
   // A saved session with no live agent: run its command again in the shell that
   // replaced its terminal, else open a fresh tab in its space, else a new space.
   openSaved(th) {
@@ -739,7 +778,7 @@ export default class Sessions extends View {
     const rec = this.doc.sessions.find((r) => r.id === th.sid);
     if (!rec) return;
     if (rec.openingAt && Date.now() - rec.openingAt < 8000) return;
-    const existing = matchingLiveRow(rec, this.sessions);
+    const existing = this.liveSessionFor(rec);
     if (existing) {
       this.focusSession(existing);
       return;
@@ -776,7 +815,7 @@ export default class Sessions extends View {
   spawnSaved(rec) {
     if (!rec) return;
     if (rec.openingAt && Date.now() - rec.openingAt < 8000) return;
-    const existing = matchingLiveRow(rec, this.sessions);
+    const existing = this.liveSessionFor(rec);
     if (existing) {
       this.focusSession(existing);
       return;
@@ -814,7 +853,7 @@ export default class Sessions extends View {
     const rec = this.doc.sessions.find((r) => r.id === this.doc.open);
     if (!rec || rec.settledAt) return;
     const liveRow = rows.find((r) => r.sid === rec.id && !r.dormant && r.agent)
-      ?? matchingLiveRow(rec, rows);
+      ?? this.liveSessionFor(rec, rows);
     if (liveRow) {
       if (!liveRow.focused) this.focusSession(liveRow);
       cx?.notify?.();
@@ -1134,6 +1173,9 @@ export default class Sessions extends View {
     }
     if (action?.kind === "settle" || action?.kind === "unsettle") {
       this.applySettled({ sid: action.sid, title: action.title }, action.kind === "settle", null);
+    }
+    if (action?.kind === "close") {
+      this.closeSession({ address: action.address, dormant: Boolean(action.dormant) });
     }
     const rows = this.sync();
     if (action?.kind === "open") {

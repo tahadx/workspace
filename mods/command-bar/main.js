@@ -96,14 +96,10 @@ function sidebarView() {
   return stack?.active === "sessions" ? "sessions" : "agents";
 }
 
-function openSheetOverlay(kind) {
-  sheetKind = kind;
-  // One unified find sheet owns both pages: the workspace engine draws native
-  // spaces/worktrees/agents, and Sessions mode adds session rows on top.
-  sheetOverlay = openOverlay({
-    mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none",
-    props: { sessions: kind === "sessions" },
-  });
+function openSheetOverlay() {
+  // One find sheet everywhere: native spaces/worktrees/agents plus the
+  // Sessions sidebar's saved sessions merged under their places.
+  sheetOverlay = openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
 }
 
 function toggleSidebarView() {
@@ -111,21 +107,6 @@ function toggleSidebarView() {
   run("layout.select", { stack: "sidebar-body", child: next });
   setShared("sidebar.view", next);
   showSidebar();
-  // An open find sheet follows the sidebar page immediately: closing and
-  // reopening it on the other sheet instead of keeping the old one until
-  // it is closed. The sheet copies tag shared("search.kind") so an old copy's
-  // teardown cannot clear the new sheet's open flag.
-  if (shared("search.open")) {
-    const want = next === "sessions" ? "sessions" : "agents";
-    if (sheetKind !== want) {
-      const stale = sheetOverlay;
-      sheetOverlay = null;
-      sheetKind = null;
-      if (stale) closeOverlay(stale);
-      else setShared("search.close", Date.now());
-      openSheetOverlay(want);
-    }
-  }
 }
 
 // A place's name is the workspace-engine's rule; a mod cannot import another
@@ -329,18 +310,9 @@ function relay(command) {
 // Alt+F and every mark run this through the always-mounted bar, so it toggles
 // the same way mod.open did.
 let sheetOverlay = null;
-let sheetKind = null;
 let keysOverlay = null;
 let paletteOverlay = null;
 let settingsOverlay = null;
-
-// The Sessions page is the sidebar's other page: its search pill and Alt+F
-// open the same unified find sheet with session rows added under native places.
-function showingSessions() {
-  const side = find(layout(), "sidebar");
-  const body = find(layout(), "sidebar-body");
-  return Boolean(side && !side.hidden && body?.active === "sessions");
-}
 
 function toggleSheet() {
   if (shared("search.open")) {
@@ -348,10 +320,9 @@ function toggleSheet() {
     if (sheetOverlay) closeOverlay(sheetOverlay);
     else setShared("search.close", Date.now());
     sheetOverlay = null;
-    sheetKind = null;
     return;
   }
-  openSheetOverlay(showingSessions() ? "sessions" : "agents");
+  openSheetOverlay();
 }
 
 // The workspace's own keybinds sheet: the same toggle from Ctrl+?, the footer's

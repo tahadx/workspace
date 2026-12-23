@@ -184,41 +184,45 @@ disagree, stop and ask — do not pick one.
   the saved-session and agent lists scroll without a visible scrollbar rather
   than stretching the popup.
 - Right-click a session card: **Settle** (finished live), **Unsettle** (settled
-  live), **Resume session** (saved), and **Remove session / Remove saved
-  session**. Live cards have no Focus terminal menu item because clicking the
-  card itself focuses it.
+  live), **Close session** (live, asks before ending its terminal/agent),
+  **Resume session** (saved), and **Remove session / Remove saved session**.
+  Live cards have no Focus terminal menu item because clicking the card itself
+  focuses it. In the find sheet, `Ctrl+D` on a live session row opens the same
+  close confirmation; a sub-agent reports that it ends with its parent.
 - A saved session whose worktree/checkout folder no longer exists is dropped
   automatically from the list and the search sheet; the card's bottom line
   shows its worktree branch (including `main` / `master`), not the machine.
 
-## Find sheet (`Alt+F`) on the Sessions page
+## Find sheet (`Alt+F`)
 
-- `Alt+F` and the search pill open the **same unified find sheet** owned by
-  `agents-list` in both sidebar modes. On the Sessions page it is titled
-  **Sessions** and adds session rows under their native places; the places are
-  the same space, pin and worktree rows with the same opening, pinning,
-  renaming, worktree, removal and reorder actions as the Spaces sheet.
-- Places are never hidden for lacking sessions: live spaces, pins and unopened
-  checkouts remain selectable native rows. A matched place brings its sessions
-  with its worktree tree; a matched session brings its repo/space/worktree
-  family and sibling sessions. Sessions without a live place still appear in
-  their own section.
-- The Sessions sidebar publishes its live, dormant and settled rows as a plain
-  snapshot (`sessions.search`, revisioned by `sessions.rev`); the sheet reads
-  that snapshot and never keeps a second session store. It searches session
-  titles, agent/program names, spaces, worktree branches and folders, machine
-  names, status words, settled/saved markers and session ids with the same
-  fuzzy term scoring as places.
-- Session rows keep the Inbox state (working, needs you, done, idle, saved,
-  settled). `Enter` or a click on a session row uses the shared
-  `sessions.action` to focus a live terminal or reopen a dormant session; a
-  place row uses the workspace engine's native open action. The footer shows
-  only the actions that apply to the highlighted row.
-- Empty Sessions mode shows the workspace tree with sessions under their places
-  (and loose sessions in their own section). The focused session is
-  highlighted first. Switching the sidebar between Spaces & agents and Sessions
-  with `Alt+T` while the sheet is open reopens the same palette with the new
-  mode immediately (`search.kind`), never keeping the old sheet until closed.
+- **One find sheet everywhere**, titled **Spaces**, owned by `agents-list`.
+  `Alt+F` and every search pill open it; `Alt+T` only switches the sidebar page
+  and never swaps or closes the sheet.
+- Native **space, pin, worktree and agent rows** come from the workspace
+  engine with their existing opening, pinning, renaming, worktree, removal,
+  reorder and `Ctrl+D` stop actions. Agents show their program icon on the left
+  as the row's main mark, with no space or worktree icon repeated on the row.
+- **Saved sessions are merged under their places**, not shown as a second
+  sheet: the Sessions sidebar publishes its live/dormant/settled rows as a
+  plain snapshot (`sessions.search`, revisioned by `sessions.rev`), and the
+  sheet adds the dormant saved sessions (live agents already have native agent
+  rows) as session leaf rows under their space, worktree or pin. No separate
+  session store is kept in the sheet.
+- Sessions stay searchable by title, program/app, space, worktree branch and
+  folder, machine, status, saved/settled markers and session id, with the same
+  fuzzy term scoring as places. A matched saved session brings its
+  repo/space/worktree family; sessions without a live place appear in their own
+  section.
+- Session rows keep the saved/settled state. `Enter` or a click on a saved
+  session row uses the shared `sessions.action` to resume it; resuming matches
+  only that save's own session id, session path or terminal slot, never another
+  live agent that merely shares its title and program. Live agents use the
+  native agent row and focus action. Live session closing is available from the
+  Sessions sidebar and the find sheet's `Ctrl+D` on a live agent row.
+- Empty query shows the workspace tree with agents and saved sessions nested
+  under their places. The focused agent is highlighted first. Switching the
+  sidebar between Spaces & agents and Sessions with `Alt+T` keeps the same
+  sheet open.
 
 ## Worktrees
 

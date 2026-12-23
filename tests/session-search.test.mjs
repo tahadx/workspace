@@ -149,11 +149,17 @@ check("the unified find sheet nests sessions under native places", (() => {
     && /sessionsByPlace\(/.test(paletteSrc)
     && /sessionHome\(/.test(paletteSrc)
     && /sessions\.search/.test(paletteSrc)
+    && /this\.showSessions = true/.test(paletteSrc)
+    && /listedAgents = typeof agents === "function" \? dedupeSessions\(agents\(\)\) : \[\]/.test(paletteSrc)
     && /setShared\("sessions\.action"/.test(paletteSrc)
     && /openRow\(r, cx\)/.test(paletteSrc)
-    && /mod: "agents-list"[\s\S]{0,160}props: \{ sessions: kind === "sessions" \}/.test(barSrc)
-    && /this\.kind = this\.mode === "palette" && p\.sessions \? "sessions" : "agents"/.test(rootSrc)
-    && /Search sessions, spaces and worktrees/.test(paletteSrc);
+    && /closeRow\(r\)/.test(paletteSrc)
+    && /mod: "worktrees"[\s\S]{0,180}props: \{ agent: address \}/.test(mainSrc)
+    && /programTile\(t, prog, 20, 13\)/.test(paletteSrc)
+    && /mod: "agents-list"[\s\S]{0,160}frame: "none"/.test(barSrc)
+    && !/props: \{ sessions:/.test(barSrc)
+    && /child\("Spaces"\)/.test(paletteSrc)
+    && /Search spaces, worktrees, agents, sessions/.test(paletteSrc);
 })());
 check("session cards take live status from agents() so done is shown too", (() => {
   return /const statusOf = new Map\(\)/.test(mainSrc)
@@ -171,6 +177,7 @@ check("session mode has Inbox actions and pinned Working/Settled shelves", (() =
     && !/Focus terminal/.test(mainSrc)
     && /Settle/.test(mainSrc)
     && /Unsettle/.test(mainSrc)
+    && /Close session/.test(mainSrc)
     && /Remove saved session/.test(mainSrc)
     && /setSessionSettled/.test(mainSrc)
     && /sessions-shelf/.test(mainSrc)
@@ -194,6 +201,13 @@ check("missing-worktree sessions are swept", (() => {
   return /sweepMissing\(cx\)/.test(mainSrc)
     && /dropSessions\(this\.doc, missing\)/.test(mainSrc)
     && /test -d "\$1"/.test(mainSrc);
+})());
+check("opening a saved session never borrows a same-title live row", (() => {
+  return /liveSessionFor\(rec/.test(mainSrc)
+    && /r\.sid && r\.sid === rec\.id/.test(mainSrc)
+    && /rec\.session && r\.session === rec\.session/.test(mainSrc)
+    && /rec\.address && r\.address === rec\.address/.test(mainSrc)
+    && !/matchingLiveRow/.test(mainSrc);
 })());
 
 console.log(failures ? `\n${failures} session search check(s) failed` : "\nall session search checks passed");
