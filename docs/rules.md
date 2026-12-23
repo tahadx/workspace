@@ -157,6 +157,22 @@ disagree, stop and ask — do not pick one.
 - Opening the sheet shows the current truth on the first frame — the same live data as the
   sidebar, no stale snapshot and no git call of its own before the first paint.
 
+## Sessions page
+
+- The **New session** `+` opens the session menu: **Start an agent** in the
+  current space/worktree from the agent picker, or **Resume saved session** for
+  a dormant saved session in that place. It keeps the secondary New space /
+  New worktree actions below. The menu stays compact (at most 420 px), and
+  the saved-session and agent lists scroll without a visible scrollbar rather
+  than stretching the popup.
+- Right-click a session card: **Focus terminal** (live) or **Resume session**
+  (saved), **Pin to top / Unpin** (pinned sessions sort first in both views;
+  live pins use `terminal.pin`, saved pins live in the session document), and
+  **Remove session / Remove saved session**.
+- A saved session whose worktree/checkout folder no longer exists is dropped
+  automatically from the list and the search sheet; the card's bottom line
+  shows its worktree branch (including `main` / `master`), not the machine.
+
 ## Sessions search (`Alt+F` on the Sessions page)
 
 - The Sessions page's search pill and `Alt+F` open a **sessions sheet** drawn like

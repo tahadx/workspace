@@ -416,6 +416,29 @@ export function removeSession(doc, { session, address } = {}, now = Date.now()) 
   return { ...base, v: 1, hidden: trimmed, sessions, open: open ?? null };
 }
 
+// Drop saved sessions whose worktree/checkout folder is gone. Missing paths
+// are decided by the caller (it can check another machine); this keeps the one
+// pure list update: the records leave, and an open record falls back to null.
+export function dropSessions(doc, ids) {
+  const drop = new Set(Array.isArray(ids) ? ids : []);
+  const base = doc && typeof doc === "object" ? doc : emptyDoc();
+  const all = Array.isArray(base.sessions) ? base.sessions : [];
+  const sessions = all.filter((rec) => !drop.has(rec.id));
+  if (sessions.length === all.length) return base;
+  const open = sessions.some((rec) => rec.id === base.open) ? base.open : null;
+  return { ...base, v: 1, sessions, open };
+}
+
+// Pin or unpin one saved session; pinned rows sort first in both views.
+export function setSessionPinned(doc, sid, pinned) {
+  const base = doc && typeof doc === "object" ? doc : emptyDoc();
+  const all = Array.isArray(base.sessions) ? base.sessions : [];
+  const at = all.findIndex((rec) => rec.id === sid);
+  if (at < 0 || Boolean(all[at].pinned) === Boolean(pinned)) return base;
+  const sessions = all.map((rec, i) => (i === at ? { ...rec, pinned: Boolean(pinned) } : rec));
+  return { ...base, v: 1, sessions };
+}
+
 const sameFolder = (a, b) => {
   const x = String(a ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
   const y = String(b ?? "").replace(/\\/g, "/").replace(/\/+$/, "");

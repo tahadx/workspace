@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
+import { theme, spaces, panes, terminals, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
 import { native, radius } from "./native.js";
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
@@ -96,10 +96,44 @@ export default class NewMenu extends View {
   render() {
     const t = native(theme());
     const space = spaces().find(s => s.active);
-    const startAgent = agent => run("tab.new", { space: space?.id, argv: agent.run });
+    const sessionMenu = Boolean(props()?.session);
+    const folder = space?.folder ?? "";
+    const startAgent = agent => run("tab.new", { space: space?.id, ...(folder ? { folder } : {}), argv: agent.run });
     const installed = this.agents.filter(a => a.installed);
     const choices = this.failed ? installed : [...installed, ...this.agents.filter(a => !a.installed).slice(0, 2)];
-    return v_flex().min_h(0).w_full().h(Math.min(491, 167 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).bg(t.popover).p(5).text_size(12.8)
+    const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const same = (a, b) => Boolean(a && b && norm(a) === norm(b));
+    const liveAddresses = new Set(terminals().map(x => x.address));
+    const saved = sessionMenu
+      ? (shared("sessions.document")?.sessions ?? [])
+          .filter(rec => rec && !(rec.address && liveAddresses.has(rec.address)))
+          .filter(rec => (space?.id && rec.spaceId === space.id)
+            || same(rec.cwd, folder) || same(rec.spaceFolder, folder))
+          .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+            || (b.when ?? b.updatedAt ?? 0) - (a.when ?? a.updatedAt ?? 0))
+      : [];
+    const savedIcon = rec => rec.program?.icon
+      ? (rec.program.tint ? svg(rec.program.icon).size(14).text_color(t.foreground) : image(rec.program.icon).size(14))
+      : svg("mods/icons/branch.svg").size(14);
+    const resumeSaved = rec => {
+      closeOverlay(props().overlay);
+      setShared("sessions.action", {
+        kind: "open",
+        sid: rec.id ?? null,
+        session: rec.session ?? null,
+        address: rec.address ?? null,
+        at: Date.now(),
+      });
+    };
+    // The menu stays compact: at most four saved rows and a 420px menu, with
+    // any longer saved-session or agent list scrolling without a scrollbar
+    // instead of stretching the popup into empty space.
+    const savedRows = Math.min(saved.length, 4);
+    const savedHeight = savedRows * 31;
+    const fixedHeight = saved.length ? 169 : 136;
+    const agentRows = Math.max(1, choices.length + (this.failed ? 1 : 0));
+    const height = Math.min(420, fixedHeight + savedHeight + agentRows * 31);
+    return v_flex().min_h(0).w_full().h(height).bg(t.popover).p(5).text_size(12.8)
       .id("new-menu").track_focus(this.handle)
       .border(1).border_color(t.border).rounded(radius()).overflow_hidden()
       .on_key_down((e) => {
@@ -109,9 +143,15 @@ export default class NewMenu extends View {
         closeOverlay(props().overlay);
         startAgent(agent);
       })
-      .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => run("tab.new", { space: space?.id }), shortcut("tab.new")))
+      .when(!sessionMenu, el => el.child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => run("tab.new", { space: space?.id }), shortcut("tab.new"))))
+      .when(saved.length > 0, el => el
+        .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child("Resume saved session"))
+        .child(v_flex().id("session-saved").flex_none().h(savedHeight).min_h(0).overflow_y_scroll()
+          .children(saved.map(rec => this.row(`resume-${rec.id}`, savedIcon(rec), rec.title || rec.spaceName || "Session",
+            () => resumeSaved(rec), rec.branch || rec.spaceName || "saved", true))))
+        .child(div().h(1).mx(4).my(5).bg(t.border)))
       .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child("Start an agent"))
-      .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
+      .child(v_flex().flex_1().min_h(0).overflow_y_scroll()
         .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14), a.name,
           () => startAgent(a), a.installed ? (i < 9 ? String(i + 1) : "") : "not installed", a.installed)))
         .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))

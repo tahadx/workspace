@@ -146,6 +146,31 @@ check("session cards take live status from agents() so done is shown too", (() =
     && /statusOf\.get\(addr\)/.test(mainSrc)
     && /status === "done"[^\n]*bg\(t\.done\)/.test(mainSrc);
 })());
+check("session mode has New session, resume, pin and remove actions", (() => {
+  const menuSrc = readFileSync(join(root, "mods/workspace-new-menu/main.js"), "utf8");
+  return /props\(\)\?\.session/.test(menuSrc)
+    && /Resume saved session/.test(menuSrc)
+    && /Start an agent/.test(menuSrc)
+    && /setShared\("sessions\.action"/.test(menuSrc)
+    && /props: \{ session: true \}/.test(mainSrc)
+    && /Resume session/.test(mainSrc)
+    && /Focus terminal/.test(mainSrc)
+    && /Pin to top/.test(mainSrc)
+    && /Remove saved session/.test(mainSrc)
+    && /setSessionPinned\(this\.doc/.test(mainSrc);
+})());
+check("session menu scrolls saved sessions without growing tall", (() => {
+  const menuSrc = readFileSync(join(root, "mods/workspace-new-menu/main.js"), "utf8");
+  return /id\("session-saved"\)/.test(menuSrc)
+    && /overflow_y_scroll\(\)/.test(menuSrc)
+    && !/overflow_y_scrollbar/.test(menuSrc)
+    && /Math\.min\(420/.test(menuSrc);
+})());
+check("missing-worktree sessions are swept", (() => {
+  return /sweepMissing\(cx\)/.test(mainSrc)
+    && /dropSessions\(this\.doc, missing\)/.test(mainSrc)
+    && /test -d "\$1"/.test(mainSrc);
+})());
 
 console.log(failures ? `\n${failures} session search check(s) failed` : "\nall session search checks passed");
 process.exit(failures ? 1 : 0);

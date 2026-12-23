@@ -25,6 +25,7 @@ import {
   settings,
   knownAgents,
   hc,
+  exec,
   props,
   openOverlay,
   closeOverlay,
@@ -41,6 +42,8 @@ import {
   noteOpen,
   removeSession,
   matchingLiveRow,
+  dropSessions,
+  setSessionPinned,
   sessionOf,
   sessionPathOf,
   originalArgv,
@@ -413,6 +416,7 @@ export default class Sessions extends View {
     this.pendingUntil = 0;
     this.returnTerminal = null;
     this.runs = {};
+    this.sweepingMissing = false;
     this.restored = false;
     this.docJson = "";
     this.actionAt = shared("sessions.action")?.at ?? 0;
@@ -456,6 +460,51 @@ export default class Sessions extends View {
     cx.timer.after(80, (cx) => {
       if (!checking()) this.restoreOpen(cx);
     });
+    // A removed worktree must not leave its saved session in the list: check
+    // dormant sessions' folders on a calm clock, and drop the ones that are
+    // gone (the search sheet reads the same published document).
+    cx.timer.every(2000, (cx) => {
+      if (!checking()) this.sweepMissing(cx);
+    });
+  }
+
+  async sweepMissing(cx) {
+    if (this.search || this.sweepingMissing || checking()) return;
+    const live = new Set((this.sessions ?? []).filter((r) => !r.dormant).map((r) => r.sid ?? r.address));
+    const checks = [];
+    for (const row of this.sessions ?? []) {
+      if (!row.dormant || !row.sid) continue;
+      if (row.sid && live.has(row.sid)) continue;
+      const folder = row.cwd || row.spaceFolder || "";
+      if (!folder) continue;
+      checks.push({ sid: row.sid, folder, machine: row.machine ?? null });
+    }
+    if (!checks.length) return;
+    this.sweepingMissing = true;
+    let missing = [];
+    try {
+      const answers = await Promise.all(checks.map(async (c) => {
+        try {
+          const r = await exec("sh", ["-c", 'test -d "$1"', "sh", c.folder], {
+            timeout: 4000,
+            ...(c.machine ? { on: c.machine } : {}),
+          });
+          return r?.code && r.code !== 0 ? c.sid : null;
+        } catch {
+          return null;
+        }
+      }));
+      missing = answers.filter(Boolean);
+    } finally {
+      this.sweepingMissing = false;
+    }
+    if (!missing.length) return;
+    const next = dropSessions(this.doc, missing);
+    if (next === this.doc) return;
+    this.doc = next;
+    this.docJson = "";
+    this.persist();
+    cx.notify();
   }
 
   persist() {
@@ -480,7 +529,7 @@ export default class Sessions extends View {
     openOverlay({
       mod: "sessions",
       kind: "popup",
-      width: 190,
+      width: 210,
       frame: "none",
       props: {
         menu: {
@@ -488,6 +537,8 @@ export default class Sessions extends View {
           session: th?.session ?? null,
           address: th?.address ?? null,
           title: th?.title ?? "",
+          dormant: Boolean(th?.dormant),
+          pinned: Boolean(th?.pinned),
         },
       },
     });
@@ -512,14 +563,17 @@ export default class Sessions extends View {
         sid: menu.sid ?? null,
         session: menu.session ?? null,
         address: menu.address ?? null,
+        dormant: Boolean(menu.dormant),
+        pinned: Boolean(menu.pinned),
         at,
       });
       close();
     };
     const items = [
-      { id: "tm-open", icon: "terminal", label: "Open", act: () => trigger("open") },
+      { id: "tm-open", icon: "terminal", label: menu.dormant ? "Resume session" : "Focus terminal", act: () => trigger("open") },
+      { id: "tm-pin", icon: menu.pinned ? "pin-off" : "pin", label: menu.pinned ? "Unpin" : "Pin to top", act: () => trigger(menu.pinned ? "unpin" : "pin") },
       { sep: true },
-      { id: "tm-remove", icon: "minus", label: "Remove", act: () => trigger("remove") },
+      { id: "tm-remove", icon: "minus", label: menu.dormant ? "Remove saved session" : "Remove session", act: () => trigger("remove") },
     ];
     const pick = items.filter((it) => !it.sep);
     const at = Math.min(this.menuAt ?? 0, pick.length - 1);
@@ -877,7 +931,7 @@ export default class Sessions extends View {
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          openOverlay({ mod: "workspace-new-menu", kind: "popup", width: 250, frame: "none" });
+          openOverlay({ mod: "workspace-new-menu", kind: "popup", width: 250, frame: "none", props: { session: true } });
         })
         .child(svg("mods/icons/plus.svg").size(13)));
   }
@@ -1287,6 +1341,19 @@ export default class Sessions extends View {
       this.doc = removeSession(this.doc, { session: action.session, address: action.address }, Number(action.at) || Date.now());
       this.docJson = "";
       this.persist();
+    }
+    if (action?.kind === "pin" || action?.kind === "unpin") {
+      const pinned = action.kind === "pin";
+      if (action.dormant) {
+        const next = setSessionPinned(this.doc, action.sid, pinned);
+        if (next !== this.doc) {
+          this.doc = next;
+          this.docJson = "";
+          this.persist();
+        }
+      } else if (action.address) {
+        run("terminal.pin", { terminal: action.address, pinned });
+      }
     }
     const rows = this.sync();
     if (action?.kind === "open") {

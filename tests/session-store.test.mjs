@@ -73,6 +73,27 @@ check("a pre-rename saved document (threads) reads as sessions", (() => {
   return old.sessions.length === 1 && old.sessions[0].session === "ses_old" && old.open === "ses_old";
 })());
 
+check("saved sessions whose worktree is gone are dropped", (() => {
+  const a = store.syncSessions(store.emptyDoc(), [agentRow()], 2000);
+  const doc = JSON.parse(JSON.stringify(a.doc));
+  const gone = { ...doc.sessions[0], id: "a:gone", address: "gone", cwd: "/tmp/worktree-gone" };
+  doc.sessions.push(gone);
+  doc.open = "a:gone";
+  const next = store.dropSessions(doc, ["a:gone"]);
+  return next.sessions.length === 1
+    && next.sessions[0].id === doc.sessions[0].id
+    && next.open === null;
+})());
+
+check("a saved session can be pinned and unpinned", (() => {
+  const a = store.syncSessions(store.emptyDoc(), [agentRow()], 2000);
+  const doc = JSON.parse(JSON.stringify(a.doc));
+  const pinned = store.setSessionPinned(doc, doc.sessions[0].id, true);
+  const unpinned = store.setSessionPinned(pinned, doc.sessions[0].id, false);
+  return pinned.sessions[0].pinned === true
+    && unpinned.sessions[0].pinned === false;
+})());
+
 check("first focus saves the live agent as a session",
   (() => {
     const { doc } = store.syncSessions(store.emptyDoc(), [agentRow()], 2000);
