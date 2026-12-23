@@ -185,10 +185,11 @@ disagree, stop and ask — do not pick one.
   than stretching the popup.
 - Right-click a session card: **Settle** (finished live), **Unsettle** (settled
   live), **Close session** (live, asks before ending its terminal/agent),
-  **Resume session** (saved), and **Remove session / Remove saved session**.
+  **Resume session** (saved), and **Remove session / Remove settled session**.
   Live cards have no Focus terminal menu item because clicking the card itself
-  focuses it. In the find sheet, `Ctrl+D` on a live session row opens the same
-  close confirmation; a sub-agent reports that it ends with its parent.
+  focuses it. In the find sheet, `Ctrl+D` on a settled session removes it from
+  the list; on a live agent row it opens the close confirmation, and a
+  sub-agent reports that it ends with its parent.
 - A saved session whose worktree/checkout folder no longer exists is dropped
   automatically from the list and the search sheet; the card's bottom line
   shows its worktree branch (including `main` / `master`), not the machine.
@@ -214,7 +215,8 @@ disagree, stop and ask — do not pick one.
   repo/space/worktree family; sessions without a live place appear in their own
   section.
 - Session rows keep the saved/settled state. `Enter` or a click on a saved
-  session row uses the shared `sessions.action` to resume it; resuming matches
+  session row uses the shared `sessions.action` to resume it; `Ctrl+D` removes
+  it. Settled rows are marked **settled** (not "saved") in the find sheet. Resuming matches
   only that save's own session id, session path or terminal slot, never another
   live agent that merely shares its title and program. Live agents use the
   native agent row and focus action. Live session closing is available from the

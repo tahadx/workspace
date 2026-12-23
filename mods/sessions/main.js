@@ -413,6 +413,8 @@ export default class Sessions extends View {
         this.undo = null;
         cx.notify();
       }
+      const actionAt = Number(shared("sessions.action")?.at) || 0;
+      if (actionAt && actionAt !== this.actionAt) cx.notify();
       if (!this.restored) this.restoreOpen(cx);
     });
     cx.timer.after(80, (cx) => {
@@ -583,7 +585,7 @@ export default class Sessions extends View {
         ? [{ id: "tm-close", icon: "x", label: "Close session", act: () => trigger("close") }]
         : []),
       ...(menu.dormant || canSettle || canUnsettle || canClose ? [{ sep: true }] : []),
-      { id: "tm-remove", icon: "minus", label: menu.dormant ? "Remove saved session" : "Remove session", act: () => trigger("remove") },
+      { id: "tm-remove", icon: "minus", label: menu.dormant ? "Remove settled session" : "Remove session", act: () => trigger("remove") },
     ];
     const pick = items.filter((it) => !it.sep);
     const at = Math.min(this.menuAt ?? 0, pick.length - 1);

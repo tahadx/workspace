@@ -5,19 +5,17 @@ tabs in a quiet command bar, the find sheet at the top left, and every action on
 a key, from anywhere in the window.
 
 <p align="center">
-  <img src="preview.png?v=10" alt="The workspace with the sidebar shown, lettered space marks, a music player in the active tab, and the space list beside it" width="24%">
-  <img src="preview-sessions.png?v=1" alt="The Sessions page with saved agent sessions beside a terminal" width="24%">
-  <img src="preview-find.png?v=3" alt="The find sheet over the workspace" width="24%">
-  <img src="preview-hidden.png?v=2" alt="The workspace with the sidebar hidden and the presence rail in the command bar" width="24%">
+  <img src="preview.png?v=10" alt="The workspace with the sidebar shown, lettered space marks, a music player in the active tab, and the space list beside it" width="32%">
+  <img src="preview-find.png?v=3" alt="The find sheet over the workspace" width="32%">
+  <img src="preview-hidden.png?v=2" alt="The workspace with the sidebar hidden and the presence rail in the command bar" width="32%">
 </p>
 <p align="center">
-  <img src="preview-editor.png?v=1" alt="A Neovim pane beside the sidebar" width="24%">
-  <img src="preview-keybinds.png?v=1" alt="The workspace keybinds sheet" width="24%">
-  <img src="preview-palette.png?v=1" alt="The Omarchy-styled command palette" width="24%">
-  <img src="preview-settings.png?v=1" alt="The Omarchy-styled Settings screen" width="24%">
+  <img src="preview-editor.png?v=1" alt="A Neovim pane beside the sidebar" width="32%">
+  <img src="preview-keybinds.png?v=1" alt="The workspace keybinds sheet" width="32%">
+  <img src="preview-settings.png?v=1" alt="The Omarchy-styled Settings screen" width="32%">
 </p>
 
-*Top: the sidebar with Spaces & agents, the Sessions page with saved agent sessions, the find sheet over the workspace, and the sidebar hidden with the presence rail in the command bar. Bottom: an editor pane, the workspace keybinds sheet, the command palette and Settings — all in the same Omarchy chrome.*
+*Top: the sidebar with Spaces & agents, the find sheet over the workspace, and the sidebar hidden with the presence rail in the command bar. Bottom: an editor pane, the workspace keybinds sheet and Settings — all in the same Omarchy chrome.*
 
 ## The search sheet — `Alt+F`
 

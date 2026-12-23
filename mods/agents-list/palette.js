@@ -308,7 +308,7 @@ export class Palette extends Workspace {
           [statusWord(th.status), 0.45],
           [th.session, 0.55],
           [th.address, 0.35],
-          [th.dormant ? "saved" : "", 0.3],
+          [th.dormant ? "settled" : "", 0.3],
           [th.settled ? "settled" : "", 0.3],
         ]);
         if (sc > -Infinity) results.push({ kind: "session", th, score: sc });
@@ -850,7 +850,18 @@ export class Palette extends Workspace {
   closeRow(r) {
     if (r?.kind !== "session") return super.closeRow(r);
     const th = r.th;
-    if (!th || th.dormant || !th.address) return;
+    if (!th) return;
+    if (th.dormant) {
+      setShared("sessions.action", {
+        kind: "remove",
+        sid: th.sid ?? th.id ?? null,
+        session: th.session ?? null,
+        address: th.address ?? null,
+        at: Date.now(),
+      });
+      return;
+    }
+    if (!th.address) return;
     const a = agents().find((x) => x.address === th.address)
       ?? { address: th.address, title: th.title, program: th.program, parent: null };
     this.askStop(a);
@@ -873,7 +884,7 @@ export class Palette extends Workspace {
     if (th.status === "idle") return div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim);
     if (th.dormant) {
       return div().flex_none().px(5).h(15).rounded(radius()).bg(wash(t.foreground, "08"))
-        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("saved");
+        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("settled");
     }
     return div().size(6).flex_none();
   }
@@ -1480,8 +1491,7 @@ export class Palette extends Workspace {
           .when(Boolean(r.depth), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
           .child(programTile(t, p, 20, 13).when(a.focused, (el) => el.border_color(t.border)))
           .child(h_flex().flex_1().min_w(0).gap(6).items_center()
-            .child(this.label(a.title || p?.name || a.app || "agent", t, 13, quiet ? t.muted : t.foreground, !quiet))
-            .when(Boolean(a.tab_name) && !/^\d+$/.test(a.tab_name ?? ""), (el) => el.child(div().flex_none().max_w(90).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(a.tab_name))))
+            .child(this.label(a.title || p?.name || a.app || "agent", t, 13, quiet ? t.muted : t.foreground, !quiet)))
           .when(Boolean(a.space_name) && !r.depth, (el) => el.child(div().max_w(120).truncate().text_size(10).text_color(wash(t.muted, "cc")).child(a.space_name)))
           .when(a.status === "blocked", (el) => el.child(div().flex_none().px(6).h(16).flex().items_center().rounded(radius()).bg(wash(t.blocked, "20")).text_size(10).font_semibold().text_color(t.blocked).child("Needs you")))
           .child(marker(a.status === "working" ? svg("mods/icons/spinner.svg").id(`spin-search-agent-${a.address}`).size(11.5).flex_none().text_color(t.accent).spin(900)
@@ -1518,7 +1528,7 @@ export class Palette extends Workspace {
       if (sel?.kind === "session") {
         return [
           { k: "Enter", l: sel.th.dormant ? "resume" : "focus" },
-          ...(sel.th.dormant ? [] : [{ k: "⌃D", l: "close" }]),
+          { k: "⌃D", l: sel.th.dormant ? "remove" : "close" },
         ];
       }
       if (sel?.kind === "agent") {
