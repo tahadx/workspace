@@ -33,7 +33,7 @@ import {
   layoutOptions,
 } from "herdr";
 import { native, radius } from "./native.js";
-import { buildSessionIndex, searchSessionEntries, markParts } from "./session-search.js";
+import { buildSessionIndex } from "./session-search.js";
 import {
   STORE_KEY,
   emptyDoc,
@@ -338,77 +338,10 @@ export default class Sessions extends View {
   init(_props, cx) {
     const p = props() ?? {};
     this.menu = p.menu ?? null;
-    this.search = p.search ?? (p.overlay ? true : null);
     this.handle = cx.focus_handle();
     if (this.menu) {
       this.menuAt = 0;
       this.handle?.focus();
-      return;
-    }
-    if (this.search) {
-      this.searchQuery = "";
-      this.searchAt = null;
-      this.searchScroll = 0;
-      this.searchListHeight = null;
-      this.searchPick = [];
-      this.searchGeom = null;
-      this.searchOverlay = p.overlay ?? null;
-      this.searchHandle = cx.focus_handle();
-      this.searchMoveMark = shared("search.move") ?? "";
-      this.searchMoveSeen = this.searchMoveMark;
-      this.searchCloseAt = shared("search.close") ?? 0;
-      this.searchEverFocused = false;
-      this.runs = {};
-      let raw = null;
-      if (!checking()) {
-        try { raw = localStorage.getItem(STORE_KEY) ?? localStorage.getItem("threads.store"); } catch { raw = null; }
-      }
-      this.doc = parseDoc(raw);
-      const legacyShared = shared("sessions.document") ?? shared("threads.document");
-      if (legacyShared && typeof legacyShared === "object") {
-        this.doc = parseDoc(JSON.stringify(legacyShared));
-      }
-      this.docJson = JSON.stringify(this.doc);
-      if (checking()) return;
-      setShared("search.open", true);
-      setShared("search.kind", "sessions");
-      this.searchHandle.focus();
-      cx.timer.after(0, (cx) => {
-        if (this.searchHandle?.is_focused?.()) { this.searchEverFocused = true; return; }
-        this.searchHandle?.focus();
-        cx.notify();
-      });
-      let tries = 0;
-      cx.timer.every(16, (cx) => {
-        if (this.searchEverFocused || ++tries > 40) return;
-        if (this.searchHandle?.is_focused?.()) { this.searchEverFocused = true; return; }
-        this.searchHandle?.focus();
-        cx.notify();
-      });
-      cx.timer.every(16, (cx) => {
-        const closeAt = shared("search.close") ?? 0;
-        if (closeAt !== this.searchCloseAt) {
-          this.searchCloseAt = closeAt;
-          this.closeSearch(this.searchOverlay);
-          return;
-        }
-        const now = shared("search.move") ?? "";
-        if (now !== this.searchMoveSeen) {
-          this.searchMoveSeen = now;
-          cx.notify();
-        }
-      });
-      cx.spawn(async (cx) => {
-        try {
-          const list = await knownAgents();
-          const runs = {};
-          for (const agent of list ?? []) {
-            if (Array.isArray(agent?.run) && agent.run.length) runs[agent.key] = agent.run;
-          }
-          this.runs = runs;
-          cx.notify();
-        } catch {}
-      });
       return;
     }
     this.sessions = [];
@@ -433,6 +366,7 @@ export default class Sessions extends View {
     this.selectableTops = [];
     this.restored = false;
     this.docJson = "";
+    this.searchJson = "";
     this.actionAt = shared("sessions.action")?.at ?? 0;
     let raw = null;
     if (!checking()) {
@@ -493,7 +427,7 @@ export default class Sessions extends View {
   }
 
   async sweepMissing(cx) {
-    if (this.search || this.sweepingMissing || checking()) return;
+    if (this.sweepingMissing || checking()) return;
     const live = new Set((this.sessions ?? []).filter((r) => !r.dormant).map((r) => r.sid ?? r.address));
     const checks = [];
     for (const row of this.sessions ?? []) {
@@ -529,6 +463,42 @@ export default class Sessions extends View {
     this.docJson = "";
     this.persist();
     cx.notify();
+  }
+
+  publishSearch(rows) {
+    if (checking()) return;
+    const snapshot = rows.map((r) => ({
+      id: r.id ?? null,
+      sid: r.sid ?? r.id ?? null,
+      address: r.address ?? null,
+      session: r.session ?? null,
+      spaceId: r.spaceId ?? null,
+      spaceName: r.spaceName ?? "",
+      spaceFolder: r.spaceFolder ?? null,
+      cwd: r.cwd ?? "",
+      branch: r.branch ?? null,
+      machine: r.machine ?? null,
+      title: r.title || "Session",
+      status: r.status ?? null,
+      program: r.program ? {
+        key: r.program.key ?? "",
+        name: r.program.name ?? "",
+        icon: r.program.icon ?? null,
+        tint: Boolean(r.program.tint),
+        color: r.program.color ?? null,
+      } : null,
+      app: r.app ?? null,
+      when: r.when ?? 0,
+      updatedAt: r.updatedAt ?? null,
+      dormant: Boolean(r.dormant),
+      settled: Boolean(r.settled),
+      focused: Boolean(r.focused),
+    }));
+    const json = JSON.stringify(snapshot);
+    if (json === this.searchJson) return;
+    this.searchJson = json;
+    setShared("sessions.search", snapshot);
+    setShared("sessions.rev", (Number(shared("sessions.rev")) || 0) + 1);
   }
 
   persist() {
@@ -714,26 +684,8 @@ export default class Sessions extends View {
     const focusedTerm = focused()?.terminal ?? null;
     this.doc = noteOpen(result.doc, focusedTerm, result.rows);
     this.sessions = this.decorateRows(result.rows);
+    this.publishSearch(this.sessions);
     if (persist) this.persist();
-    return this.sessions;
-  }
-
-  // The search sheet is a second copy of this mod (different props, so its own
-  // localStorage): read the sidebar's published document and merge it with the
-  // live rows this copy sees, without writing either store.
-  searchRows() {
-    const live = collectSessions(this.runs);
-    const sharedDoc = shared("sessions.document") ?? shared("threads.document");
-    const doc = sharedDoc && typeof sharedDoc === "object"
-      ? parseDoc(JSON.stringify(sharedDoc))
-      : this.doc;
-    const result = syncSessions(doc, live, Date.now());
-    // Keep the search copy's document and rows in step with what it draws:
-    // opening a saved result needs its record, and matchingLiveRow needs the
-    // live rows, not the search copy's own (empty/scoped) localStorage.
-    this.doc = result.doc;
-    this.docJson = JSON.stringify(this.doc);
-    this.sessions = this.decorateRows(result.rows);
     return this.sessions;
   }
 
@@ -1171,333 +1123,9 @@ export default class Sessions extends View {
         .child("Undo"));
   }
 
-  // The search sheet's own teardown: the host calls this when the overlay or
-  // block goes, and closing by Esc/Enter calls closeSearch itself.
-  close(cx) {
-    if (this.search && shared("search.open") && shared("search.kind") === "sessions") setShared("search.open", false);
-  }
-
-  closeSearch(overlay) {
-    if (shared("search.open") && shared("search.kind") === "sessions") setShared("search.open", false);
-    const id = overlay ?? this.searchOverlay ?? props()?.overlay;
-    if (id) closeOverlay(id);
-  }
-
-  // Ctrl+J/K arrive through shared("search.move") from the command bar, like the
-  // spaces sheet. Take the steps accumulated since the last paint.
-  searchPendingSteps() {
-    const raw = shared("search.move") ?? "";
-    if (raw === this.searchMoveMark) return 0;
-    const parse = (s) => {
-      const text = String(s ?? "");
-      const i = text.lastIndexOf(":");
-      return i < 0 ? { dir: text, n: 0 } : { dir: text.slice(0, i), n: Number(text.slice(i + 1)) || 0 };
-    };
-    const prev = parse(this.searchMoveMark);
-    const next = parse(raw);
-    this.searchMoveMark = raw;
-    this.searchMoveSeen = raw;
-    let count = next.n - prev.n;
-    if (count <= 0 || count > 40) count = 1;
-    return next.dir === "up" ? -count : count;
-  }
-
-  searchKey(e, cx) {
-    const k = e.key;
-    const ctrl = e.modifiers.control;
-    const pick = this.searchPick ?? [];
-    if (k === "escape" || (ctrl && k === "q")) {
-      this.closeSearch(this.searchOverlay);
-      cx.stop_propagation();
-      return;
-    }
-    if (k === "enter") {
-      const row = pick[this.searchAt ?? 0];
-      cx.stop_propagation();
-      if (row?.row) {
-        const th = row.row;
-        this.closeSearch(this.searchOverlay);
-        this.focusSession(th);
-      }
-      return;
-    }
-    if (k === "backspace") {
-      this.searchQuery = ctrl ? this.searchQuery.replace(/\s*[^\s]+\s*$/, "") : this.searchQuery.slice(0, -1);
-      this.searchAt = 0;
-      this.searchScroll = 0;
-    } else if (k === "space") {
-      this.searchQuery += " ";
-      this.searchAt = 0;
-      this.searchScroll = 0;
-    } else if (k.length === 1 && !ctrl && !e.modifiers.alt && !e.modifiers.platform) {
-      this.searchQuery += k;
-      this.searchAt = 0;
-      this.searchScroll = 0;
-    } else if ((k === "pagedown" || k === "pageup") && pick.length) {
-      const step = Math.max(1, Math.round((this.searchGeom?.height ?? 340) / 56) - 1);
-      this.searchAt = Math.max(0, Math.min(pick.length - 1, (this.searchAt ?? 0) + (k === "pagedown" ? step : -step)));
-    } else if (k === "down" && pick.length) {
-      this.searchAt = ((this.searchAt ?? 0) + 1) % pick.length;
-    } else if (k === "up" && pick.length) {
-      this.searchAt = ((this.searchAt ?? 0) + pick.length - 1) % pick.length;
-    } else return;
-    cx.stop_propagation();
-    cx.notify();
-  }
-
-  searchStatus(t, th) {
-    const key = th.sid ?? th.address ?? th.title ?? "row";
-    if (th.status === "working") {
-      return svg("mods/icons/spinner.svg").id(`spin-sessions-search-${key}`).size(11.5).flex_none()
-        .text_color(t.accent).spin(900);
-    }
-    if (th.status === "blocked") {
-      return div().flex_none().px(6).h(16).rounded(radius()).bg(wash(t.blocked, "20"))
-        .flex().items_center().text_size(10).font_semibold().text_color(t.blocked).child("Needs you");
-    }
-    if (th.status === "done") return div().size(6).flex_none().rounded(radius()).bg(t.done);
-    if (th.status === "idle") return div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim);
-    if (th.dormant) {
-      return div().flex_none().px(5).h(15).rounded(radius()).bg(wash(t.foreground, "08"))
-        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("saved");
-    }
-    return div().size(6).flex_none();
-  }
-
-  searchView(t, cx) {
-    const rowsNow = this.searchRows();
-    const allSpaces = typeof spaces === "function" ? spaces() : [];
-    const state = shared("workspace.state") ?? {};
-    const entries = buildSessionIndex(rowsNow, allSpaces, state);
-    const result = searchSessionEntries(entries, this.searchQuery);
-    const letters = (layoutOptions().space_marks ?? "color") === "letter";
-    const pick = result.pick;
-    if (this.searchAt == null) {
-      if (!this.searchQuery.trim()) {
-        const focusedAt = pick.findIndex((r) => r.row?.focused);
-        this.searchAt = focusedAt >= 0 ? focusedAt : 0;
-      } else this.searchAt = 0;
-    }
-    this.searchPick = pick;
-    const steps = this.searchPendingSteps();
-    if (steps && pick.length) {
-      this.searchAt = (((this.searchAt ?? 0) + steps) % pick.length + pick.length) % pick.length;
-    }
-    if (pick.length) this.searchAt = Math.max(0, Math.min(this.searchAt ?? 0, pick.length - 1));
-    else this.searchAt = 0;
-    const sel = pick[this.searchAt] ?? null;
-    const H = { session: 56 };
-    const listRows = result.rows.filter((r) => r.kind === "session");
-    const tops = [];
-    let y = 0;
-    listRows.forEach((r) => { tops.push(y); y += H.session; });
-    const total = y;
-    const height = Math.max(36, this.searchListHeight ?? 380);
-    const fixed = total > height;
-    const maxScroll = Math.max(0, total - height);
-    this.searchScroll = Math.max(0, Math.min(this.searchScroll ?? 0, maxScroll));
-    this.searchGeom = { rows: listRows, tops, height, pick, H };
-    this.searchMaxScroll = maxScroll;
-    if (sel) {
-      const si = listRows.indexOf(sel);
-      if (si >= 0) {
-        if (tops[si] < this.searchScroll) this.searchScroll = tops[si];
-        else if (tops[si] + 56 > this.searchScroll + height) this.searchScroll = tops[si] + 56 - height;
-      }
-    }
-    const at = (el, i) => fixed
-      ? el.absolute().left(0).right(0).top(tops[i] - this.searchScroll).bottom(height - (tops[i] + (H[listRows[i].kind] ?? 56) - this.searchScroll))
-      : el;
-    const visible = (i) => !fixed || (tops[i] + (H[listRows[i].kind] ?? 56) > this.searchScroll && tops[i] < this.searchScroll + height);
-    const filter = this.searchQuery.trim();
-    const terms = result.terms;
-
-    const tally = { blocked: 0, working: 0, done: 0, idle: 0 };
-    for (const e of entries) {
-      const st = e.row?.status;
-      if (st === "blocked") tally.blocked++;
-      else if (st === "working") tally.working++;
-      else if (st === "done") tally.done++;
-      else if (st === "idle") tally.idle++;
-    }
-    const chip = (word, label, tone, count) => h_flex().id(`ts-chip-${word.replace(/\s+/g, "-")}`)
-      .flex_none().gap(4).items_center().cursor_pointer().text_color(tone)
-      .hover((x) => x.opacity(0.72)).tooltip(label)
-      .on_click((_e, cx) => {
-        cx.stop_propagation();
-        this.searchQuery = word;
-        this.searchAt = 0;
-        this.searchScroll = 0;
-        cx.notify();
-      })
-      .child(word === "working"
-        ? svg("mods/icons/spinner.svg").id("spin-sessions-search-working").size(11).flex_none().text_color(tone).spin(900)
-        : word === "idle"
-          ? div().size(6).flex_none().rounded(radius()).border(1.5).border_color(tone)
-          : div().size(4).flex_none().rounded(radius()).bg(tone))
-      .child(div().text_size(10).font_medium().child(word === "working" ? String(count) : label));
-
-    const subtitle = filter
-      ? (result.hits
-        ? `${result.hits} ${result.hits === 1 ? "match" : "matches"}${result.related ? ` · ${result.related} related` : ""}`
-        : `${result.related} related`)
-      : `${result.total} ${result.total === 1 ? "session" : "sessions"}`;
-
-    const titleLabel = (text, color, strong) => {
-      const parts = markParts(text, terms);
-      if (!parts) {
-        return div().min_w(0).flex_1().truncate().text_size(13).text_color(color)
-          .when(strong, (el) => el.font_medium()).child(String(text ?? ""));
-      }
-      return h_flex().flex_1().min_w(0).overflow_hidden().text_size(13)
-        .when(strong, (el) => el.font_medium())
-        .children(parts.map(([run, on]) => div().flex_none()
-          .when(on, (el) => el.font_semibold().text_color(t.foreground))
-          .when(!on, (el) => el.text_color(color))
-          .child(run)));
-    };
-
-    const row = (r, i) => {
-      const entry = r.entry;
-      const th = r.row;
-      const on = sel === r;
-      const worktree = Boolean(entry.isWorktree);
-      const color = searchFill(t, entry, letters);
-      const mark = worktree
-        ? div().w(20).flex_none().flex().items_center().justify_center()
-          .child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted))
-        : (letters
-          ? div().size(18).flex_none().rounded(radius()).bg(wash(color, "26")).flex().items_center().justify_center()
-            .border(1).border_color(on ? t.border : wash(color, "3a"))
-            .text_size(8.5).font_semibold().text_color(color).child(initials(entry.placeLabel))
-          : div().size(18).flex_none().rounded(radius()).bg(wash(color, "24"))
-            .border(1).border_color(wash(color, "38")).flex().items_center().justify_center()
-            .child(div().size(7).flex_none().rounded(radius()).bg(color)));
-      const prog = th.program;
-      const pic = prog?.icon
-        ? (prog.tint
-          ? svg(prog.icon).size(12).flex_none().text_color(prog.color ?? t.muted)
-          : image(prog.icon).w(12).h(12).flex_none())
-        : null;
-      const progName = prog?.name || th.app || "";
-      const title = th.title || progName || "Agent";
-      const titleColor = on || th.focused || r.hit ? t.foreground : t.muted;
-      // Like the sessions sidebar cards: the session's space name sits above its
-      // session title, never as a badge on the right.
-      const spaceTitle = (worktree ? (entry.branch || entry.placeLabel) : (th.spaceName || entry.placeLabel)) || entry.familyLabel;
-      return h_flex()
-        .id(`ts-row-${th.sid ?? th.address ?? i}`)
-        .relative().mx(1).pl(10 + (worktree ? 18 : 0)).pr(8).h(56).rounded(radius()).gap(8).items_center()
-        .when(th.focused, (el) => el.bg(t.selected))
-        .when(on, (el) => el.bg(wash(t.accent, "14")))
-        .when(!th.focused && !on, (el) => el.hover((x) => x.bg(t.hover)))
-        .cursor_pointer()
-        .on_click(() => {
-          this.closeSearch(this.searchOverlay);
-          this.focusSession(th);
-        })
-        .when(worktree, (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
-        .child(mark)
-        .child(v_flex().flex_1().min_w(0).gap(1)
-          .child(h_flex().min_w(0).gap(6).items_center()
-            .child(div().min_w(0).truncate().text_size(10.5)
-              .text_color(on || r.hit ? wash(t.muted, "e6") : wash(t.muted, "cc"))
-              .child(spaceTitle)))
-          .child(titleLabel(title, titleColor, th.focused || r.hit)))
-        .when(Boolean(pic || progName), (el) => el.child(h_flex().flex_none().gap(4).items_center()
-          .when(Boolean(pic), (x) => x.child(pic))
-          .when(Boolean(progName), (x) => x.child(div().max_w(74).truncate().text_size(10).text_color(t.dim).child(progName)))))
-        .child(div().flex_none().text_size(10.5).text_color(t.dim).child(age(th.when)))
-        .child(this.searchStatus(t, th));
-    };
-
-    return v_flex()
-      .id("sessions-search")
-      .track_focus(this.searchHandle)
-      .on_key_down((e, cx) => this.searchKey(e, cx))
-      .on_click((_e, cx) => { this.searchHandle?.focus(); cx.notify(); })
-      .w_full().h_full().min_h(0).p(16).gap(12).bg(t.popover)
-      .border(1).border_color(t.border).rounded(radius()).overflow_hidden().text_size(13)
-      .child(h_flex().gap(11).items_center()
-        .child(div().size(30).flex_none().rounded(radius()).bg(t.raised)
-          .border(1).border_color(t.border)
-          .flex().items_center().justify_center()
-          .child(svg("mods/sessions/sessions.svg").size(15).text_color(t.accent)))
-        .child(v_flex().flex_1().min_w(0).gap(2)
-          .child(div().text_size(16).font_semibold().text_color(t.foreground).child("Sessions"))
-          .child(h_flex().gap(9).items_center()
-            .child(div().flex_none().text_size(10).text_color(t.muted).child(subtitle))
-            .when(tally.blocked > 0, (el) => el.child(chip("needs you", `${tally.blocked} need${tally.blocked === 1 ? "s" : ""} you`, t.blocked, tally.blocked)))
-            .when(tally.working > 0, (el) => el.child(chip("working", "working", t.working ?? t.accent, tally.working)))
-            .when(tally.done > 0, (el) => el.child(chip("done", `${tally.done} done`, t.done, tally.done)))
-            .when(tally.idle > 0, (el) => el.child(chip("idle", `${tally.idle} idle`, t.idle ?? t.dim, tally.idle))))))
-      .child(h_flex().h(42).flex_none().px(12).gap(9).items_center().rounded(radius())
-        .border(1).border_color(t.border)
-        .bg(t.background)
-        .child(svg("mods/icons/search.svg").size(15).flex_none().text_color(t.dim))
-        .child(h_flex().flex_1().min_w(0).h_full().items_center()
-          .child(div().flex_1().min_w(0).flex().items_center()
-            .child(div().min_w(0).truncate().text_size(13).text_color(this.searchQuery ? t.foreground : wash(t.muted, "e6"))
-              .child(this.searchQuery || "Search sessions, spaces, worktrees, agents…"))))
-        .when(Boolean(this.searchQuery), (el) => el.child(div().id("ts-clear").size(20).flex_none().rounded(radius())
-          .flex().items_center().justify_center().text_color(t.muted)
-          .hover((s) => s.bg(wash(t.foreground, "12")).text_color(t.foreground))
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            this.searchQuery = "";
-            this.searchAt = 0;
-            this.searchScroll = 0;
-            cx.notify();
-          })
-          .child(svg("mods/icons/x.svg").size(12)))))
-      .child(v_flex().id("sessions-search-list")
-        .on_size_change((size, cx) => {
-          const next = size.height / (settings().zoom || 1);
-          if (this.searchListHeight != null && Math.abs(this.searchListHeight - next) < 0.5) return;
-          this.searchListHeight = next;
-          cx.notify();
-        })
-        .on_scroll_wheel((e, cx) => {
-          const next = Math.max(0, Math.min((this.searchScroll ?? 0) - (e.delta?.y ?? 0) / (settings().zoom || 1), this.searchMaxScroll ?? 0));
-          if (next === this.searchScroll) return;
-          this.searchScroll = next;
-          cx.notify();
-        })
-        .relative().w_full().flex_1().min_h(0)
-        .when(fixed, (el) => el.overflow_hidden())
-        .when(!listRows.length, (el) => el.child(v_flex().flex_1().gap(7).items_center().justify_center()
-          .child(div().size(34).rounded(radius()).bg(wash(t.foreground, "08")).border(1).border_color(wash(t.foreground, "0e"))
-            .flex().items_center().justify_center()
-            .child(svg("mods/icons/search.svg").size(16).text_color(t.muted)))
-          .child(div().text_size(13.5).font_medium().text_color(t.foreground).child(filter ? "No sessions match" : "No sessions yet"))
-          .child(div().text_size(11.5).text_color(wash(t.muted, "cc"))
-            .child(filter ? "Try a space, a worktree, an agent, or a session title." : "Open an agent in a space and its session is kept here."))))
-        .children(listRows.map((r, i) => (visible(i) ? at(row(r, i), i) : null)).filter(Boolean))
-        .when(this.searchScroll > 0, (el) => el
-          .child(div().absolute().top(0).left(0).right(0).h(5).bg(wash(t.popover, "cc")))
-          .child(div().absolute().top(5).left(0).right(0).h(6).bg(wash(t.popover, "88")))
-          .child(div().absolute().top(11).left(0).right(0).h(8).bg(wash(t.popover, "33"))))
-        .when(this.searchScroll < maxScroll, (el) => el
-          .child(div().absolute().bottom(0).left(0).right(0).h(5).bg(wash(t.popover, "cc")))
-          .child(div().absolute().bottom(5).left(0).right(0).h(6).bg(wash(t.popover, "88")))
-          .child(div().absolute().bottom(11).left(0).right(0).h(8).bg(wash(t.popover, "33")))))
-      .child(h_flex().flex_none().gap(10).items_center().pt(14).border_t(1).border_color(t.border).overflow_hidden()
-        .child(h_flex().flex_none().gap(6).items_center()
-          .child(keycap(t, "↑↓"))
-          .child(div().text_size(10.5).text_color(t.muted).child("move")))
-        .child(h_flex().flex_none().gap(6).items_center()
-          .child(keycap(t, "Enter"))
-          .child(div().text_size(10.5).text_color(t.muted).child("open")))
-        .child(div().flex_1())
-        .child(h_flex().flex_none().gap(6).items_center()
-          .child(keycap(t, "Esc"))
-          .child(div().text_size(10.5).text_color(t.muted).child("close"))));
-  }
-
   render(cx) {
     const t = native(theme());
     if (this.menu) return this.menuView(t, cx);
-    if (this.search) return this.searchView(t, cx);
     const action = this.nextAction();
     if (action?.kind === "remove") {
       this.doc = removeSession(this.doc, { session: action.session, address: action.address }, Number(action.at) || Date.now());

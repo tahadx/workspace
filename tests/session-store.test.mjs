@@ -586,8 +586,18 @@ check("opening a saved session focuses an already-open matching session",
         agent: true, dormant: false },
     ]);
     return sameSession?.address === "t9" && sameTitle?.address === "t8"
-      && other === null && differentSession === null && unknownSamePlace?.address === "t5";
+      && other === null && differentSession === null && unknownSamePlace === null;
   })());
+
+check("a different saved session of the same program in the same place does not open the live one", (() => {
+  const live = store.syncSessions(store.emptyDoc(), [agentRow({ session: null, title: "New live work" })], 2000);
+  const saved = {
+    id: "a:told", address: "told", session: null, sessionPath: null,
+    title: "Old saved work", programKey: "opencode", program,
+    spaceId: "sp1", cwd: "/home/taha/.config/herdr-app",
+  };
+  return store.matchingLiveRow(saved, live.rows) === null;
+})());
 
 check("a live agent with the same title and place binds to the saved session instead of a second one",
   (() => {

@@ -27,6 +27,7 @@ export default class Workspace extends View {
     this.mode = p.sidebar || p.menu ? "sidebar" : "palette";
     const Which = this.mode === "sidebar" ? Sidebar : Palette;
     this.inner = new Which();
+    this.kind = this.mode === "palette" && p.sessions ? "sessions" : "agents";
     // The root's context, so the view's timers and tasks live as long as this
     // copy does and `cx.notify()` anywhere inside it redraws the panel.
     this.inner.init(p, cx);
@@ -55,6 +56,6 @@ export default class Workspace extends View {
   // pointing at a sheet that is no longer there.
   close(cx) {
     this.inner.close?.(cx);
-    if (this.mode === "palette" && shared("search.open") && shared("search.kind") === "agents") setShared("search.open", false);
+    if (this.mode === "palette" && shared("search.open") && shared("search.kind") === this.kind) setShared("search.open", false);
   }
 }

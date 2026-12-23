@@ -1,13 +1,8 @@
-// Sessions search: the fuzzy matching the sessions sheet uses, and the place
-// family every match brings with it.
-//
-// A session is one agent session. The sheet searches its session title, its
-// agent/program, its space, its worktree branch and folder, and its session
-// id. A match is never drawn bare: the session's repo space and its worktree
-// siblings come along as related rows, so searching "volt" shows the sessions in
-// volt and in its other worktrees, and searching one worktree branch shows the
-// other checkouts it belongs to. The matching rule mirrors the spaces sheet
-// (workspace-engine.js), so the two sheets rank the same way.
+// Where each session belongs in the workspace tree. The Sessions sidebar uses
+// this place family to draw worktree branches on cards; the unified find sheet
+// reads the sidebar's published session rows and attaches them with the same
+// workspace rules. (The pure search helpers below remain the session matching
+// contract tested by tests/session-search.test.mjs.)
 
 export const SEP = "\u001f";
 

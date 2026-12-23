@@ -586,9 +586,14 @@ export function matchingLiveRow(rec, rows) {
       && ((rec.spaceId ?? null) === (row.spaceId ?? null) || sameFolder(rec.cwd, row.cwd))) {
       return row;
     }
-    // A session saved before its session id was captured is the same open
-    // session as a live agent of that program in that place.
+    // A session saved before its session id was captured is only the same
+    // open session as a live agent of that program in that place when the title
+    // agrees too; otherwise every old saved session of that program would open
+    // the currently running one instead of resuming its own.
+    const sameTitle = Boolean(title) && typeof row.title === "string"
+      && row.title.trim().toLowerCase() === title;
     if (!rec.session && !rec.sessionPath && !fallback
+      && sameTitle
       && rec.programKey && rec.programKey === (row.program?.key ?? "")
       && ((rec.spaceId ?? null) === (row.spaceId ?? null) || sameFolder(rec.cwd, row.cwd))) {
       fallback = row;

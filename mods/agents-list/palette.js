@@ -1,6 +1,8 @@
-// Spaces, worktrees and agents in one keyboard-driven search sheet.
+// Spaces, worktrees, agents and sessions in one keyboard-driven search sheet.
 // Opened with Alt+F (command-bar.open_sheet). Type to filter, ↑/↓, Enter,
 // Esc; Ctrl+R rename, Ctrl+D close, Ctrl+Shift+J/K move the highlighted space.
+// On the Sessions page the same sheet adds session leaves under their native
+// places; sessions come from the sidebar's published "sessions.search" rows.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, agents, panes, run, closeOverlay, props, theme, settings, shared, setShared, layoutOptions } from "herdr";
@@ -17,6 +19,18 @@ import { native, radius } from "./native.js";
 // Settings > Look marks the places in both views: the theme-coloured chip or the
 // two-letter tinted tile.
 const lettersOn = () => (layoutOptions().space_marks ?? "color") === "letter";
+
+const ageOf = (ms) => {
+  const delta = Date.now() - Number(ms ?? 0);
+  if (!Number.isFinite(delta)) return "";
+  const sec = Math.max(0, Math.floor(delta / 1000));
+  if (sec < 60) return "now";
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h`;
+  return `${Math.floor(hr / 24)}d`;
+};
 
 // A checkout's row while git works on it, and after a failed attempt. The row
 // keeps its place in both cases: "gone" must never mean "asked and forgot".
@@ -47,6 +61,7 @@ export class Palette extends Workspace {
     this.hoverRow = null; // the row whose pin action is showing
     this.pressGroup = null; // the group the held row is drawn in: a drop stays inside it
     this.note = null;    // the footer's word about the last step
+    this.showSessions = Boolean(_props?.sessions);
     const openedWith = spaces();
     this.active = openedWith.find((s) => s.active) ?? null;
     // What the sheet opened on. A space made between this line and the first
@@ -68,7 +83,7 @@ export class Palette extends Workspace {
     // Ctrl+A has to reach the palette (a worktree of the highlighted row).
     this.filter = "";
     setShared("search.open", true);
-    setShared("search.kind", "agents");
+    setShared("search.kind", this.showSessions ? "sessions" : "agents");
     // Ctrl+J/K are taken by the app keymap, so the footer hands them here.
     this.watchWalk(cx, true, "search.move");
     this.handle = cx.focus_handle();
@@ -95,6 +110,7 @@ export class Palette extends Workspace {
     // the sheet is not a reason to run a subprocess.
     let closed = shared("overlay.closed");
     let seenRev = shared("workspace.rev") ?? 0;
+    let seenSessions = shared("sessions.rev") ?? 0;
     cx.timer.every(16, (cx) => {
       // A new space from the sidebar is a place to go, so the sheet goes. The
       // sidebar raises this signal because the overlay cannot depend on its own
@@ -114,8 +130,13 @@ export class Palette extends Workspace {
       }
       const now = shared("overlay.closed");
       const rev = shared("workspace.rev") ?? 0;
-      if (now !== closed) { closed = now; seenRev = rev; this.handle.focus(); cx.notify(); }
-      else if (rev !== seenRev) { seenRev = rev; cx.notify(); }
+      const sessionsRev = shared("sessions.rev") ?? 0;
+      if (now !== closed) { closed = now; seenRev = rev; seenSessions = sessionsRev; this.handle.focus(); cx.notify(); }
+      else if (rev !== seenRev || sessionsRev !== seenSessions) {
+        seenRev = rev;
+        seenSessions = sessionsRev;
+        cx.notify();
+      }
     });
   }
 
@@ -157,7 +178,9 @@ export class Palette extends Workspace {
   // Keys/clicks call close() with no argument; the app calls close(cx) on teardown.
   // The next open starts clean: no filter, and the active space highlighted.
   close(cx) {
-    if (shared("search.open") && shared("search.kind") === "agents") setShared("search.open", false);
+    if (shared("search.open") && shared("search.kind") === (this.showSessions ? "sessions" : "agents")) {
+      setShared("search.open", false);
+    }
     this.at = null;
     this.scrollTop = 0;
     this.filter = "";
@@ -167,6 +190,62 @@ export class Palette extends Workspace {
       const overlay = this.overlay ?? props()?.overlay;
       if (overlay) closeOverlay(overlay);
     }
+  }
+
+  sessionSnapshot() {
+    const raw = shared("sessions.search");
+    return Array.isArray(raw) ? raw.filter((r) => r && typeof r === "object") : [];
+  }
+
+  sessionKey(th) {
+    return `session\u0000${th?.sid ?? th?.id ?? th?.address ?? th?.session ?? th?.title ?? ""}`;
+  }
+
+  // Where a session hangs in the workspace tree: its live space, an unopened
+  // checkout of the repo, or the pin that holds its folder. Sessions without a
+  // home are still drawn as top-level rows.
+  sessionHome(th, all, trees, pins, ps = this.paneSnap) {
+    const dirs = [th.cwd, th.spaceFolder].filter(Boolean).map(tidyPath);
+    const listed = Array.isArray(all) ? all : [];
+    const byId = th.spaceId ? listed.find((s) => s.id === th.spaceId) : null;
+    if (byId) return `space\u0000${byId.id}`;
+    if (dirs.length) {
+      const byFolder = listed.find((s) => {
+        if (s.name === "~") return false;
+        if (dirs.includes(tidyPath(s.folder ?? ""))) return true;
+        const rec = this.checkoutRecord?.(s, ps);
+        return Boolean(rec && (dirs.includes(tidyPath(rec.root ?? "")) || dirs.includes(tidyPath(rec.worktreePath ?? ""))));
+      });
+      if (byFolder) return `space\u0000${byFolder.id}`;
+      const wt = trees.find((w) => !w.c.main && dirs.includes(tidyPath(w.c.path)));
+      if (wt) {
+        const holder = listed.find((s) => tidyPath(this.checkoutRecord?.(s, ps)?.root ?? "") === tidyPath(wt.c.path));
+        return holder ? `space\u0000${holder.id}` : `${wt.on ?? ""}\u0000${wt.c.path}`;
+      }
+    }
+    const pin = (pins ?? []).find((p) => {
+      const f = tidyPath(p.folder ?? "");
+      return f && dirs.some((d) => d === f || d.startsWith(`${f}/`));
+    });
+    if (pin) return `p\u0000${pin.id ?? pin.folder ?? ""}`;
+    return null;
+  }
+
+  sessionsByPlace(all, trees, pins, ps = this.paneSnap) {
+    const sessions = this.sessionSnapshot().slice().sort((a, b) =>
+      Number(Boolean(a.dormant)) - Number(Boolean(b.dormant))
+      || Number(Boolean(b.focused)) - Number(Boolean(a.focused))
+      || Number(b.when ?? 0) - Number(a.when ?? 0));
+    const byHome = new Map();
+    const homes = new Map();
+    for (const th of sessions) {
+      const home = this.sessionHome(th, all, trees, pins, ps);
+      homes.set(th, home);
+      if (!home) continue;
+      if (!byHome.has(home)) byHome.set(home, []);
+      byHome.get(home).push(th);
+    }
+    return { sessions, byHome, homes };
   }
 
   // Typing: every term has to land somewhere, and terms may land in different
@@ -190,9 +269,11 @@ export class Palette extends Workspace {
     // before reading the pin list it draws.
     if (typeof this.bindPins === "function") this.bindPins(listed);
     const listedIds = new Set(listed.map((s) => s.id));
-    const listedAgents = typeof agents === "function" ? dedupeSessions(agents()) : [];
+    const sessionsMode = Boolean(this.showSessions);
+    const listedAgents = sessionsMode ? [] : (typeof agents === "function" ? dedupeSessions(agents()) : []);
     const pinned = pinnedList();
     const trees = this.liveTrees();
+    const placedSessions = sessionsMode ? this.sessionsByPlace(listed, trees, pinned, ps) : null;
     for (const s of listed) {
       const sc = best([
         [this.spaceName(s), 1], [s.branch, 0.85], [base(place(s, ps)), 0.55], [base(s.folder), 0.55],
@@ -207,6 +288,27 @@ export class Palette extends Workspace {
         [a.app, 0.6], [statusWord(a.status), 0.5],
       ]);
       if (sc > -Infinity) results.push({ kind: "agent", a, score: sc });
+    }
+    if (sessionsMode) {
+      for (const th of placedSessions.sessions) {
+        const sc = best([
+          [th.title, 1],
+          [th.program?.name, 0.95],
+          [th.app, 0.75],
+          [th.program?.key, 0.55],
+          [th.spaceName, 0.85],
+          [th.branch, 0.85],
+          [base(th.cwd), 0.55],
+          [th.cwd, 0.35],
+          [th.machine, 0.35],
+          [statusWord(th.status), 0.45],
+          [th.session, 0.55],
+          [th.address, 0.35],
+          [th.dormant ? "saved" : "", 0.3],
+          [th.settled ? "settled" : "", 0.3],
+        ]);
+        if (sc > -Infinity) results.push({ kind: "session", th, score: sc });
+      }
     }
     for (const w of trees) {
       if (w.c.main) continue;
@@ -224,7 +326,12 @@ export class Palette extends Workspace {
       if (sc > -Infinity) results.push({ kind: "pin", id: p.id ?? null, folder: p.folder, machine: p.machine ?? null,
         repo: p.repo ?? null, color: p.color ?? null, name: pinLabel(p), named: Boolean(p.named), score: sc });
     }
-    const labelOf = (r) => r.kind === "space" ? this.spaceName(r.s) : r.kind === "pin" ? r.name : r.kind === "worktree" ? (r.c.branch ?? base(r.c.path)) : r.kind === "agent" ? (r.a.program?.name ?? r.a.title ?? r.a.address) : r.label;
+    const labelOf = (r) => r.kind === "space" ? this.spaceName(r.s)
+      : r.kind === "pin" ? r.name
+        : r.kind === "worktree" ? (r.c.branch ?? base(r.c.path))
+          : r.kind === "agent" ? (r.a.program?.name ?? r.a.title ?? r.a.address)
+            : r.kind === "session" ? (r.th.title ?? r.th.program?.name ?? r.th.spaceName ?? "Session")
+              : r.label;
     results.sort((a, b) => b.score - a.score || String(labelOf(a)).localeCompare(String(labelOf(b))));
 
     // A matched space brings its agents and worktrees with it, so a search reads
@@ -232,13 +339,15 @@ export class Palette extends Workspace {
     // shown under its space is not repeated further down.
     // The same home rule as the overview: an agent whose session moved into a
     // checkout hangs under that checkout in a search too, not under its space.
-    const homes = this.agentHomes(listed, listedAgents, ps);
+    const homes = sessionsMode ? new Map() : this.agentHomes(listed, listedAgents, ps);
     const agentsOf = new Map();
-    for (const a of listedAgents) {
-      const at = homes.get(a.address) ?? (a.space ? `space\u0000${a.space}` : null);
-      if (!at) continue;
-      if (!agentsOf.has(at)) agentsOf.set(at, []);
-      agentsOf.get(at).push(a);
+    if (!sessionsMode) {
+      for (const a of listedAgents) {
+        const at = homes.get(a.address) ?? (a.space ? `space\u0000${a.space}` : null);
+        if (!at) continue;
+        if (!agentsOf.has(at)) agentsOf.set(at, []);
+        agentsOf.get(at).push(a);
+      }
     }
     const kids = (id) => this.kidsOf(all, id);
     const ckids = (id) => this.checkoutsOf(all, id, trees);
@@ -251,18 +360,31 @@ export class Palette extends Workspace {
         out.push({ kind: "agent", a, depth });
       }
     };
+    const emitSessions = (at, depth) => {
+      if (!sessionsMode) return;
+      for (const th of placedSessions.byHome.get(at) ?? []) {
+        const key = this.sessionKey(th);
+        if (used.has(key)) continue;
+        used.add(key);
+        out.push({ kind: "session", th, depth });
+      }
+    };
+    const leaves = (at, depth) => {
+      if (sessionsMode) emitSessions(at, depth);
+      else emitAgents(at, depth);
+    };
     const tree = (s, depth = 0) => {
       if (used.has(s.id)) return;
       used.add(s.id);
       out.push({ kind: "space", s, depth });
-      emitAgents(`space\u0000${s.id}`, depth + 1);
+      leaves(`space\u0000${s.id}`, depth + 1);
       for (const k of kids(s.id)) tree(k, depth + 1);
       for (const w of ckids(s.id)) {
         const key = `w\u0000${keyOf(w)}`;
         if (used.has(key)) continue;
         used.add(key);
         out.push({ kind: "worktree", c: w.c, repo: w.repo, on: w.on, depth: depth + 1 });
-        emitAgents(keyOf(w), depth + 2);
+        leaves(keyOf(w), depth + 2);
       }
     };
     // A hit is shown with what it belongs to: a branch with the space that holds
@@ -317,6 +439,7 @@ export class Palette extends Workspace {
           repo: p.repo ?? null, color: p.color ?? null, name: pinLabel(p), named: Boolean(p.named),
         });
       }
+      leaves(key, 1);
       // A pin is the place: its worktrees come with it, the way the overview's
       // Pinned section draws them. Searching "reel" found the pin row and the
       // checkout whose folder happened to carry the word, but not the other
@@ -328,7 +451,7 @@ export class Palette extends Workspace {
         if (used.has(k)) continue;
         used.add(k);
         out.push({ kind: "worktree", c: w.c, repo: w.repo, on: w.on, depth: 1 });
-        emitAgents(keyOf(w), 2);
+        leaves(keyOf(w), 2);
       }
     };
     // A worktree space is its repo's space; that space is the top of the family.
@@ -377,11 +500,53 @@ export class Palette extends Workspace {
         const pin = pinned.find((p) => (r.id ? p.id === r.id
           : (p.machine ?? null) === (r.machine ?? null) && norm(p.folder ?? "") === norm(r.folder ?? ""))) ?? r;
         emitPin(pin, r);
+      } else if (r.kind === "session") {
+        const homeKey = placedSessions.homes.get(r.th);
+        if (!homeKey) {
+          const key = this.sessionKey(r.th);
+          if (!used.has(key)) { used.add(key); out.push(r); }
+        } else if (homeKey.startsWith("p\u0000")) {
+          const pin = pinned.find((p) => `p\u0000${p.id ?? p.folder ?? ""}` === homeKey);
+          if (pin) emitPin(pin);
+          else {
+            const key = this.sessionKey(r.th);
+            if (!used.has(key)) { used.add(key); out.push(r); }
+          }
+        } else if (homeKey.startsWith("space\u0000")) {
+          const sp = home(homeKey.slice(6));
+          if (sp) tree(rootOf(sp));
+          else {
+            const key = this.sessionKey(r.th);
+            if (!used.has(key)) { used.add(key); out.push(r); }
+          }
+        } else {
+          const wt = trees.find((w) => `${w.on ?? ""}\u0000${w.c.path}` === homeKey);
+          if (wt) {
+            const parent = home(this.checkoutParent?.get(keyOf(wt)));
+            if (parent) tree(rootOf(parent));
+            else {
+              const pin = familyOfTree.get(keyOf(wt));
+              if (pin) emitPin(pin);
+              else {
+                const wkey = `w\u0000${keyOf(wt)}`;
+                if (!used.has(wkey)) {
+                  used.add(wkey);
+                  out.push({ kind: "worktree", c: wt.c, repo: wt.repo, on: wt.on, depth: 0 });
+                  leaves(keyOf(wt), 1);
+                }
+              }
+            }
+          } else {
+            const key = this.sessionKey(r.th);
+            if (!used.has(key)) { used.add(key); out.push(r); }
+          }
+        }
       } else out.push(r);
     }
     // Which rows are the hits, and which only came along with one.
     const rowKey = (r) => r.kind === "space" ? `s:${r.s.id}`
       : r.kind === "agent" ? `a:${r.a.address}`
+      : r.kind === "session" ? this.sessionKey(r.th)
       : r.kind === "worktree" ? `w:${keyOf(r)}`
       : `p:${r.id ?? r.folder ?? ""}`;
     const hits = new Set(results.map(rowKey));
@@ -487,15 +652,29 @@ export class Palette extends Workspace {
     // A pin is the place: a space standing where a pin's space used to be takes
     // that pin, so the row keeps its slot and the place stays pinned.
     this.bindPins(all);
-    const agentList = dedupeSessions(agents());
+    const sessionsMode = Boolean(this.showSessions);
+    const pinned = pinnedList();
+    const trees = this.liveTrees();
+    const placedSessions = sessionsMode ? this.sessionsByPlace(all, trees, pinned, ps) : null;
+    const seenSessions = new Set();
+    const agentList = sessionsMode ? [] : dedupeSessions(agents());
     const keyOf = (w) => `${w.on ?? ""}\u0000${w.c.path}`;
     const kids = (id) => this.kidsOf(all, id);
     const ckids = (id) => this.checkoutsOf(all, id);
     const parentOf = (s) => { const id = this.parent?.get(s.id); return id ? all.find((x) => x.id === id) : null; };
     const emitted = new Set();
+    const emitSessionsAt = (at, depth) => {
+      if (!sessionsMode) return;
+      for (const th of placedSessions.byHome.get(at) ?? []) {
+        const key = this.sessionKey(th);
+        if (seenSessions.has(key)) continue;
+        seenSessions.add(key);
+        out.push({ kind: "session", th, depth });
+      }
+    };
     // An agent whose session moved into a checkout belongs under that checkout
     // row, not under the space it started in: the space keeps its own place.
-    const agentCheckout = this.agentHomes(all, agentList, ps);
+    const agentCheckout = sessionsMode ? new Map() : this.agentHomes(all, agentList, ps);
     const worktreeAgents = (w, depth) => {
       const key = keyOf(w);
       return agentList.filter((a) => agentCheckout.get(a.address) === key)
@@ -503,7 +682,8 @@ export class Palette extends Workspace {
     };
     const pushWorktree = (w, depth, seen) => {
       out.push({ kind: "worktree", c: w.c, repo: w.repo, on: w.on, depth });
-      for (const a of worktreeAgents(w, depth + 1)) out.push(a);
+      if (sessionsMode) emitSessionsAt(keyOf(w), depth + 1);
+      else for (const a of worktreeAgents(w, depth + 1)) out.push(a);
       seen.add(keyOf(w));
       emitted.add(keyOf(w));
     };
@@ -513,11 +693,13 @@ export class Palette extends Workspace {
       out.push({ kind: "space", s, depth });
       seen.add(s.id);
       emitted.add(s.id);
-      // What runs there, so the overview shows agents next to their worktrees.
-      // A session that moved into this place's checkout counts as there.
-      for (const a of agentList) {
-        const home = agentCheckout.get(a.address);
-        if (home === `space\u0000${s.id}` || (!home && a.space === s.id)) out.push({ kind: "agent", a, depth: depth + 1 });
+      // What runs there, so the overview shows leaves next to their worktrees.
+      if (sessionsMode) emitSessionsAt(`space\u0000${s.id}`, depth + 1);
+      else {
+        for (const a of agentList) {
+          const home = agentCheckout.get(a.address);
+          if (home === `space\u0000${s.id}` || (!home && a.space === s.id)) out.push({ kind: "agent", a, depth: depth + 1 });
+        }
       }
       for (const k of kids(s.id)) if (!seen.has(k.id)) emit(k, depth + 1, seen);
       for (const w of ckids(s.id)) {
@@ -529,7 +711,6 @@ export class Palette extends Workspace {
     // whether or not anything runs there: a space that is gone leaves a row that
     // starts a shell in its folder. A pinned child of a pinned space comes with
     // its parent.
-    const pinned = pinnedList();
     const pinnedIds = new Set(all
       .filter((x) => pinned.some((p) => (p.id ? p.id === x.id
         : (x.machine ?? null) === (p.machine ?? null) && norm(x.folder ?? "") === norm(p.folder))))
@@ -560,6 +741,7 @@ export class Palette extends Workspace {
         if (!s) {
           out.push({ kind: "pin", id: p.id ?? null, folder: p.folder, on: p.machine ?? null, machine: p.machine ?? null,
             repo: p.repo ?? null, color: p.color ?? null, name: pinLabel(p), named: Boolean(p.named) });
+          if (sessionsMode) emitSessionsAt(`p\u0000${p.id ?? p.folder ?? ""}`, 1);
           const kids = pinKids(p);
           for (const w of kids.spaces) emit(w, 1);
           for (const w of kids.trees) pushWorktree(w, 1, emitted);
@@ -570,6 +752,7 @@ export class Palette extends Workspace {
           // parent — the sheet showed no worktree for the repo at all.
           out.push({ kind: "pin", id: p.id ?? null, folder: p.folder, on: p.machine ?? null, machine: p.machine ?? null,
             repo: p.repo ?? null, color: p.color ?? null, name: pinLabel(p), named: Boolean(p.named) });
+          if (sessionsMode) emitSessionsAt(`p\u0000${p.id ?? p.folder ?? ""}`, 1);
           const kids = pinKids(p);
           for (const w of kids.spaces) emit(w, 1);
           for (const w of kids.trees) pushWorktree(w, 1, emitted);
@@ -605,6 +788,17 @@ export class Palette extends Workspace {
       for (const s of homeless) emit(s, 0, new Set());
       orphans.forEach((w) => pushWorktree(w, 0, emitted));
     }
+    if (sessionsMode) {
+      const loose = placedSessions.sessions.filter((th) => !seenSessions.has(this.sessionKey(th)));
+      if (loose.length) {
+        head(`Sessions ${loose.length}`);
+        for (const th of loose) {
+          seenSessions.add(this.sessionKey(th));
+          out.push({ kind: "session", th, depth: 0 });
+        }
+      }
+    }
+    this.sessionTotal = sessionsMode ? placedSessions.sessions.length : 0;
     // The header's number: places to work. A pin whose space closed keeps its
     // row — a click starts a shell there — so it is still a space, and exiting a
     // pinned space's shell must not take one off the count while the row stays.
@@ -622,6 +816,7 @@ export class Palette extends Workspace {
     if (r.kind === "pin") return `p:${r.id ?? `${r.on ?? ""}\u0000${r.folder}`}`;
     if (r.kind === "worktree") return `w:${r.on ?? ""}\u0000${r.c.path}`;
     if (r.kind === "agent") return `a:${r.a.address}`;
+    if (r.kind === "session") return this.sessionKey(r.th);
     return `x:${r.label}`;
   }
 
@@ -630,13 +825,47 @@ export class Palette extends Workspace {
     if (!r) return null;
     if (r.kind === "space") return { kind: "space", s: r.s };
     if (r.kind === "agent") return { kind: "agent", a: r.a };
+    if (r.kind === "session") return { kind: "session", th: r.th };
     if (r.kind === "worktree") return { kind: "checkout", path: r.c.path, on: r.on ?? null, c: r.c };
     if (r.kind === "pin") return { kind: "pin", pin: { id: r.id ?? null, folder: r.folder, machine: r.machine ?? r.on ?? null, name: r.name, named: r.named } };
     return null;
   }
 
+  openRow(r, cx) {
+    if (r?.kind !== "session") return super.openRow(r, cx);
+    const th = r.th;
+    if (!th) return;
+    this.beforeOpen(cx);
+    setShared("sessions.action", {
+      kind: "open",
+      sid: th.sid ?? th.id ?? null,
+      session: th.session ?? null,
+      address: th.address ?? null,
+      at: Date.now(),
+    });
+    this.afterOpen(cx);
+  }
+
   selectedRow() {
     return this.paletteRow(this.selected());
+  }
+
+  sessionStatusNode(t, th, key) {
+    if (th.status === "working") {
+      return svg("mods/icons/spinner.svg").id(`spin-search-session-${key}`).size(11.5).flex_none()
+        .text_color(t.accent).spin(900);
+    }
+    if (th.status === "blocked") {
+      return div().flex_none().px(6).h(16).rounded(radius()).bg(wash(t.blocked, "20"))
+        .flex().items_center().text_size(10).font_semibold().text_color(t.blocked).child("Needs you");
+    }
+    if (th.status === "done") return div().size(6).flex_none().rounded(radius()).bg(t.done);
+    if (th.status === "idle") return div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim);
+    if (th.dormant) {
+      return div().flex_none().px(5).h(15).rounded(radius()).bg(wash(t.foreground, "08"))
+        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("saved");
+    }
+    return div().size(6).flex_none();
   }
 
   // Walking is the sheet's own: it wraps, because its list is a loop of hits.
@@ -901,7 +1130,7 @@ export class Palette extends Workspace {
     // news: only one made while it is open closes it.
     if (!shared("search.open")) {
       setShared("search.open", true);
-      setShared("search.kind", "agents");
+      setShared("search.kind", this.showSessions ? "sessions" : "agents");
       this.at = null;
       this.filter = "";
       this.scrollTop = 0;
@@ -945,10 +1174,12 @@ export class Palette extends Workspace {
     const rows = this.rows();
     const pick = rows.filter((r) => r.kind !== "head");
     if (this.at === null) {
-      // The first highlight is where the person already is: the focused agent
-      // when there is one, otherwise the active space or worktree.
+      // The first highlight is where the person already is: the focused session
+      // or agent when there is one, otherwise the active space or worktree.
       const focused = agents().find((a) => a.focused);
-      const here = focused ? pick.findIndex((r) => r.kind === "agent" && r.a.address === focused.address) : -1;
+      const here = this.showSessions
+        ? pick.findIndex((r) => r.kind === "session" && r.th.focused)
+        : (focused ? pick.findIndex((r) => r.kind === "agent" && r.a.address === focused.address) : -1);
       if (here >= 0) this.at = here;
       else {
         const actives = pick.flatMap((r, i) => (r.kind === "space" && r.s.active ? [i] : []));
@@ -996,7 +1227,7 @@ export class Palette extends Workspace {
     // A space whose agent has the window drops its own fill: the agent's row is
     // the marked one, exactly as in the sidebar.
     const focusSpaces = new Set(agents().filter((a) => a.focused).map((a) => a.space));
-    const H = { head: 30, space: 36, pin: 34, worktree: 32, agent: 36 };
+    const H = { head: 30, space: 36, pin: 34, worktree: 32, agent: 36, session: 56 };
     const tops = [];
     let y = 0;
     rows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 32; });
@@ -1207,6 +1438,51 @@ export class Palette extends Workspace {
           .when(Boolean(removal), (el) => el.child(div().flex_1()).child(removalTag(t, removal, c.path)))
           .child(marker(div()));
       }
+      if (r.kind === "session") {
+        const th = r.th;
+        const dirs = [th.cwd, th.spaceFolder].filter(Boolean).map(tidyPath);
+        const s = (th.spaceId ? listed.find((x) => x.id === th.spaceId) : null)
+          ?? (dirs.length ? listed.find((x) => dirs.includes(tidyPath(x.folder ?? ""))) : null);
+        const worktree = s ? this.isWorktree(s) : Boolean(th.branch && th.branch !== "main" && th.branch !== "master");
+        const fill = s ? spaceColor(t, s) : folderColor(th.spaceFolder || th.cwd || th.spaceName || "herdr");
+        const letters = lettersOn();
+        const mark = worktree
+          ? div().w(20).flex_none().flex().items_center().justify_center()
+            .child(svg("mods/icons/branch.svg").size(13).flex_none().text_color(t.muted))
+          : (letters
+            ? div().size(18).flex_none().rounded(radius()).bg(wash(fill, "26")).flex().items_center().justify_center()
+              .border(1).border_color(on ? t.border : wash(fill, "3a"))
+              .text_size(8.5).font_semibold().text_color(fill).child(spaceInitials(th.spaceName || th.branch || "?"))
+            : div().size(18).flex_none().rounded(radius()).bg(wash(fill, "24"))
+              .border(1).border_color(wash(fill, "38")).flex().items_center().justify_center()
+              .child(div().size(7).flex_none().rounded(radius()).bg(fill)));
+        const prog = th.program;
+        const progName = prog?.name || th.app || "";
+        const title = th.title || progName || "Session";
+        const titleColor = on || th.focused || r.hit ? t.foreground : t.muted;
+        const spaceTitle = s ? this.spaceName(s) : (th.branch || th.spaceName || base(th.cwd) || "Session");
+        const key = th.sid ?? th.address ?? th.id ?? `${spaceTitle}-${title}`;
+        return h_flex()
+          .id(`pal-session-${key}`)
+          .relative().mx(1).pl(10 + (r.depth ?? 0) * 18).pr(8).h(56).rounded(radius()).gap(8).items_center()
+          .when(th.focused, (el) => el.bg(t.selected))
+          .when(on, (el) => el.bg(wash(t.accent, "14")))
+          .when(!th.focused && !on, (el) => el.hover((x) => x.bg(t.hover)))
+          .cursor_pointer()
+          .on_click(() => this.openRow(this.paletteRow(r)))
+          .when(Boolean(r.depth), (el) => el.child(div().w(10).flex_none().text_size(11).text_color(wash(t.muted, "cc")).child("↳")))
+          .child(mark)
+          .child(v_flex().flex_1().min_w(0).gap(1)
+            .child(h_flex().min_w(0).gap(6).items_center()
+              .child(div().min_w(0).truncate().text_size(10.5)
+                .text_color(on || r.hit ? wash(t.muted, "e6") : wash(t.muted, "cc"))
+                .child(spaceTitle)))
+            .child(this.label(title, t, 13, titleColor, th.focused || r.hit)))
+          .when(Boolean(prog), (el) => el.child(programTile(t, prog, 18, 11)))
+          .when(Boolean(progName), (el) => el.child(div().max_w(74).truncate().text_size(10).text_color(t.dim).child(progName)))
+          .child(div().flex_none().text_size(10.5).text_color(t.dim).child(ageOf(th.when)))
+          .child(this.sessionStatusNode(t, th, key));
+      }
       if (r.kind === "agent") {
         const a = r.a, p = a.program;
         const quiet = a.status === "idle" && !a.focused;
@@ -1254,6 +1530,7 @@ export class Palette extends Workspace {
       }
       if (sel?.kind === "pin") return [{ k: "Enter", l: "open shell" }, { k: "⌃P", l: "unpin" }];
       if (sel?.kind === "worktree") return [{ k: "Enter", l: "open" }, { k: "⌃A", l: "worktree" }, { k: "⌃D", l: "remove" }];
+      if (sel?.kind === "session") return [{ k: "Enter", l: sel.th.dormant ? "resume" : "focus" }];
       if (sel?.kind === "agent") {
         const s = frameCache("spaces", spaces).find((x) => x.id === sel.a.space);
         return [
@@ -1270,9 +1547,16 @@ export class Palette extends Workspace {
     // the work is, and a chip is also the filter it names.
     const tally = { "needs you": 0, working: 0, done: 0 };
     const places = this.realSpaces();
-    for (const s of places) {
-      const word = s.status === "blocked" ? "needs you" : (s.status ?? "idle");
-      if (word in tally) tally[word] += 1;
+    if (this.showSessions) {
+      for (const th of this.sessionSnapshot()) {
+        const word = th.status === "blocked" ? "needs you" : (th.status ?? "idle");
+        if (word in tally) tally[word] += 1;
+      }
+    } else {
+      for (const s of places) {
+        const word = s.status === "blocked" ? "needs you" : (s.status ?? "idle");
+        if (word in tally) tally[word] += 1;
+      }
     }
     const chipTone = { "needs you": t.blocked, working: t.accent, done: t.done };
     // Working is the sidebar's own readout, not a word: the same working ring
@@ -1350,12 +1634,14 @@ export class Palette extends Workspace {
           .flex().items_center().justify_center()
           .child(svg("mods/agents-list/layers.svg").size(15).text_color(t.accent)))
         .child(v_flex().flex_1().min_w(0).gap(2)
-          .child(div().text_size(16).font_semibold().text_color(t.foreground).child("Spaces"))
+          .child(div().text_size(16).font_semibold().text_color(t.foreground).child(this.showSessions ? "Sessions" : "Spaces"))
           .child(h_flex().gap(9).items_center()
             .child(div().flex_none().text_size(10).text_color(t.muted)
               .child(this.filter.trim()
                 ? `${rows.filter((r) => r.hit).length} ${rows.filter((r) => r.hit).length === 1 ? "match" : "matches"}`
-                : `${this.placeTotal ?? places.length} ${(this.placeTotal ?? places.length) === 1 ? "space" : "spaces"}`))
+                : this.showSessions
+                  ? `${this.sessionTotal ?? 0} ${(this.sessionTotal ?? 0) === 1 ? "session" : "sessions"}`
+                  : `${this.placeTotal ?? places.length} ${(this.placeTotal ?? places.length) === 1 ? "space" : "spaces"}`))
             .when(tally["needs you"] > 0, (el) => el.child(chip("needs you")))
             .when(tally.working > 0, (el) => el.child(chip("working")))
             .when(tally.done > 0, (el) => el.child(chip("done")))))
@@ -1369,7 +1655,7 @@ export class Palette extends Workspace {
         .child(h_flex().flex_1().min_w(0).h_full().items_center()
           .child(div().flex_1().min_w(0).flex().items_center()
             .child(div().min_w(0).truncate().text_size(13).text_color(this.filter ? t.foreground : wash(t.muted, "e6"))
-              .child(this.filter || "Search spaces, worktrees, agents…"))))
+              .child(this.filter || (this.showSessions ? "Search sessions, spaces and worktrees…" : "Search spaces, worktrees, agents…")))))
         .when(Boolean(this.filter), (el) => el.child(div().id("pal-clear").size(20).flex_none().rounded(radius())
           .flex().items_center().justify_center().text_color(t.muted)
           .hover((s) => s.bg(wash(t.foreground, "12")).text_color(t.foreground))

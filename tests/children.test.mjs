@@ -31,12 +31,12 @@ check("an agent under an unopened checkout is one level deeper",
   "checkout agents must use nest 2, not the checkout row's own level");
 check("an agent under an opened worktree space is one level deeper",
   /kids\.forEach\(\(a, i\) =>[\s\S]{0,160}withKids\(a, i, depth \+ 1\)/.test(sidebar));
-check("the sheet nests an agent under a checkout row",
-  /out\.push\(\{ kind: "worktree"[\s\S]{0,160}emitAgents\(keyOf\(w\), depth \+ 2\)/.test(palette));
-check("the sheet nests an agent under a space",
-  /emitAgents\(`space\\u0000\$\{s\.id\}`,\s*depth \+ 1\)/.test(palette));
-check("the sheet's checkout rows nest their agents once",
-  /pushWorktree[\s\S]{0,260}worktreeAgents\(w, depth \+ 1\)/.test(palette));
+check("the sheet nests an agent or session under a checkout row",
+  /out\.push\(\{ kind: "worktree"[\s\S]{0,160}leaves\(keyOf\(w\), depth \+ 2\)/.test(palette));
+check("the sheet nests an agent or session under a space",
+  /leaves\(`space\\u0000\$\{s\.id\}`, depth \+ 1\)/.test(palette));
+check("the sheet's checkout rows nest their children once",
+  /pushWorktree = \(w, depth, seen\) => \{[\s\S]{0,520}worktreeAgents\(w, depth \+ 1\)/.test(palette));
 
 console.log(failures ? `\n${failures} child-row check(s) failed` : "all child-row checks passed");
 process.exit(failures ? 1 : 0);

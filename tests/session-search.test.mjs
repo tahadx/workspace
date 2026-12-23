@@ -134,12 +134,26 @@ check("no match yields no rows", (() => {
   const r = searchSessionEntries(entries, "zzzz-nothing");
   return r.rows.length === 0 && r.pick.length === 0;
 })());
-check("the sheet reads the sidebar's full saved document, not a partial copy", (() => {
+check("the sidebar publishes its rows for the unified find sheet", (() => {
   return /setShared\("sessions\.document", this\.doc\)/.test(mainSrc)
-    && /const sharedDoc = shared\("sessions\.document"\)/.test(mainSrc)
-    && /searchRows\(\)/.test(mainSrc)
-    && /const rowsNow = this\.searchRows\(\)/.test(mainSrc)
-    && !/const rowsNow = this\.sync\(\)/.test(mainSrc);
+    && /publishSearch\(rows\)/.test(mainSrc)
+    && /setShared\("sessions\.search", snapshot\)/.test(mainSrc)
+    && /setShared\("sessions\.rev",/.test(mainSrc)
+    && /this\.publishSearch\(this\.sessions\)/.test(mainSrc);
+})());
+check("the unified find sheet nests sessions under native places", (() => {
+  const paletteSrc = readFileSync(join(root, "mods/agents-list/palette.js"), "utf8");
+  const barSrc = readFileSync(join(root, "mods/command-bar/main.js"), "utf8");
+  const rootSrc = readFileSync(join(root, "mods/agents-list/main.js"), "utf8");
+  return /kind: "session"/.test(paletteSrc)
+    && /sessionsByPlace\(/.test(paletteSrc)
+    && /sessionHome\(/.test(paletteSrc)
+    && /sessions\.search/.test(paletteSrc)
+    && /setShared\("sessions\.action"/.test(paletteSrc)
+    && /openRow\(r, cx\)/.test(paletteSrc)
+    && /mod: "agents-list"[\s\S]{0,160}props: \{ sessions: kind === "sessions" \}/.test(barSrc)
+    && /this\.kind = this\.mode === "palette" && p\.sessions \? "sessions" : "agents"/.test(rootSrc)
+    && /Search sessions, spaces and worktrees/.test(paletteSrc);
 })());
 check("session cards take live status from agents() so done is shown too", (() => {
   return /const statusOf = new Map\(\)/.test(mainSrc)

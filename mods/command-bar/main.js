@@ -98,9 +98,12 @@ function sidebarView() {
 
 function openSheetOverlay(kind) {
   sheetKind = kind;
-  sheetOverlay = kind === "sessions"
-    ? openOverlay({ mod: "sessions", kind: "dialog", width: 720, height: 560, frame: "none", props: { search: true } })
-    : openOverlay({ mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none" });
+  // One unified find sheet owns both pages: the workspace engine draws native
+  // spaces/worktrees/agents, and Sessions mode adds session rows on top.
+  sheetOverlay = openOverlay({
+    mod: "agents-list", kind: "dialog", width: 720, height: 560, frame: "none",
+    props: { sessions: kind === "sessions" },
+  });
 }
 
 function toggleSidebarView() {
@@ -331,9 +334,8 @@ let keysOverlay = null;
 let paletteOverlay = null;
 let settingsOverlay = null;
 
-// The Sessions page is the sidebar's other page, so its search pill and Alt+F
-// open the sessions sheet; the Spaces page (and a hidden sidebar) keep the
-// spaces/worktrees sheet.
+// The Sessions page is the sidebar's other page: its search pill and Alt+F
+// open the same unified find sheet with session rows added under native places.
 function showingSessions() {
   const side = find(layout(), "sidebar");
   const body = find(layout(), "sidebar-body");

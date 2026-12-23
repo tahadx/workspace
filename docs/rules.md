@@ -191,29 +191,34 @@ disagree, stop and ask — do not pick one.
   automatically from the list and the search sheet; the card's bottom line
   shows its worktree branch (including `main` / `master`), not the machine.
 
-## Sessions search (`Alt+F` on the Sessions page)
+## Find sheet (`Alt+F`) on the Sessions page
 
-- The Sessions page's search pill and `Alt+F` open a **sessions sheet** drawn like
-  the spaces sheet: same frame, header, 42 px search well, keyboard row and
-  footer. It searches **sessions**: session titles, agent and program names,
-  spaces, worktree branches and folders, machine names, status words and
-  session ids. Terms are ANDed and fuzzy (exact, prefix, word-start, substring).
-- **Every available session is in the sheet**: the sidebar publishes its saved
-  session document (saved, dormant and live rows together), and the sheet reads
-  that full document from shared state instead of keeping its own partial copy.
-- **A matched session brings its repo family**: its space, the other worktrees
-  of that repo on the workspace, and their sessions. Searching a space or
-  worktree branch brings the sessions in every worktree of that repo, not just
-  the main checkout; an unopened checkout's branch still brings its family's
-  sessions as related results.
-- The first highlight is the focused session when the query is empty, else the
-  first match. `Enter` opens the selected session (focusing a live terminal or
-  reopening a saved session), `Esc` closes, `Ctrl+J/K` and arrows walk the rows.
-  The matching lives in `mods/sessions/session-search.js`, covered by
-  `tests/session-search.test.mjs`. Switching the sidebar between Spaces & agents
-  and Sessions with `Alt+T` while either find sheet is open swaps the sheet
-  immediately to the new page's sheet (`search.kind`), never keeping the old
-  one until it is closed.
+- `Alt+F` and the search pill open the **same unified find sheet** owned by
+  `agents-list` in both sidebar modes. On the Sessions page it is titled
+  **Sessions** and adds session rows under their native places; the places are
+  the same space, pin and worktree rows with the same opening, pinning,
+  renaming, worktree, removal and reorder actions as the Spaces sheet.
+- Places are never hidden for lacking sessions: live spaces, pins and unopened
+  checkouts remain selectable native rows. A matched place brings its sessions
+  with its worktree tree; a matched session brings its repo/space/worktree
+  family and sibling sessions. Sessions without a live place still appear in
+  their own section.
+- The Sessions sidebar publishes its live, dormant and settled rows as a plain
+  snapshot (`sessions.search`, revisioned by `sessions.rev`); the sheet reads
+  that snapshot and never keeps a second session store. It searches session
+  titles, agent/program names, spaces, worktree branches and folders, machine
+  names, status words, settled/saved markers and session ids with the same
+  fuzzy term scoring as places.
+- Session rows keep the Inbox state (working, needs you, done, idle, saved,
+  settled). `Enter` or a click on a session row uses the shared
+  `sessions.action` to focus a live terminal or reopen a dormant session; a
+  place row uses the workspace engine's native open action. The footer shows
+  only the actions that apply to the highlighted row.
+- Empty Sessions mode shows the workspace tree with sessions under their places
+  (and loose sessions in their own section). The focused session is
+  highlighted first. Switching the sidebar between Spaces & agents and Sessions
+  with `Alt+T` while the sheet is open reopens the same palette with the new
+  mode immediately (`search.kind`), never keeping the old sheet until closed.
 
 ## Worktrees
 

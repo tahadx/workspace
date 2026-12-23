@@ -86,10 +86,9 @@ const bar = read("mods/command-bar/main.js");
 check("switching sidebar mode swaps an open find sheet immediately",
   /function toggleSidebarView\(\)[\s\S]{0,1800}if \(shared\("search\.open"\)\)[\s\S]{0,800}openSheetOverlay\(want\)/.test(bar)
   && /function openSheetOverlay\(kind\)/.test(bar)
-  && /setShared\("search\.kind", "agents"\)/.test(read("mods/agents-list/palette.js"))
-  && /setShared\("search\.kind", "sessions"\)/.test(read("mods/sessions/main.js"))
-  && /shared\("search\.kind"\) === "agents"/.test(read("mods/agents-list/main.js"))
-  && /shared\("search\.kind"\) === "sessions"/.test(read("mods/sessions/main.js")));
+  && /setShared\("search\.kind", this\.showSessions \? "sessions" : "agents"\)/.test(read("mods/agents-list/palette.js"))
+  && /props: \{ sessions: kind === "sessions" \}/.test(bar)
+  && /shared\("search\.kind"\) === this\.kind/.test(read("mods/agents-list/main.js")));
 check("the command bar toggles the sheet",
   /function toggleKeys\(\)[\s\S]{0,240}mod: "workspace-keys"/.test(bar)
   && /if \(c === "open_keys"\)[\s\S]{0,80}toggleKeys\(\)/.test(bar));
