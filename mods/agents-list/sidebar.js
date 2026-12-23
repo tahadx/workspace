@@ -222,7 +222,10 @@ const countPill = (t, n, tone = null) => div().flex_none().min_w(18).h(16).px(5)
 // place, so it is the one place worth showing what the agents in them need. The
 // same theme colours keep the sidebar and the find sheet's chips in agreement.
 const activityReadout = (t) => {
-  const all = agents();
+  // Settled sessions stay on the Sessions page, as in the list below and the
+  // presence rail, so their state is not counted here either.
+  const hidden = settledAgentAddresses(shared("sessions.search"));
+  const all = agents().filter((a) => !hidden.has(a?.address));
   const blocked = all.filter((a) => a.status === "blocked").length;
   const working = all.filter((a) => a.status === "working").length;
   const done = all.filter((a) => a.status === "done").length;

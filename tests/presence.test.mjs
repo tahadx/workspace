@@ -41,6 +41,7 @@ function pickFn(src, name) {
 }
 
 const bar = read("command-bar");
+const sidebar = read("agents-list", "sidebar.js");
 const rules = readFile("docs/rules.md");
 const design = readFile("docs/design.md");
 const bindings = readFile("docs/bindings.md");
@@ -86,6 +87,13 @@ check("the rail is built from live agents(), never a saved copy",
   && /r\?\.settled && !r\.dormant && r\.address/.test(bar)
   && /agents\(\)/.test(bar.slice(bar.indexOf("function openAgents"))),
   "render must derive the rail from live agents while the sidebar is hidden, and drop settled ones");
+check("the Spaces activity readout drops settled agents like the list and the rail", (() => {
+  const at = sidebar.indexOf("const activityReadout =");
+  const readout = sidebar.slice(at, sidebar.indexOf("export class Sidebar", at));
+  return at >= 0
+    && /settledAgentAddresses\(shared\("sessions\.search"\)\)/.test(readout)
+    && /agents\(\)\.filter\(\(a\) => !hidden\.has\(a\?\.address\)\)/.test(readout);
+})(), "the Spaces readout must count only the agents its list draws");
 check("the rail appears only while the sidebar is hidden",
   /\.when\(!shown && liveAgents\.length > 0, \(el\) => el\.child\(this\.presenceStrip/.test(bar),
   "the presence strip must not draw beside the shown sidebar");
