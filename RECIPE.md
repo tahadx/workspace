@@ -8,7 +8,9 @@ on name, branch, folder, title or state, and acting there — switch, pin,
 rename, reorder, close, new space, new worktree. Ctrl+P pins a place: it keeps
 its line and slot. The sidebar lists spaces and agents; terminals are already
 on screen as panes, and the sidebar is either shown at its remembered width or
-hidden — there is no compact rail.
+hidden — there is no compact rail. The behaviour contract is
+[docs/rules.md](docs/rules.md). Follow that file in full. Where this brief
+disagrees with it, follow the file.
 
 ![Workspace](preview.png)
 

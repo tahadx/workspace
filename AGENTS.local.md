@@ -2,9 +2,10 @@
 
 Read these before changing anything in this setup:
 
-- [docs/rules.md](docs/rules.md) — the behaviour contract for the sidebar and
-  the find sheet. If the code and the rules disagree, stop and ask; do not pick
-  one.
+- [docs/rules.md](docs/rules.md) — the behaviour contract. Follow every rule
+  in it, including the ones the task did not name. It wins over this file, the
+  README, the recipe, and the current code. When the code breaks a rule, fix
+  the code. When a rule can be read two ways, stop and ask.
 - [docs/design.md](docs/design.md) — the design language: theme colours, type, radii,
   hairlines and motion.
 - [RECIPE.md](RECIPE.md) — what the layout and each mod is for.

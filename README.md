@@ -56,12 +56,12 @@ The mark and the find-sheet pill at the top, then spaces and agents in one
 sidebar is narrow) and shows `Alt F` as quiet text at its right; the button
 beside it hides the sidebar, which reappears at the width it remembered.
 
-- **Agents, by what they need.** Groups run Needs you → Done → Working → Idle,
-  each with a count and a chevron that folds it. Rows carry the program's mark,
-  the agent's name, its space, how long it has been in that state and a status
-  mark, and a sub-agent sits under the agent that started it. Other machines
-  get their own foldable header with its connection state, and a machine that
-  needs a login says the command to run.
+- **Agents under their place.** Each live agent is one row under the space or
+  worktree it is working in, and a sub-agent sits under the agent that started
+  it. The row carries the program's mark, the agent's name, its space, how long
+  it has been in that state, and a status mark. Status does not group or
+  reorder the list. Other machines get their own foldable header with its
+  connection state, and a machine that needs a login says the command to run.
 - **Worktrees.** Nested under their repo with branch, ahead/behind and
   uncommitted marks; the row's menu makes, opens and removes them. A worktree
   row carries the quiet `↳` before its branch mark, and children sit one 18 px step in, so
@@ -86,8 +86,10 @@ beside it hides the sidebar, which reappears at the width it remembered.
 the sidebar; it reopens at its remembered width and there is no compact rail.
 The layout's keys stay on the always-mounted command bar and keep working while
 it is hidden; with the sidebar gone, the bar's left edge keeps the mark and a
-button that brings the sidebar back. Agent activity sits on the Pinned header,
-and fold chevrons and the pin appear only on the hovered or focused row.
+button that brings the sidebar back. While the sidebar is shown, agent activity
+sits on the fixed Spaces row. While the sidebar is hidden, the command bar's
+presence rail carries the same agents. Fold chevrons and the pin appear only
+on the hovered or focused row.
 
 ## The command bar
 
@@ -154,10 +156,11 @@ and replaces them like any other Herdr sound.
 
 ## More
 
-`RECIPE.md` is the brief another agent can rebuild it from,
-[docs/rules.md](docs/rules.md) is the behaviour contract it must keep,
-[docs/design.md](docs/design.md) records
-the design language, and `layouts/workspace.json` is the window. The checks are
-`node tests/*.test.mjs` and `herdr-app check mods/<name>`. Listed at
+`RECIPE.md` is the brief another agent can rebuild it from.
+[docs/rules.md](docs/rules.md) is the behaviour contract: follow it in full, and
+where this page disagrees with that file, follow the file.
+[docs/design.md](docs/design.md) records the design language, and
+`layouts/workspace.json` is the window. The checks are `node tests/*.test.mjs`
+and `herdr-app check mods/<name>`. Listed at
 [herdr.dev/layouts/tahadx/workspace](https://herdr.dev/layouts/tahadx/workspace).
 MIT — see [LICENSE](LICENSE).
