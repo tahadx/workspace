@@ -165,13 +165,14 @@ disagree, stop and ask — do not pick one.
   it to see the working cards. The header activity readout still counts active
   and working sessions, never the quiet Settled shelf.
 - **Settle** a finished (`done` or `idle`) card with the hover check or
-  right-click menu to move it to the folded **Settled** shelf, a pinned footer
-  at the bottom that never scrolls away with the active cards; **Unsettle**
-  brings it back. A settled card shows a 5-second Undo bar.
-  Settling is saved on the session record. New work (`working` or `blocked`)
-  clears it and brings the session back to the active cards; merely looking at
-  a done agent (done -> idle) keeps it settled. A settled session is no longer
-  the open session restored on start.
+  right-click menu to end its agent run and leave the space on a shell, the way
+  stopping an agent does, while its saved record moves to the folded
+  **Settled** shelf — a pinned footer at the bottom that never scrolls away
+  with the active cards. **Unsettle** brings it back. A settled card shows a
+  5-second Undo bar. Settling is saved on the session record. New work
+  (`working` or `blocked`) clears it and brings the session back to the active
+  cards; merely looking at a done agent (done -> idle) keeps it settled. A
+  settled session is no longer the open session restored on start.
 - Saved dormant sessions live in the same quiet **Settled** shelf; resuming one
   clears any settled mark and opens it as an active card. Both Working and
   Settled are pinned footers anchored to the bottom, Working above Settled;

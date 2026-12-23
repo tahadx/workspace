@@ -633,6 +633,28 @@ export default class Sessions extends View {
       .children(items.map((it) => (it.sep ? div().h(1).mx(4).my(3).bg(wash(t.foreground, "09")) : row(it, ++seen))));
   }
 
+  // Settling a live card ends its agent run and leaves the space on a shell,
+  // the way stopping an agent does. Its saved record stays in the Settled shelf
+  // and can be resumed later in that shell or a fresh tab.
+  settleAgent(th) {
+    const a = agents().find((x) => x.address === th?.address);
+    if (!a?.address) return;
+    if (a.parent) {
+      notify({
+        title: "A sub-agent ends with its parent",
+        body: `${a.program?.name ?? a.title ?? a.address} reports to ${a.parent}.`,
+      });
+      return;
+    }
+    const s = spaces().find((x) => x.id === a.space) ?? null;
+    const tabs = s?.tabs ?? [];
+    const last = Boolean(s) && tabs.length <= 1
+      && panes().filter((p) => p.tab === tabs[0]?.id && p.terminal).length <= 1;
+    if (s && last) run("tab.new", { space: s.id });
+    if (a.pane) run("pane.close", { pane: a.pane });
+    else run("terminal.kill", { terminal: a.address });
+  }
+
   applySettled(th, settled, cx) {
     const sid = th?.sid ?? th?.id ?? null;
     if (!sid) return;
@@ -644,6 +666,7 @@ export default class Sessions extends View {
     if (settled) {
       this.undo = { sid, title: th?.title || "Session", at: Date.now() };
       this.hoverSid = null;
+      if (!th?.dormant) this.settleAgent(th);
     } else if (this.undo?.sid === sid) {
       this.undo = null;
     }
