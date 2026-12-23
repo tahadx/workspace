@@ -12,7 +12,7 @@ import {
   tidyPath, spaceColor, spaceDot, spaceInitials, worktreeTree, RANK, askGit, listedCheckouts, pictureKey,
   beginPaint, endPaint, frameCache, scoreTerms, termsOf, spaceRecord,
   groupKeyOf, orderedPaths, orderedPlaces, placeCount, placeGroup, groupPlaces, ribbonPins, movePathWithin, machineIndexOf, persistWorkspace,
-  touchWorkspace, agentFolders, dedupeSessions, SEP, programTile
+  touchWorkspace, agentFolders, dedupeSessions, findSheetSessions, settledAgentAddresses, SEP, programTile
 } from "./workspace-engine.js";
 import { native, radius } from "./native.js";
 
@@ -192,13 +192,23 @@ export class Palette extends Workspace {
     }
   }
 
-  sessionSnapshot() {
+  publishedSessions() {
     const raw = shared("sessions.search");
-    if (!Array.isArray(raw)) return [];
+    return Array.isArray(raw) ? raw.filter((r) => r && typeof r === "object") : [];
+  }
+
+  // Settled-shelf sessions stay on the Sessions page. A live agent that is
+  // still settled is hidden here too, and comes back when the mark clears.
+  sessionSnapshot() {
     const live = new Set((typeof agents === "function" ? agents() : [])
       .map((a) => a?.address).filter(Boolean));
-    return raw.filter((r) => r && typeof r === "object"
-      && (r.dormant || !live.has(r.address)));
+    return findSheetSessions(this.publishedSessions(), live);
+  }
+
+  visibleAgents() {
+    const hidden = settledAgentAddresses(this.publishedSessions());
+    const list = typeof agents === "function" ? dedupeSessions(agents()) : [];
+    return hidden.size ? list.filter((a) => !hidden.has(a?.address)) : list;
   }
 
   sessionKey(th) {
@@ -274,7 +284,7 @@ export class Palette extends Workspace {
     if (typeof this.bindPins === "function") this.bindPins(listed);
     const listedIds = new Set(listed.map((s) => s.id));
     const sessionsMode = Boolean(this.showSessions);
-    const listedAgents = typeof agents === "function" ? dedupeSessions(agents()) : [];
+    const listedAgents = this.visibleAgents();
     const pinned = pinnedList();
     const trees = this.liveTrees();
     const placedSessions = sessionsMode ? this.sessionsByPlace(listed, trees, pinned, ps) : null;
@@ -308,8 +318,6 @@ export class Palette extends Workspace {
           [statusWord(th.status), 0.45],
           [th.session, 0.55],
           [th.address, 0.35],
-          [th.dormant ? "settled" : "", 0.3],
-          [th.settled ? "settled" : "", 0.3],
         ]);
         if (sc > -Infinity) results.push({ kind: "session", th, score: sc });
       }
@@ -659,7 +667,7 @@ export class Palette extends Workspace {
     const trees = this.liveTrees();
     const placedSessions = sessionsMode ? this.sessionsByPlace(all, trees, pinned, ps) : null;
     const seenSessions = new Set();
-    const agentList = dedupeSessions(agents());
+    const agentList = this.visibleAgents();
     const keyOf = (w) => `${w.on ?? ""}\u0000${w.c.path}`;
     const kids = (id) => this.kidsOf(all, id);
     const ckids = (id) => this.checkoutsOf(all, id);
@@ -884,7 +892,7 @@ export class Palette extends Workspace {
     if (th.status === "idle") return div().size(6).flex_none().rounded(radius()).border(1.5).border_color(t.idle ?? t.dim);
     if (th.dormant) {
       return div().flex_none().px(5).h(15).rounded(radius()).bg(wash(t.foreground, "08"))
-        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("settled");
+        .flex().items_center().text_size(9.5).font_medium().text_color(t.dim).child("saved");
     }
     return div().size(6).flex_none();
   }

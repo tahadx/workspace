@@ -81,8 +81,11 @@ check("focus does not move a chip either", focused[0].address === "b");
 
 // ---------------------------------------------------------------- the view
 check("the rail is built from live agents(), never a saved copy",
-  /const liveAgents = shown \? \[\] : presenceOrder\(agents\(\)\)/.test(bar),
-  "render must derive the rail from agents() only while the sidebar is hidden");
+  /const liveAgents = shown \? \[\] : presenceOrder\(openAgents\(\)\)/.test(bar)
+  && /function openAgents\(\)/.test(bar)
+  && /r\?\.settled && !r\.dormant && r\.address/.test(bar)
+  && /agents\(\)/.test(bar.slice(bar.indexOf("function openAgents"))),
+  "render must derive the rail from live agents while the sidebar is hidden, and drop settled ones");
 check("the rail appears only while the sidebar is hidden",
   /\.when\(!shown && liveAgents\.length > 0, \(el\) => el\.child\(this\.presenceStrip/.test(bar),
   "the presence strip must not draw beside the shown sidebar");

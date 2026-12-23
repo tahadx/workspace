@@ -69,8 +69,9 @@ Place order and agent status are different. Do not use one to "fix" the other.
 - **Live, never saved.** Agent rows come from terminals. One row per session.
   A sub-agent nests under the agent that started it and is not also listed on
   its own. Saved and settled sessions belong to the sessions page. They are
-  not a second agent row. See [Find sheet](#find-sheet) for how a dormant save
-  appears there.
+  not a second agent row. A session on the Settled shelf is not drawn in the
+  spaces list, the find sheet, or the presence rail. When it leaves that shelf
+  it comes back as its agent row. See [Find sheet](#find-sheet).
 - **The row follows the work.** An agent on the repo's main checkout sits under
   that space, above its worktrees. An agent in a checkout sits under that
   worktree, one child step in. One place only. When the session moves, including
@@ -223,32 +224,34 @@ search pill open it.
   with their opening, pinning, renaming, worktree, removal, reorder, and
   `Ctrl+D` stop actions. An agent shows its program icon on the left as the
   row's main mark. The row does not repeat a space or worktree icon.
-- **Empty query** shows the workspace tree, with agents and saved sessions
-  nested under their places. The focused agent is highlighted first.
+- **Empty query** shows the workspace tree, with live agents nested under
+  their places. Sessions on the Settled shelf are absent. The focused agent
+  is highlighted first.
 
 ### Saved sessions in the sheet
 
-- Saved sessions are merged under their places. They are not a second sheet.
-  The Sessions sidebar publishes its live, dormant, and settled rows as a plain
-  snapshot (`sessions.search`, revisioned by `sessions.rev`). The sheet adds
-  the dormant saved sessions as leaf rows under their space, worktree, or pin.
-  Live agents already have native agent rows, so the sheet does not add them
-  again. The sheet keeps no session store of its own.
-- Sessions are searchable by title, program or app, space, worktree branch,
-  folder, machine, status, saved and settled markers, and session id, with the
-  same fuzzy term scoring as places. A matched saved session brings its repo,
-  space, and worktree family. A session with no live place appears in its own
-  section.
-- A session row keeps its saved or settled state. `Enter` or a click on a saved
-  session resumes it through `sessions.action`. `Ctrl+D` removes it. A settled
-  row is marked **settled**, not "saved". Resume matches only that save's own
-  session id, session path, or terminal slot. It does not resume another live
-  agent that only shares the title and program.
-- A live agent uses the native agent row and the focus action. Closing a live
-  session is available from the Sessions sidebar and from `Ctrl+D` on a live
-  agent row in the sheet. `Ctrl+D` on a settled session removes it from the
-  list. `Ctrl+D` on a live agent row opens the close confirmation. A sub-agent
-  reports that it ends with its parent.
+- The Sessions page publishes its live, dormant, and settled rows as a plain
+  snapshot (`sessions.search`, revisioned by `sessions.rev`). The sheet reads
+  that snapshot and keeps no session store of its own. Membership is
+  `findSheetSessions` and `settledAgentAddresses` in the engine, so the spaces
+  list, the sheet, and the presence rail drop the same settled agents.
+- **A session on the Settled shelf is not drawn.** That is a dormant saved
+  session, or any session with the settled mark. The sheet does not add it as
+  a leaf, and it does not keep the live agent row while the mark is set.
+  Searching does not find it. Settle, unsettle, resume, and remove stay on
+  the Sessions page.
+- **Leaving the shelf puts it back.** Unsettle, or new work (`working` or
+  `blocked`), clears the mark and the agent row returns under its place, in
+  the spaces list, the find sheet, and the presence rail. Resuming a dormant
+  save clears the mark, opens that save, and the live agent row returns.
+  Looking at a done agent, which only turns it idle, keeps it settled and
+  keeps it out of the sheet.
+- Live sessions that are not settled are the native agent rows. The sheet does
+  not add them a second time. `Enter` focuses that agent. `Ctrl+D` on a live
+  agent row opens the close confirmation. A sub-agent reports that it ends
+  with its parent. Resume matches only that save's own session id, session
+  path, or terminal slot. It does not resume another live agent that only
+  shares the title and program.
 
 ## Sessions page
 
@@ -267,9 +270,10 @@ does not replace the find sheet.
   with the active cards. **Unsettle** brings it back. A settled card shows a
   5-second Undo bar. Settling is saved on the session record.
 - New work (`working` or `blocked`) clears the settled mark and brings the
-  session back to the active cards. Looking at a done agent, which turns it
-  from done to idle, keeps it settled. A settled session is not the open
-  session restored on start.
+  session back to the active cards, and back into the spaces list and the
+  find sheet. Looking at a done agent, which turns it from done to idle,
+  keeps it settled. A settled session is not the open session restored on
+  start. The Settled shelf is not copied into the find sheet.
 - Saved dormant sessions live in the same Settled shelf. Resuming one clears
   any settled mark and opens it as an active card.
 - Working and Settled are both pinned footers anchored to the bottom, Working
@@ -286,8 +290,9 @@ does not replace the find sheet.
   settled session**. A live card has no Focus terminal item, because clicking
   the card focuses it.
 - A saved session whose worktree or checkout folder no longer exists is dropped
-  from the list and from the find sheet. The card's bottom line shows its
-  worktree branch, including `main` and `master`, not the machine.
+  from the list. It is already absent from the find sheet while it sits on the
+  Settled shelf. The card's bottom line shows its worktree branch, including
+  `main` and `master`, not the machine.
 
 ## Worktrees
 

@@ -437,5 +437,28 @@ function body(name) {
     names(calls) === "space.select,tab.new" && calls[1]?.[1]?.folder === "/pinned", JSON.stringify(calls));
 }
 
+// ---- settled sessions stay off the find sheet until they leave ------------
+{
+  const factory = new Function(`${lift("findSheetSessions")}\n${lift("settledAgentAddresses")}\nreturn { findSheetSessions, settledAgentAddresses };`);
+  const { findSheetSessions, settledAgentAddresses } = factory();
+  const rows = [
+    { address: "a1", dormant: false, settled: false, title: "live" },
+    { address: "a2", dormant: true, settled: false, title: "saved" },
+    { address: "a3", dormant: true, settled: true, title: "settled save" },
+    { address: "a4", dormant: false, settled: true, title: "settled live" },
+    { address: "a5", dormant: false, settled: false, title: "not an agent yet" },
+  ];
+  const shown = findSheetSessions(rows, new Set(["a1"]));
+  const hidden = settledAgentAddresses(rows);
+  check("the settled shelf stays out of the find sheet",
+    shown.length === 1 && shown[0].address === "a5" && hidden.has("a4") && !hidden.has("a2") && !hidden.has("a3"),
+    JSON.stringify(shown));
+  const back = rows.map((r) => (r.address === "a4" ? { ...r, settled: false } : r));
+  check("leaving settled puts the live agent back and keeps the save off the sheet",
+    !settledAgentAddresses(back).has("a4")
+    && !findSheetSessions(back, new Set(["a1", "a4"])).some((r) => r.address === "a4")
+    && findSheetSessions(back, new Set(["a1"])).some((r) => r.address === "a4"));
+}
+
 console.log(failures ? `\n${failures} engine check(s) failed` : "all engine checks passed");
 process.exit(failures ? 1 : 0);

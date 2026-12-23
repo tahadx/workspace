@@ -79,6 +79,9 @@ function rows(world, q) {
     // A pin's place: the test world says what hangs under it.
     pinChildren(_p) { return { spaces: world.pinSpaces ?? [], trees: world.pinTrees ?? [] }; },
     bindPins(all) { world.bound = all; },
+    // Settled sessions are dropped before this list. The fixture has none.
+    visibleAgents() { return world.agents ?? []; },
+    publishedSessions() { return []; },
   };
   return search(() => world.spaces ?? [], () => world.agents ?? [], () => world.pins ?? [],
     () => null, (s) => s.folder, norm, base, termsOf, scoreTerms, (p) => p.name, (list) => list).call(self, q);

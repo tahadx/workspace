@@ -11,7 +11,7 @@ import {
   onGitRefresh, takeGitAsk, touchWorkspace, listedCheckouts, pictureKey,
   beginPaint, endPaint, frameCache, spaceRecord, pinSpace, persistWorkspace, spaceRead, inside,
   checkoutRecordOf, groupKeyOf, worktreeSiblings, movePathWithin, machineIndexOf,
-  orderedPaths, orderedPlaces, ribbonPins, agentFolders, dedupeSessions, SEP, programTile,
+  orderedPaths, orderedPlaces, ribbonPins, agentFolders, dedupeSessions, settledAgentAddresses, SEP, programTile,
   placeBadge, shortcutOf
 } from "./workspace-engine.js";
 import { native, radius } from "./native.js";
@@ -1938,6 +1938,10 @@ export class Sidebar extends Workspace {
     // A session open in two terminals is one agent: two rows for it read as
     // two agents, and the older view is the one that lies about where it is.
     list = dedupeSessions(list, all);
+    // A settled session belongs on the Sessions page, not in this list. The
+    // find sheet uses the same addresses. Clearing the mark puts the row back.
+    const hiddenSettled = settledAgentAddresses(shared("sessions.search"));
+    if (hiddenSettled.size) list = list.filter((a) => !hiddenSettled.has(a.address));
     const treeMemo = new Map();
     const subsOf = (addr) => {
       let hit = treeMemo.get(addr);

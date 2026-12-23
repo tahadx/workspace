@@ -205,6 +205,19 @@ function presenceOrder(list) {
   return [...(list ?? [])];
 }
 
+// The same settled-agent rule as the spaces list and the find sheet. A session
+// on the Settled shelf is not a chip. Clearing the mark puts that address back.
+function openAgents() {
+  const list = agents();
+  const raw = shared("sessions.search");
+  if (!Array.isArray(raw) || !raw.length) return list;
+  const hidden = new Set();
+  for (const r of raw) {
+    if (r?.settled && !r.dormant && r.address) hidden.add(r.address);
+  }
+  return hidden.size ? list.filter((a) => !hidden.has(a?.address)) : list;
+}
+
 function presenceLabel(a) {
   const name = a?.program?.name || clean(a?.title) || "Agent";
   const state = AGENT_STATE[a?.status] ?? "";
@@ -831,7 +844,7 @@ export default class CommandBar extends View {
       run(step > 0 ? "agent.next" : "agent.prev");
       return;
     }
-    const list = presenceOrder(agents());
+    const list = presenceOrder(openAgents());
     if (!list.length) return;
     const at = list.findIndex((a) => a.focused);
     if (at < 0) {
@@ -993,7 +1006,7 @@ export default class CommandBar extends View {
     // fixed Spaces row carries the same readout. The order is the app's own
     // `agents()` order, stable like the tab strip; a status tick repaints a dot,
     // never moves a chip.
-    const liveAgents = shown ? [] : presenceOrder(agents());
+    const liveAgents = shown ? [] : presenceOrder(openAgents());
     const agentLimit = presenceLimit(this.frameWidth);
     const root = layout(), w = window();
     // With the sidebar hidden this bar touches the window's left edge; the

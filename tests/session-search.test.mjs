@@ -143,6 +143,7 @@ check("the sidebar publishes its rows for the unified find sheet", (() => {
 })());
 check("the unified find sheet nests sessions under native places", (() => {
   const paletteSrc = readFileSync(join(root, "mods/agents-list/palette.js"), "utf8");
+  const sidebarSrc = readFileSync(join(root, "mods/agents-list/sidebar.js"), "utf8");
   const barSrc = readFileSync(join(root, "mods/command-bar/main.js"), "utf8");
   const rootSrc = readFileSync(join(root, "mods/agents-list/main.js"), "utf8");
   return /kind: "session"/.test(paletteSrc)
@@ -150,12 +151,16 @@ check("the unified find sheet nests sessions under native places", (() => {
     && /sessionHome\(/.test(paletteSrc)
     && /sessions\.search/.test(paletteSrc)
     && /this\.showSessions = true/.test(paletteSrc)
-    && /listedAgents = typeof agents === "function" \? dedupeSessions\(agents\(\)\) : \[\]/.test(paletteSrc)
+    && /visibleAgents\(\)/.test(paletteSrc)
+    && /dedupeSessions\(agents\(\)\)/.test(paletteSrc)
     && /setShared\("sessions\.action"/.test(paletteSrc)
     && /openRow\(r, cx\)/.test(paletteSrc)
     && /closeRow\(r\)/.test(paletteSrc)
-    && /th\.dormant \? "settled" : ""/.test(paletteSrc)
-    && /child\("settled"\)/.test(paletteSrc)
+    && /findSheetSessions\(/.test(paletteSrc)
+    && /settledAgentAddresses\(/.test(paletteSrc)
+    && /settledAgentAddresses\(shared\("sessions\.search"\)\)/.test(sidebarSrc)
+    && /child\("saved"\)/.test(paletteSrc)
+    && !/child\("settled"\)/.test(paletteSrc)
     && /kind: "remove"/.test(paletteSrc)
     && /actionAt !== this\.actionAt/.test(mainSrc)
     && /mod: "worktrees"[\s\S]{0,180}props: \{ agent: address \}/.test(mainSrc)

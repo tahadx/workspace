@@ -385,6 +385,33 @@ export function dedupeSessions(list, all = frameCache("terminals", terminals)) {
   return dropped.size ? list.filter((a) => !dropped.has(a.address)) : list;
 }
 
+// The Settled shelf stays on the Sessions page. A dormant save and a session
+// with the settled mark are not find-sheet rows. A live agent already has a
+// native row, so it is not added again. Leaving the shelf (unsettle, new work,
+// or resume) clears this and the agent row comes back.
+export function findSheetSessions(rows, liveAddresses) {
+  const live = liveAddresses instanceof Set ? liveAddresses : new Set(liveAddresses ?? []);
+  return (Array.isArray(rows) ? rows : []).filter((r) => {
+    if (!r || typeof r !== "object") return false;
+    if (r.settled || r.dormant) return false;
+    if (r.address && live.has(r.address)) return false;
+    return true;
+  });
+}
+
+// A settled session whose agent has not closed yet. The spaces list, the find
+// sheet, and the presence rail drop these addresses. Unsettle and new work
+// clear the mark, so the same address is drawn again. A dormant save has no
+// live agent row.
+export function settledAgentAddresses(rows) {
+  const out = new Set();
+  if (!Array.isArray(rows)) return out;
+  for (const r of rows) {
+    if (r?.settled && !r.dormant && r.address) out.add(r.address);
+  }
+  return out;
+}
+
 // A shell that has cd'd into a checkout stands there even when its agent's
 // session folder still names the repo it started in. Letting the session folder
 // win in that case is how a worktree got drawn as an ordinary space, once under
