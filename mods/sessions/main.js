@@ -58,8 +58,8 @@ const HEADER_H = 38;
 const PAD_TOP = 2;
 const PAD_BOTTOM = 6;
 const SHELF_H = 32;
-const MORE_H = 30;
-const SHELF_PAGE = 5;
+const SHELF_ROWS = 5;
+const SHELF_LIST_MAX_H = SHELF_ROWS * ROW_H;
 const SHELF_STORE_KEY = "sessions.shelf.open";
 const WORK_STORE_KEY = "sessions.working.open";
 
@@ -357,9 +357,15 @@ export default class Sessions extends View {
     this.runs = {};
     this.sweepingMissing = false;
     this.shelfOpen = false;
-    this.shelfLimit = SHELF_PAGE;
+    this.shelfScroll = 0;
+    this.shelfScrollMax = 0;
+    this.quietListH = 0;
+    this.quietCount = 0;
     this.workOpen = false;
-    this.workLimit = SHELF_PAGE;
+    this.workScroll = 0;
+    this.workScrollMax = 0;
+    this.workListH = 0;
+    this.workCount = 0;
     this.hoverSid = null;
     this.undo = null;
     this.selectable = [];
@@ -675,16 +681,31 @@ export default class Sessions extends View {
 
   toggleShelf(cx) {
     this.shelfOpen = !this.shelfOpen;
-    if (!this.shelfOpen) this.shelfLimit = SHELF_PAGE;
+    if (!this.shelfOpen) this.shelfScroll = 0;
     try { localStorage.setItem(SHELF_STORE_KEY, this.shelfOpen ? "1" : "0"); } catch {}
     cx?.notify?.();
   }
 
   toggleWork(cx) {
     this.workOpen = !this.workOpen;
-    if (!this.workOpen) this.workLimit = SHELF_PAGE;
+    if (!this.workOpen) this.workScroll = 0;
     try { localStorage.setItem(WORK_STORE_KEY, this.workOpen ? "1" : "0"); } catch {}
     cx?.notify?.();
+  }
+
+  shelfWheel(kind, e, cx) {
+    cx.stop_propagation();
+    const working = kind === "working";
+    const max = working ? (this.workScrollMax ?? 0) : (this.shelfScrollMax ?? 0);
+    const current = working ? (this.workScroll ?? 0) : (this.shelfScroll ?? 0);
+    const next = Math.max(0, Math.min(
+      current - (e.delta?.y ?? 0) / (settings().zoom || 1),
+      max,
+    ));
+    if (next === current) return;
+    if (working) this.workScroll = next;
+    else this.shelfScroll = next;
+    cx.notify();
   }
 
   closeSession(th) {
@@ -964,12 +985,36 @@ export default class Sessions extends View {
   }
 
   reveal(index) {
-    if (!(index >= 0) || index >= (this.activeCount ?? 0)) return;
-    const viewH = Math.max(0, (this.viewH || 600 - HEADER_H) - (this.activeFooterH ?? 0));
-    const top = this.selectableTops?.[index] ?? PAD_TOP + index * ROW_H;
+    if (!(index >= 0)) return;
+    const activeCount = this.activeCount ?? 0;
+    if (index < activeCount) {
+      const viewH = Math.max(0, (this.viewH || 600 - HEADER_H) - (this.activeFooterH ?? 0));
+      const top = this.selectableTops?.[index] ?? PAD_TOP + index * ROW_H;
+      const bottom = top + ROW_H;
+      if (top < this.scrollTop) this.scrollTop = Math.max(0, top);
+      else if (bottom > this.scrollTop + viewH) this.scrollTop = Math.max(0, bottom - viewH);
+      return;
+    }
+    const workCount = this.workCount ?? 0;
+    if (index < activeCount + workCount) {
+      this.revealShelf(index - activeCount, this.workListH, this.workScroll, this.workScrollMax,
+        (next) => { this.workScroll = next; });
+      return;
+    }
+    const quietCount = this.quietCount ?? 0;
+    if (index < activeCount + workCount + quietCount) {
+      this.revealShelf(index - activeCount - workCount, this.quietListH, this.shelfScroll, this.shelfScrollMax,
+        (next) => { this.shelfScroll = next; });
+    }
+  }
+
+  revealShelf(local, height, current, max, set) {
+    const top = local * ROW_H;
     const bottom = top + ROW_H;
-    if (top < this.scrollTop) this.scrollTop = Math.max(0, top);
-    else if (bottom > this.scrollTop + viewH) this.scrollTop = Math.max(0, bottom - viewH);
+    let next = current ?? 0;
+    if (top < next) next = top;
+    else if (bottom > next + (height ?? 0)) next = bottom - (height ?? 0);
+    set(Math.max(0, Math.min(next, max ?? 0)));
   }
 
   key(e, cx) {
@@ -1155,23 +1200,6 @@ export default class Sessions extends View {
       .child(div().flex_none().text_size(10).text_color(t.dim).child(String(item.count)));
   }
 
-  moreRow(t, item) {
-    const working = item.kind === "working";
-    return h_flex()
-      .id(working ? "sessions-working-more" : "sessions-shelf-more")
-      .absolute().left(0).right(0).top(item.top).h(item.height)
-      .px(11).pl(30).items_center().cursor_pointer()
-      .text_size(11).text_color(t.dim)
-      .hover((x) => x.text_color(t.foreground).bg(wash(t.foreground, "07")))
-      .on_click((_e, cx) => {
-        cx.stop_propagation();
-        if (working) this.workLimit = (this.workLimit || SHELF_PAGE) + SHELF_PAGE;
-        else this.shelfLimit = (this.shelfLimit || SHELF_PAGE) + SHELF_PAGE;
-        cx.notify();
-      })
-      .child(`Show ${item.more} more`);
-  }
-
   undoView(t, cx) {
     const undo = this.undo;
     return h_flex()
@@ -1232,21 +1260,47 @@ export default class Sessions extends View {
         || String(a.id).localeCompare(String(b.id)));
     const viewH = this.viewH || 600 - HEADER_H;
     const workOpen = Boolean(this.workOpen);
-    const workLimit = Math.max(1, this.workLimit || SHELF_PAGE);
-    const shownWork = workOpen ? workingRows.slice(0, workLimit) : [];
-    const workHasMore = workOpen && workingRows.length > shownWork.length;
-    const workListH = shownWork.length * ROW_H + (workHasMore ? MORE_H : 0);
-    const workSectionH = workingRows.length ? SHELF_H + workListH : 0;
     const quietOpen = Boolean(this.shelfOpen);
-    const limit = Math.max(1, this.shelfLimit || SHELF_PAGE);
-    const shownQuiet = quietOpen ? quietRows.slice(0, limit) : [];
-    const quietHasMore = quietOpen && quietRows.length > shownQuiet.length;
-    const quietListH = shownQuiet.length * ROW_H + (quietHasMore ? MORE_H : 0);
-    const quietSectionH = quietRows.length ? SHELF_H + quietListH : 0;
+    const hasWork = workingRows.length > 0;
+    const hasQuiet = quietRows.length > 0;
+    const workDesiredH = workOpen && hasWork
+      ? Math.min(workingRows.length * ROW_H, SHELF_LIST_MAX_H) : 0;
+    const quietDesiredH = quietOpen && hasQuiet
+      ? Math.min(quietRows.length * ROW_H, SHELF_LIST_MAX_H) : 0;
+    const shelfHeadsH = (hasWork ? SHELF_H : 0) + (hasQuiet ? SHELF_H : 0);
+    const listBudget = Math.max(0, viewH - shelfHeadsH);
+    let workListH = workDesiredH;
+    let quietListH = quietDesiredH;
+    if (workListH + quietListH > listBudget) {
+      const total = workListH + quietListH;
+      if (total > 0 && listBudget > 0) {
+        workListH = Math.floor(workListH * listBudget / total);
+        quietListH = Math.floor(quietListH * listBudget / total);
+      } else {
+        workListH = 0;
+        quietListH = 0;
+      }
+    }
+    const workScrollMax = Math.max(0, workingRows.length * ROW_H - workListH);
+    const quietScrollMax = Math.max(0, quietRows.length * ROW_H - quietListH);
+    this.workScroll = Math.max(0, Math.min(this.workScroll || 0, workScrollMax));
+    this.shelfScroll = Math.max(0, Math.min(this.shelfScroll || 0, quietScrollMax));
+    this.workScrollMax = workScrollMax;
+    this.shelfScrollMax = quietScrollMax;
+    this.workListH = workListH;
+    this.quietListH = quietListH;
+    this.workCount = workOpen ? workingRows.length : 0;
+    this.quietCount = quietOpen ? quietRows.length : 0;
+    const workSectionH = hasWork ? SHELF_H + (workOpen ? workListH : 0) : 0;
+    const quietSectionH = hasQuiet ? SHELF_H + (quietOpen ? quietListH : 0) : 0;
     const footerH = workSectionH + quietSectionH;
     const activeViewH = Math.max(0, viewH - footerH);
 
-    const selectable = [...activeRows, ...shownWork, ...shownQuiet];
+    const selectable = [
+      ...activeRows,
+      ...(workOpen ? workingRows : []),
+      ...(quietOpen ? quietRows : []),
+    ];
     this.activeCount = activeRows.length;
     this.activeFooterH = footerH;
     this.selectable = selectable;
@@ -1298,47 +1352,57 @@ export default class Sessions extends View {
       body.push(div().id("sessions-footer").absolute().left(0).right(0).top(footerTop).bottom(0)
         .bg(t.chrome).border_t(1).border_color(wash(t.foreground, "0b")));
       let cursor = footerTop;
-      if (workingRows.length) {
+      if (hasWork) {
         body.push(this.shelfRow(t, {
           kind: "working", top: cursor, height: SHELF_H,
           count: workingRows.length, open: workOpen,
         }));
         cursor += SHELF_H;
-        if (workOpen) {
-          for (let i = 0; i < shownWork.length; i++) {
-            const row = shownWork[i];
-            body.push(this.sessionRow(t, row, activeRows.length + i, entries.get(row) ?? null,
-              cursor + i * ROW_H, false));
+        if (workOpen && workListH > 0) {
+          const listTop = cursor;
+          const from = Math.max(0, Math.floor((this.workScroll - OVERSCAN) / ROW_H));
+          const to = Math.min(workingRows.length,
+            Math.ceil((this.workScroll + workListH + OVERSCAN) / ROW_H));
+          const children = [];
+          for (let i = from; i < to; i++) {
+            const row = workingRows[i];
+            children.push(this.sessionRow(t, row, activeRows.length + i, entries.get(row) ?? null,
+              i * ROW_H - this.workScroll, false));
           }
-          cursor += shownWork.length * ROW_H;
-          if (workHasMore) {
-            body.push(this.moreRow(t, {
-              kind: "working", top: cursor, height: MORE_H,
-              more: workingRows.length - shownWork.length,
-            }));
-            cursor += MORE_H;
-          }
+          body.push(div()
+            .id("sessions-working-list")
+            .absolute().left(0).right(0).top(listTop).h(workListH)
+            .overflow_hidden()
+            .on_scroll_wheel((e, cx) => this.shelfWheel("working", e, cx))
+            .children(children));
+          cursor += workListH;
         }
       }
-      if (quietRows.length) {
+      if (hasQuiet) {
         body.push(this.shelfRow(t, {
           kind: "settled", top: cursor, height: SHELF_H,
           count: quietRows.length, open: quietOpen,
         }));
         cursor += SHELF_H;
-        if (quietOpen) {
-          for (let i = 0; i < shownQuiet.length; i++) {
-            const row = shownQuiet[i];
-            body.push(this.sessionRow(t, row, activeRows.length + shownWork.length + i, entries.get(row) ?? null,
-              cursor + i * ROW_H, true));
+        if (quietOpen && quietListH > 0) {
+          const listTop = cursor;
+          const from = Math.max(0, Math.floor((this.shelfScroll - OVERSCAN) / ROW_H));
+          const to = Math.min(quietRows.length,
+            Math.ceil((this.shelfScroll + quietListH + OVERSCAN) / ROW_H));
+          const children = [];
+          for (let i = from; i < to; i++) {
+            const row = quietRows[i];
+            children.push(this.sessionRow(t, row,
+              activeRows.length + this.workCount + i, entries.get(row) ?? null,
+              i * ROW_H - this.shelfScroll, true));
           }
-          cursor += shownQuiet.length * ROW_H;
-          if (quietHasMore) {
-            body.push(this.moreRow(t, {
-              kind: "settled", top: cursor, height: MORE_H,
-              more: quietRows.length - shownQuiet.length,
-            }));
-          }
+          body.push(div()
+            .id("sessions-shelf-list")
+            .absolute().left(0).right(0).top(listTop).h(quietListH)
+            .overflow_hidden()
+            .on_scroll_wheel((e, cx) => this.shelfWheel("settled", e, cx))
+            .children(children));
+          cursor += quietListH;
         }
       }
     }

@@ -284,7 +284,9 @@ does not replace the find sheet.
   any settled mark and opens it as an active card.
 - Working and Settled are both pinned footers anchored to the bottom, Working
   above Settled. Folded headers show counts. Expanded headers stay on top, and
-  their rows open below them: five rows, then **Show N more**.
+  their rows open below them in a fixed-height list that keeps the footer
+  height and scrolls on its own, with no **Show N more** row. When both
+  shelves are expanded, their lists share the available height.
 - The **New session** `+` opens the session menu: **Start an agent** in the
   current space or worktree from the agent picker, or **Resume saved session**
   for a dormant saved session in that place. New space and New worktree stay

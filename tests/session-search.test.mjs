@@ -202,6 +202,18 @@ check("session mode has Inbox actions and pinned Working/Settled shelves", (() =
     && !/Pin to top/.test(mainSrc)
     && !/setSessionPinned/.test(mainSrc);
 })());
+check("expanded shelves keep their height and scroll without Show more", (() => {
+  return /const SHELF_LIST_MAX_H = SHELF_ROWS \* ROW_H/.test(mainSrc)
+    && /id\("sessions-working-list"\)/.test(mainSrc)
+    && /id\("sessions-shelf-list"\)/.test(mainSrc)
+    && /on_scroll_wheel\(\(e, cx\) => this\.shelfWheel\("working", e, cx\)\)/.test(mainSrc)
+    && /on_scroll_wheel\(\(e, cx\) => this\.shelfWheel\("settled", e, cx\)\)/.test(mainSrc)
+    && /this\.shelfWheel\("settled", e, cx\)/.test(mainSrc)
+    && /listBudget/.test(mainSrc)
+    && !/moreRow\(/.test(mainSrc)
+    && !/Show \$\{item\.more\} more/.test(mainSrc)
+    && !/sessions-shelf-more/.test(mainSrc);
+})());
 check("session menu scrolls saved sessions without growing tall", (() => {
   const menuSrc = readFileSync(join(root, "mods/workspace-new-menu/main.js"), "utf8");
   return /id\("session-saved"\)/.test(menuSrc)
