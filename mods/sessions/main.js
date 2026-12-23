@@ -43,7 +43,7 @@ import {
   removeSession,
   matchingLiveRow,
   dropSessions,
-  setSessionPinned,
+  setSessionSettled,
   sessionOf,
   sessionPathOf,
   originalArgv,
@@ -57,11 +57,16 @@ const ROW_H = 74;
 const HEADER_H = 38;
 const PAD_TOP = 2;
 const PAD_BOTTOM = 6;
+const SHELF_H = 32;
+const MORE_H = 30;
+const SHELF_PAGE = 5;
+const SHELF_STORE_KEY = "sessions.shelf.open";
 
 // The same activity readout the Spaces header carries: blocked first, then
-// working, done, and finally all clear.
-function activityReadout(t) {
-  const all = agents();
+// working, done, and finally all clear. The Inbox counts its active cards, not
+// the quiet shelf, so settling finished agents actually makes the header calm.
+function activityReadout(t, rows = null) {
+  const all = Array.isArray(rows) ? rows : agents();
   const blocked = all.filter((a) => a.status === "blocked").length;
   const working = all.filter((a) => a.status === "working").length;
   const done = all.filter((a) => a.status === "done").length;
@@ -324,8 +329,8 @@ function collectSessions(runs) {
       argv,
     });
   }
-  return out.sort((a, b) => Number(b.pinned) - Number(a.pinned)
-    || (b.when ?? 0) - (a.when ?? 0) || a.id.localeCompare(b.id));
+  return out.sort((a, b) =>
+    (b.when ?? 0) - (a.when ?? 0) || a.id.localeCompare(b.id));
 }
 
 export default class Sessions extends View {
@@ -417,6 +422,12 @@ export default class Sessions extends View {
     this.returnTerminal = null;
     this.runs = {};
     this.sweepingMissing = false;
+    this.shelfOpen = false;
+    this.shelfLimit = SHELF_PAGE;
+    this.hoverSid = null;
+    this.undo = null;
+    this.selectable = [];
+    this.selectableTops = [];
     this.restored = false;
     this.docJson = "";
     this.actionAt = shared("sessions.action")?.at ?? 0;
@@ -432,6 +443,9 @@ export default class Sessions extends View {
       this.doc = parseDoc(JSON.stringify(legacyShared));
     }
     this.docJson = JSON.stringify(this.doc);
+    if (!checking()) {
+      try { this.shelfOpen = localStorage.getItem(SHELF_STORE_KEY) === "1"; } catch {}
+    }
     this.focusAt = shared("sessions.focus");
     if (checking()) return;
     cx.spawn(async (cx) => {
@@ -455,6 +469,10 @@ export default class Sessions extends View {
       const side = find(layout(), "sidebar");
       if (this.kbd && Date.now() > this.pendingUntil
         && (!side || side.hidden || sidebarView() !== "sessions")) this.leave(cx);
+      if (this.undo && Date.now() - this.undo.at > 5000) {
+        this.undo = null;
+        cx.notify();
+      }
       if (!this.restored) this.restoreOpen(cx);
     });
     cx.timer.after(80, (cx) => {
@@ -538,7 +556,8 @@ export default class Sessions extends View {
           address: th?.address ?? null,
           title: th?.title ?? "",
           dormant: Boolean(th?.dormant),
-          pinned: Boolean(th?.pinned),
+          settled: Boolean(th?.settled),
+          status: th?.status ?? null,
         },
       },
     });
@@ -564,15 +583,25 @@ export default class Sessions extends View {
         session: menu.session ?? null,
         address: menu.address ?? null,
         dormant: Boolean(menu.dormant),
-        pinned: Boolean(menu.pinned),
+        settled: Boolean(menu.settled),
+        status: menu.status ?? null,
+        title: menu.title ?? "",
         at,
       });
       close();
     };
+    const canSettle = !menu.dormant && !menu.settled && (menu.status === "done" || menu.status === "idle");
+    const canUnsettle = !menu.dormant && menu.settled;
     const items = [
-      { id: "tm-open", icon: "terminal", label: menu.dormant ? "Resume session" : "Focus terminal", act: () => trigger("open") },
-      { id: "tm-pin", icon: menu.pinned ? "pin-off" : "pin", label: menu.pinned ? "Unpin" : "Pin to top", act: () => trigger(menu.pinned ? "unpin" : "pin") },
-      { sep: true },
+      ...(menu.dormant
+        ? [{ id: "tm-open", icon: "terminal", label: "Resume session", act: () => trigger("open") }]
+        : []),
+      ...(canSettle
+        ? [{ id: "tm-settle", icon: "check", label: "Settle", act: () => trigger("settle") }]
+        : canUnsettle
+          ? [{ id: "tm-unsettle", icon: "check", label: "Unsettle", act: () => trigger("unsettle") }]
+          : []),
+      ...(menu.dormant || canSettle || canUnsettle ? [{ sep: true }] : []),
       { id: "tm-remove", icon: "minus", label: menu.dormant ? "Remove saved session" : "Remove session", act: () => trigger("remove") },
     ];
     const pick = items.filter((it) => !it.sep);
@@ -619,6 +648,30 @@ export default class Sessions extends View {
         }
       }))
       .children(items.map((it) => (it.sep ? div().h(1).mx(4).my(3).bg(wash(t.foreground, "09")) : row(it, ++seen))));
+  }
+
+  applySettled(th, settled, cx) {
+    const sid = th?.sid ?? th?.id ?? null;
+    if (!sid) return;
+    const next = setSessionSettled(this.doc, sid, settled, Date.now());
+    if (next === this.doc) return;
+    this.doc = next;
+    this.docJson = "";
+    this.persist();
+    if (settled) {
+      this.undo = { sid, title: th?.title || "Session", at: Date.now() };
+      this.hoverSid = null;
+    } else if (this.undo?.sid === sid) {
+      this.undo = null;
+    }
+    cx?.notify?.();
+  }
+
+  toggleShelf(cx) {
+    this.shelfOpen = !this.shelfOpen;
+    if (!this.shelfOpen) this.shelfLimit = SHELF_PAGE;
+    try { localStorage.setItem(SHELF_STORE_KEY, this.shelfOpen ? "1" : "0"); } catch {}
+    cx?.notify?.();
   }
 
   setOpen(sid) {
@@ -699,6 +752,14 @@ export default class Sessions extends View {
   focusSession(th) {
     if (!th) return;
     if (th.dormant) {
+      if (th.settled) {
+        const next = setSessionSettled(this.doc, th.sid, false, Date.now());
+        if (next !== this.doc) {
+          this.doc = next;
+          this.docJson = "";
+          this.persist();
+        }
+      }
       this.openSaved(th);
       return;
     }
@@ -786,7 +847,7 @@ export default class Sessions extends View {
     this.restored = true;
     const rows = this.sync();
     const rec = this.doc.sessions.find((r) => r.id === this.doc.open);
-    if (!rec) return;
+    if (!rec || rec.settledAt) return;
     const liveRow = rows.find((r) => r.sid === rec.id && !r.dormant && r.agent)
       ?? matchingLiveRow(rec, rows);
     if (liveRow) {
@@ -841,7 +902,8 @@ export default class Sessions extends View {
       run("layout.resize", { id: "sidebar", px: wide });
     }
     this.blurred = false;
-    if (!(this.sel >= 0) || this.sel >= this.sessions.length) this.sel = 0;
+    const count = this.selectable?.length ?? this.sessions.length;
+    if (!(this.sel >= 0) || this.sel >= count) this.sel = count ? 0 : -1;
     this.kbd = true;
     this.kbdSeen = false;
     this.pendingUntil = Date.now() + 1000;
@@ -868,8 +930,9 @@ export default class Sessions extends View {
   }
 
   reveal(index) {
-    const viewH = this.viewH || 600 - HEADER_H;
-    const top = PAD_TOP + index * ROW_H;
+    if (!(index >= 0) || index >= (this.activeCount ?? 0)) return;
+    const viewH = Math.max(0, (this.viewH || 600 - HEADER_H) - (this.activeFooterH ?? 0));
+    const top = this.selectableTops?.[index] ?? PAD_TOP + index * ROW_H;
     const bottom = top + ROW_H;
     if (top < this.scrollTop) this.scrollTop = Math.max(0, top);
     else if (bottom > this.scrollTop + viewH) this.scrollTop = Math.max(0, bottom - viewH);
@@ -880,7 +943,7 @@ export default class Sessions extends View {
     const m = e.modifiers ?? {};
     if (m.control || m.alt || m.platform) return;
     cx.stop_propagation();
-    const rows = this.sessions;
+    const rows = this.selectable ?? [];
     if (!rows.length) {
       if (e.key === "escape" || e.key === "q") this.leave(cx);
       return;
@@ -899,7 +962,7 @@ export default class Sessions extends View {
     cx.notify();
   }
 
-  headerView(t, rows) {
+  headerView(t, rows, activeRows) {
     const side = find(layout(), "sidebar");
     const width = side?.size?.px ?? 223;
     const roomy = width >= 210;
@@ -915,7 +978,7 @@ export default class Sessions extends View {
       .child(div().flex_none().text_size(12).text_color(t.dim).child("Sessions"))
       .when(roomy, (el) => el.child(div().flex_none().text_size(10).text_color(t.dim)
         .child(String(rows.length))))
-      .child(activityReadout(t))
+      .child(activityReadout(t, activeRows))
       .child(div().flex_1())
       .child(div()
         .id("sessions-new")
@@ -949,24 +1012,42 @@ export default class Sessions extends View {
     return null;
   }
 
-  sessionRow(t, th, index, entry = null) {
+  sessionRow(t, th, index, entry = null, top = PAD_TOP + index * ROW_H, quiet = false) {
     const space = sessionSpace(th);
     const color = spaceColor(t, space);
     const letters = (layoutOptions().space_marks ?? "color") === "letter";
     const focusedRow = this.kb() && this.sel === index;
-    const mark = this.statusMark(t, th.status, th.id ?? th.address ?? index);
+    const mark = quiet ? null : this.statusMark(t, th.status, th.id ?? th.address ?? index);
     const worktree = sessionWorktree(th, entry);
+    const rowKey = String(th.sid ?? th.id ?? th.address ?? index);
+    const hovered = this.hoverSid === rowKey;
+    const canSettle = !quiet && (th.status === "done" || th.status === "idle");
+    const canUnsettle = quiet && th.settled && !th.dormant;
     const prog = th.program?.icon
       ? (th.program.tint
         ? svg(th.program.icon).size(12).flex_none().text_color(th.program.color ?? t.muted)
         : image(th.program.icon).w(12).h(12).flex_none())
       : null;
-    const tip = [th.spaceName, th.title, worktree.path || worktree.label, th.machine, th.status].filter(Boolean).join(" · ");
+    const tip = [th.spaceName, th.title, worktree.path || worktree.label, th.machine,
+      quiet ? (th.dormant ? "saved" : "settled") : th.status].filter(Boolean).join(" · ");
+    const settleButton = (label, toSettled) => h_flex()
+      .id(`sessions-${toSettled ? "settle" : "unsettle"}-${rowKey}`)
+      .flex_none().gap(3).items_center().rounded(radius()).px(4).h(16)
+      .text_size(10).font_medium().text_color(t.muted)
+      .hover((x) => x.bg(wash(t.foreground, "0e")).text_color(t.foreground))
+      .cursor_pointer()
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.applySettled(th, toSettled, cx);
+      })
+      .child(svg("mods/icons/check.svg").size(9).flex_none())
+      .child(label);
     return div()
       .absolute()
       .left(0)
       .right(0)
-      .top(HEADER_H + PAD_TOP + index * ROW_H - this.scrollTop)
+      .top(top)
       .h(ROW_H)
       .px(7)
       .py(3)
@@ -983,6 +1064,16 @@ export default class Sessions extends View {
         .when(!th.focused && !focusedRow, (el) => el.hover((x) => x.bg(wash(t.foreground, "07"))))
         .tooltip(tip)
         .on_click(() => this.focusSession(th))
+        .on_hover((over, cx) => {
+          if (over) {
+            if (this.hoverSid === rowKey) return;
+            this.hoverSid = rowKey;
+            cx.notify();
+          } else if (this.hoverSid === rowKey) {
+            this.hoverSid = null;
+            cx.notify();
+          }
+        })
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           this.openSessionMenu(th);
@@ -996,16 +1087,68 @@ export default class Sessions extends View {
               .border(1).border_color(wash(color, "38")).flex().items_center().justify_center()
               .child(div().size(7).flex_none().rounded(radius()).bg(color)))
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(th.spaceName))
-          .when(Boolean(mark), (el) => el.child(mark))
-          .child(div().flex_none().text_size(11).text_color(t.dim).child(age(th.when))))
+          .when(!hovered || (!canSettle && !canUnsettle), (el) => el
+            .when(Boolean(mark), (x) => x.child(mark))
+            .child(div().flex_none().text_size(11).text_color(t.dim).child(age(th.when))))
+          .when(hovered && canSettle, (el) => el.child(settleButton("Settle", true)))
+          .when(hovered && canUnsettle, (el) => el.child(settleButton("Unsettle", false))))
         .child(div().h(20).flex_none().flex().items_center()
           .child(div().flex_1().min_w(0).truncate().text_size(13).font_medium()
-            .text_color(th.dormant ? t.muted : t.foreground).child(th.title)))
+            .text_color(quiet || th.dormant ? t.muted : t.foreground).child(th.title)))
         .child(h_flex().h(16).flex_none().items_center().gap(5)
           .child(svg("mods/icons/branch.svg").size(11.5).flex_none().text_color(wash(t.muted, "cc")))
           .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(wash(t.muted, "cc"))
             .tooltip(worktree.path || worktree.label).child(worktree.label))
           .when(Boolean(prog), (el) => el.child(prog))));
+  }
+
+  shelfRow(t, item) {
+    return h_flex()
+      .id("sessions-shelf")
+      .absolute().left(0).right(0).top(item.top).h(item.height)
+      .px(11).gap(6).items_center().cursor_pointer()
+      .border_t(1).border_color(wash(t.foreground, "0b"))
+      .hover((x) => x.bg(wash(t.foreground, "07")))
+      .on_click((_e, cx) => { cx.stop_propagation(); this.toggleShelf(cx); })
+      .child(svg(item.open ? "mods/icons/chevron-down.svg" : "mods/icons/chevron-right.svg")
+        .size(11).flex_none().text_color(t.dim))
+      .child(div().flex_none().text_size(11).font_medium().text_color(t.muted).child("Settled"))
+      .child(div().flex_none().text_size(10).text_color(t.dim).child(String(item.count)));
+  }
+
+  moreRow(t, item) {
+    return h_flex()
+      .id("sessions-shelf-more")
+      .absolute().left(0).right(0).top(item.top).h(item.height)
+      .px(11).pl(30).items_center().cursor_pointer()
+      .text_size(11).text_color(t.dim)
+      .hover((x) => x.text_color(t.foreground).bg(wash(t.foreground, "07")))
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.shelfLimit = (this.shelfLimit || SHELF_PAGE) + SHELF_PAGE;
+        cx.notify();
+      })
+      .child(`Show ${item.more} more`);
+  }
+
+  undoView(t, cx) {
+    const undo = this.undo;
+    return h_flex()
+      .id("sessions-undo")
+      .absolute().left(8).right(8).bottom(8).h(32).px(10).gap(8).items_center()
+      .rounded(radius()).bg(t.popover).border(1).border_color(t.border)
+      .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.muted)
+        .child(`Settled ${undo?.title || "session"}`))
+      .child(div().id("sessions-undo-btn").flex_none().px(6).h(20).rounded(radius())
+        .flex().items_center().cursor_pointer()
+        .text_size(11).font_medium().text_color(t.accent)
+        .hover((x) => x.bg(wash(t.accent, "14")))
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          this.applySettled({ sid: undo?.sid, title: undo?.title }, false, cx);
+        })
+        .child("Undo"));
   }
 
   // The search sheet's own teardown: the host calls this when the overlay or
@@ -1244,7 +1387,6 @@ export default class Sessions extends View {
         .when(Boolean(pic || progName), (el) => el.child(h_flex().flex_none().gap(4).items_center()
           .when(Boolean(pic), (x) => x.child(pic))
           .when(Boolean(progName), (x) => x.child(div().max_w(74).truncate().text_size(10).text_color(t.dim).child(progName)))))
-        .when(Boolean(th.pinned), (el) => el.child(svg("mods/icons/pin.svg").size(11).flex_none().text_color(t.accent)))
         .child(div().flex_none().text_size(10.5).text_color(t.dim).child(age(th.when)))
         .child(this.searchStatus(t, th));
     };
@@ -1342,18 +1484,8 @@ export default class Sessions extends View {
       this.docJson = "";
       this.persist();
     }
-    if (action?.kind === "pin" || action?.kind === "unpin") {
-      const pinned = action.kind === "pin";
-      if (action.dormant) {
-        const next = setSessionPinned(this.doc, action.sid, pinned);
-        if (next !== this.doc) {
-          this.doc = next;
-          this.docJson = "";
-          this.persist();
-        }
-      } else if (action.address) {
-        run("terminal.pin", { terminal: action.address, pinned });
-      }
+    if (action?.kind === "settle" || action?.kind === "unsettle") {
+      this.applySettled({ sid: action.sid, title: action.title }, action.kind === "settle", null);
     }
     const rows = this.sync();
     if (action?.kind === "open") {
@@ -1363,35 +1495,89 @@ export default class Sessions extends View {
         || (action.address && r.address === action.address));
       if (row) this.focusSession(row);
     }
-    if (this.sel < 0 || this.sel >= rows.length) {
-      const focusedAt = rows.findIndex((r) => r.focused);
-      const openAt = rows.findIndex((r) => r.sid === this.doc.open);
-      this.sel = focusedAt >= 0 ? focusedAt : Math.max(0, openAt);
+
+    // Active cards scroll in the main area; the Settled shelf is a pinned
+    // footer that never scrolls away, even when the active list is long.
+    const activeRows = rows.filter((r) => !r.dormant && !r.settled);
+    const quietRows = rows
+      .filter((r) => r.dormant || r.settled)
+      .sort((a, b) =>
+        Number(b.settledAt ?? b.updatedAt ?? b.when ?? 0) - Number(a.settledAt ?? a.updatedAt ?? a.when ?? 0)
+        || String(a.id).localeCompare(String(b.id)));
+    const viewH = this.viewH || 600 - HEADER_H;
+    const quietOpen = Boolean(this.shelfOpen);
+    const limit = Math.max(1, this.shelfLimit || SHELF_PAGE);
+    const shownQuiet = quietOpen ? quietRows.slice(0, limit) : [];
+    const quietHasMore = quietOpen && quietRows.length > shownQuiet.length;
+    const footerListH = shownQuiet.length * ROW_H + (quietHasMore ? MORE_H : 0);
+    const footerH = quietRows.length ? SHELF_H + footerListH : 0;
+    const activeViewH = Math.max(0, viewH - footerH);
+
+    const selectable = [...activeRows, ...shownQuiet];
+    this.activeCount = activeRows.length;
+    this.activeFooterH = footerH;
+    this.selectable = selectable;
+    this.selectableTops = activeRows.map((_, i) => PAD_TOP + i * ROW_H);
+    if (this.sel < 0 || this.sel >= selectable.length) {
+      const focusedAt = selectable.findIndex((r) => r.focused);
+      const openAt = selectable.findIndex((r) => !r.dormant && r.sid === this.doc.open);
+      this.sel = selectable.length
+        ? (focusedAt >= 0 ? focusedAt : Math.max(0, openAt))
+        : -1;
     }
 
-    const viewH = this.viewH || 600 - HEADER_H;
-    const contentH = PAD_TOP + rows.length * ROW_H + PAD_BOTTOM;
-    const maxScroll = Math.max(0, contentH - viewH);
+    const contentH = PAD_TOP + activeRows.length * ROW_H + PAD_BOTTOM;
+    const maxScroll = Math.max(0, contentH - activeViewH);
     this.scrollTop = Math.max(0, Math.min(this.scrollTop, maxScroll));
     this.contentH = contentH;
+    this.scrollMax = maxScroll;
 
-    let body;
+    let body = [];
+    const allSpaces = typeof spaces === "function" ? spaces() : [];
+    const state = shared("workspace.state") ?? {};
+    const entries = new Map(buildSessionIndex(rows, allSpaces, state).map((e) => [e.row, e]));
     if (!rows.length) {
-      body = [v_flex().absolute().left(0).right(0).top(HEADER_H + 30).px(18).gap(5).items_center()
+      body.push(v_flex().absolute().left(0).right(0).top(HEADER_H + 30).px(18).gap(5).items_center()
         .child(div().text_size(12.5).font_medium().text_color(t.foreground).child("No sessions"))
-        .child(div().text_size(11).text_color(t.dim).text_center().child("Open an agent in a space and its session is kept here."))];
+        .child(div().text_size(11).text_color(t.dim).text_center().child("Open an agent in a space and its session is kept here.")));
     } else {
+      if (!activeRows.length) {
+        body.push(v_flex().absolute().left(0).right(0).top(HEADER_H + 26).px(18).gap(4).items_center()
+          .child(div().text_size(12).font_medium().text_color(t.muted).child("No active sessions"))
+          .child(div().text_size(11).text_color(t.dim).text_center().child("Start a new session, or bring one back from Settled.")));
+      }
+      const windowH = Math.max(0, viewH - footerH);
       const top = this.scrollTop - OVERSCAN;
-      const bottom = this.scrollTop + viewH + OVERSCAN;
-      const allSpaces = typeof spaces === "function" ? spaces() : [];
-      const state = shared("workspace.state") ?? {};
-      const entries = new Map(buildSessionIndex(rows, allSpaces, state).map((e) => [e.row, e]));
-      body = [];
-      for (let i = 0; i < rows.length; i++) {
+      const bottom = this.scrollTop + windowH + OVERSCAN;
+      for (let i = 0; i < activeRows.length; i++) {
         const y = PAD_TOP + i * ROW_H;
         if (y + ROW_H <= top) continue;
         if (y >= bottom) break;
-        body.push(this.sessionRow(t, rows[i], i, entries.get(rows[i]) ?? null));
+        body.push(this.sessionRow(t, activeRows[i], i, entries.get(activeRows[i]) ?? null,
+          HEADER_H + y - this.scrollTop, false));
+      }
+    }
+
+    if (quietRows.length) {
+      const rootH = HEADER_H + viewH;
+      const footerTop = rootH - footerH;
+      body.push(div().id("sessions-footer").absolute().left(0).right(0).top(footerTop).bottom(0)
+        .bg(t.chrome).border_t(1).border_color(wash(t.foreground, "0b")));
+      body.push(this.shelfRow(t, { top: footerTop, height: SHELF_H, count: quietRows.length, open: quietOpen }));
+      if (quietOpen) {
+        const listTop = footerTop + SHELF_H;
+        for (let i = 0; i < shownQuiet.length; i++) {
+          const row = shownQuiet[i];
+          body.push(this.sessionRow(t, row, activeRows.length + i, entries.get(row) ?? null,
+            listTop + i * ROW_H, true));
+        }
+        if (quietHasMore) {
+          body.push(this.moreRow(t, {
+            top: listTop + shownQuiet.length * ROW_H,
+            height: MORE_H,
+            more: quietRows.length - shownQuiet.length,
+          }));
+        }
       }
     }
 
@@ -1422,12 +1608,13 @@ export default class Sessions extends View {
       })
       .on_scroll_wheel((e, cx) => {
         const next = Math.max(0, Math.min(this.scrollTop - (e.delta?.y ?? 0) / (settings().zoom || 1),
-          Math.max(0, this.contentH - (this.viewH || 600 - HEADER_H))));
+          this.scrollMax ?? 0));
         if (next === this.scrollTop) return;
         this.scrollTop = next;
         cx.notify();
       })
-      .child(this.headerView(t, rows))
-      .children(body);
+      .child(this.headerView(t, rows, activeRows))
+      .children(body)
+      .when(Boolean(this.undo), (el) => el.child(this.undoView(t, cx)));
   }
 }

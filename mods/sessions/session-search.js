@@ -173,7 +173,6 @@ export function buildSessionIndex(rows, spacesList = [], state = {}) {
       [statusWord(row?.status), 0.45],
       [row?.session, 0.55],
       [row?.address, 0.35],
-      [row?.pinned ? "pinned" : "", 0.3],
     ];
 
     const entry = {

@@ -109,8 +109,7 @@ export default class NewMenu extends View {
           .filter(rec => rec && !(rec.address && liveAddresses.has(rec.address)))
           .filter(rec => (space?.id && rec.spaceId === space.id)
             || same(rec.cwd, folder) || same(rec.spaceFolder, folder))
-          .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
-            || (b.when ?? b.updatedAt ?? 0) - (a.when ?? a.updatedAt ?? 0))
+          .sort((a, b) => (b.when ?? b.updatedAt ?? 0) - (a.when ?? a.updatedAt ?? 0))
       : [];
     const savedIcon = rec => rec.program?.icon
       ? (rec.program.tint ? svg(rec.program.icon).size(14).text_color(t.foreground) : image(rec.program.icon).size(14))

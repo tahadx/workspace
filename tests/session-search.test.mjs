@@ -146,7 +146,7 @@ check("session cards take live status from agents() so done is shown too", (() =
     && /statusOf\.get\(addr\)/.test(mainSrc)
     && /status === "done"[^\n]*bg\(t\.done\)/.test(mainSrc);
 })());
-check("session mode has New session, resume, pin and remove actions", (() => {
+check("session mode has Inbox actions and a quiet Settled shelf", (() => {
   const menuSrc = readFileSync(join(root, "mods/workspace-new-menu/main.js"), "utf8");
   return /props\(\)\?\.session/.test(menuSrc)
     && /Resume saved session/.test(menuSrc)
@@ -154,10 +154,17 @@ check("session mode has New session, resume, pin and remove actions", (() => {
     && /setShared\("sessions\.action"/.test(menuSrc)
     && /props: \{ session: true \}/.test(mainSrc)
     && /Resume session/.test(mainSrc)
-    && /Focus terminal/.test(mainSrc)
-    && /Pin to top/.test(mainSrc)
+    && !/Focus terminal/.test(mainSrc)
+    && /Settle/.test(mainSrc)
+    && /Unsettle/.test(mainSrc)
     && /Remove saved session/.test(mainSrc)
-    && /setSessionPinned\(this\.doc/.test(mainSrc);
+    && /setSessionSettled/.test(mainSrc)
+    && /sessions-shelf/.test(mainSrc)
+    && /sessions-footer/.test(mainSrc)
+    && /sessions-undo/.test(mainSrc)
+    && /Settled/.test(mainSrc)
+    && !/Pin to top/.test(mainSrc)
+    && !/setSessionPinned/.test(mainSrc);
 })());
 check("session menu scrolls saved sessions without growing tall", (() => {
   const menuSrc = readFileSync(join(root, "mods/workspace-new-menu/main.js"), "utf8");

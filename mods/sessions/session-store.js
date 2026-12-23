@@ -429,13 +429,29 @@ export function dropSessions(doc, ids) {
   return { ...base, v: 1, sessions, open };
 }
 
-// Pin or unpin one saved session; pinned rows sort first in both views.
-export function setSessionPinned(doc, sid, pinned) {
+// Settle a session into the quiet shelf, or bring it back. Dormant saved
+// sessions can carry the mark too; resuming one clears it. New work clears it
+// in syncSessions. A settled open session stops being the restore target.
+export function setSessionSettled(doc, sid, settled, now = Date.now()) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
+  if (typeof sid !== "string" || !sid) return base;
   const all = Array.isArray(base.sessions) ? base.sessions : [];
   const at = all.findIndex((rec) => rec.id === sid);
-  if (at < 0 || Boolean(all[at].pinned) === Boolean(pinned)) return base;
-  const sessions = all.map((rec, i) => (i === at ? { ...rec, pinned: Boolean(pinned) } : rec));
+  if (at < 0) return base;
+  const rec = all[at];
+  if (settled) {
+    if (rec.settledAt) return base;
+    const sessions = all.map((r, i) => (i === at ? { ...r, settledAt: Number(now) || Date.now() } : r));
+    const open = base.open === sid ? null : (base.open ?? null);
+    return { ...base, v: 1, sessions, open };
+  }
+  if (rec.settledAt == null) return base;
+  const sessions = all.map((r, i) => {
+    if (i !== at) return r;
+    const next = { ...r };
+    delete next.settledAt;
+    return next;
+  });
   return { ...base, v: 1, sessions };
 }
 
@@ -472,7 +488,7 @@ function updateFromRow(rec, row, now) {
   const snapshot = () => JSON.stringify([
     rec.address, rec.session, rec.sessionPath, rec.title, rec.spaceId, rec.tabId, rec.spaceName,
     rec.spaceFolder, rec.cwd, rec.branch, rec.machine, rec.programKey, rec.app,
-    rec.status, rec.argv, rec.when, rec.pinned,
+    rec.status, rec.argv, rec.when, rec.settledAt,
   ]);
   const before = snapshot();
   rec.address = row.address ?? rec.address ?? null;
@@ -495,13 +511,17 @@ function updateFromRow(rec, row, now) {
   if (row.program) rec.program = programSnapshot(row.program);
   rec.app = row.app ?? rec.app ?? null;
   if (row.status) rec.status = row.status;
+  // New work brings a settled session back to the active cards. Looking at a
+  // finished agent only moves done to idle, which is not new work.
+  if (rec.settledAt && (row.status === "working" || row.status === "blocked")) {
+    delete rec.settledAt;
+  }
   if (row.argv?.length) rec.argv = strings(row.argv);
   // Reopening a saved session in a new terminal must not move its row: keep
   // the time it already had, and only follow activity while it stays in the
   // same terminal.
   if (rec.when == null || (wasAddress === row.address && !reopening)) rec.when = row.when ?? rec.when ?? now;
   row.when = rec.when;
-  rec.pinned = Boolean(row.pinned);
   if (snapshot() !== before) rec.updatedAt = now;
   delete rec.openingAt;
 }
@@ -525,8 +545,10 @@ function recordRow(rec, shell) {
     branch: rec.branch ?? null,
     machine: rec.machine ?? null,
     when: rec.when ?? rec.updatedAt ?? rec.createdAt ?? 0,
+    updatedAt: rec.updatedAt ?? rec.settledAt ?? rec.createdAt ?? null,
+    settled: Boolean(rec.settledAt),
+    settledAt: rec.settledAt ?? null,
     focused: false,
-    pinned: Boolean(rec.pinned),
     agent: true,
     dormant: true,
     shellAt: Boolean(shell),
@@ -537,8 +559,8 @@ function recordRow(rec, shell) {
 function trimSessions(sessions, keep, now) {
   if (sessions.length <= MAX_SESSIONS) return sessions;
   const ordered = [...sessions].sort((a, b) => {
-    const ka = keep.has(a.id) || a.pinned ? 1 : 0;
-    const kb = keep.has(b.id) || b.pinned ? 1 : 0;
+    const ka = keep.has(a.id) ? 1 : 0;
+    const kb = keep.has(b.id) ? 1 : 0;
     return kb - ka || (b.updatedAt ?? b.when ?? 0) - (a.updatedAt ?? a.when ?? 0);
   });
   return ordered.slice(0, MAX_SESSIONS);
@@ -597,7 +619,7 @@ function mergeSession(keep, drop) {
   if (drop.createdAt && (!keep.createdAt || drop.createdAt < keep.createdAt)) keep.createdAt = drop.createdAt;
   if (drop.updatedAt && (!keep.updatedAt || drop.updatedAt > keep.updatedAt)) keep.updatedAt = drop.updatedAt;
   if (drop.when && (!keep.when || drop.when < keep.when)) keep.when = drop.when;
-  if (drop.pinned) keep.pinned = true;
+  if (drop.settledAt && (!keep.settledAt || drop.settledAt > keep.settledAt)) keep.settledAt = drop.settledAt;
 }
 
 // One session per session and per meaningful session title: duplicates left by
@@ -768,7 +790,6 @@ export function syncSessions(doc, liveRows, now = Date.now()) {
         machine: row.machine ?? null,
         app: row.app ?? null,
         when: row.when ?? now,
-        pinned: Boolean(row.pinned),
         status: row.status ?? null,
       };
       sessions.push(rec);
@@ -780,6 +801,9 @@ export function syncSessions(doc, liveRows, now = Date.now()) {
     row.sid = rec.id;
     row.title = rec.title;
     row.saved = true;
+    row.settled = Boolean(rec.settledAt);
+    row.settledAt = rec.settledAt ?? null;
+    row.updatedAt = rec.updatedAt ?? null;
   }
 
   const shellsByAddress = new Map();
@@ -824,11 +848,10 @@ export function syncSessions(doc, liveRows, now = Date.now()) {
     if (row.sid == null) row.sid = row.id;
   }
 
-  // Clicking a session only moves the focused mark, never its row: order by
-  // pinned, then the session's own time, then identity.
+  // Clicking a session only moves the focused mark, never its row; the view
+  // separates quiet sessions into its shelf. Keep the session's own time order.
   out.sort((a, b) =>
-    Number(b.pinned) - Number(a.pinned)
-    || (b.when ?? 0) - (a.when ?? 0)
+    (b.when ?? 0) - (a.when ?? 0)
     || String(a.id).localeCompare(String(b.id)));
 
   const keep = new Set([...claimed, base.open].filter(Boolean));
@@ -844,7 +867,7 @@ export function noteOpen(doc, focusedTerminal, rows) {
   const base = doc && typeof doc === "object" ? doc : emptyDoc();
   if (!focusedTerminal) return base;
   const row = (Array.isArray(rows) ? rows : []).find((r) =>
-    !r.dormant && r.address === focusedTerminal && r.agent);
+    !r.dormant && !r.settled && r.address === focusedTerminal && r.agent);
   if (row?.sid) return base.open === row.sid ? base : { ...base, open: row.sid };
   if (!base.open) return base;
   const slot = (Array.isArray(rows) ? rows : []).find((r) =>

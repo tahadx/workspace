@@ -159,16 +159,32 @@ disagree, stop and ask — do not pick one.
 
 ## Sessions page
 
+- The page is an **Inbox**: live, unsettled agent sessions stay up top as cards
+  with needs-you / working / done / idle marks. The header activity readout
+  counts only these active cards, never the quiet shelf.
+- **Settle** a finished (`done` or `idle`) card with the hover check or
+  right-click menu to move it to the folded **Settled** shelf, a pinned footer
+  at the bottom that never scrolls away with the active cards; **Unsettle**
+  brings it back. A settled card shows a 5-second Undo bar.
+  Settling is saved on the session record. New work (`working` or `blocked`)
+  clears it and brings the session back to the active cards; merely looking at
+  a done agent (done -> idle) keeps it settled. A settled session is no longer
+  the open session restored on start.
+- Saved dormant sessions live in the same quiet **Settled** shelf; resuming one
+  clears any settled mark and opens it as an active card. The folded shelf
+  header shows its count; expanded keeps the shelf pinned to the bottom with
+  the header on top and its rows opening below it, showing five rows then
+  **Show N more**.
 - The **New session** `+` opens the session menu: **Start an agent** in the
   current space/worktree from the agent picker, or **Resume saved session** for
   a dormant saved session in that place. It keeps the secondary New space /
   New worktree actions below. The menu stays compact (at most 420 px), and
   the saved-session and agent lists scroll without a visible scrollbar rather
   than stretching the popup.
-- Right-click a session card: **Focus terminal** (live) or **Resume session**
-  (saved), **Pin to top / Unpin** (pinned sessions sort first in both views;
-  live pins use `terminal.pin`, saved pins live in the session document), and
-  **Remove session / Remove saved session**.
+- Right-click a session card: **Settle** (finished live), **Unsettle** (settled
+  live), **Resume session** (saved), and **Remove session / Remove saved
+  session**. Live cards have no Focus terminal menu item because clicking the
+  card itself focuses it.
 - A saved session whose worktree/checkout folder no longer exists is dropped
   automatically from the list and the search sheet; the card's bottom line
   shows its worktree branch (including `main` / `master`), not the machine.

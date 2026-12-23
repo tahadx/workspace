@@ -85,13 +85,45 @@ check("saved sessions whose worktree is gone are dropped", (() => {
     && next.open === null;
 })());
 
-check("a saved session can be pinned and unpinned", (() => {
-  const a = store.syncSessions(store.emptyDoc(), [agentRow()], 2000);
-  const doc = JSON.parse(JSON.stringify(a.doc));
-  const pinned = store.setSessionPinned(doc, doc.sessions[0].id, true);
-  const unpinned = store.setSessionPinned(pinned, doc.sessions[0].id, false);
-  return pinned.sessions[0].pinned === true
-    && unpinned.sessions[0].pinned === false;
+check("a finished session can be settled and brought back", (() => {
+  const first = store.syncSessions(store.emptyDoc(), [agentRow({ status: "done" })], 2000);
+  const doc = JSON.parse(JSON.stringify(first.doc));
+  const sid = doc.sessions[0].id;
+  const settled = store.setSessionSettled(doc, sid, true, 3000);
+  const round = store.parseDoc(JSON.stringify(settled));
+  const still = store.syncSessions(settled, [agentRow({ status: "done" })], 3100);
+  const looked = store.syncSessions(settled, [agentRow({ status: "idle" })], 3200);
+  const unsettled = store.setSessionSettled(settled, sid, false, 3300);
+  return settled.sessions[0].settledAt === 3000
+    && round.sessions[0].settledAt === 3000
+    && still.rows[0].settled === true
+    && still.doc.sessions[0].settledAt === 3000
+    && looked.rows[0].settled === true
+    && unsettled.sessions[0].settledAt === undefined;
+})());
+
+check("new work brings a settled session back to active cards", (() => {
+  const first = store.syncSessions(store.emptyDoc(), [agentRow({ status: "done" })], 2000);
+  const sid = first.doc.sessions[0].id;
+  const settled = store.setSessionSettled(first.doc, sid, true, 3000);
+  const working = store.syncSessions(settled, [agentRow({ status: "working" })], 4000);
+  const blocked = store.syncSessions(settled, [agentRow({ status: "blocked" })], 4000);
+  return working.rows[0].settled === false
+    && working.doc.sessions[0].settledAt === undefined
+    && blocked.rows[0].settled === false
+    && blocked.doc.sessions[0].settledAt === undefined;
+})());
+
+check("settling the open session stops it being the restore target", (() => {
+  const first = store.syncSessions(store.emptyDoc(), [agentRow({ status: "done", focused: true })], 2000);
+  const opened = store.noteOpen(first.doc, "t2jm", first.rows);
+  const settled = store.setSessionSettled(opened, opened.sessions[0].id, true, 3000);
+  const focused = store.noteOpen(settled, "t2jm", [{ ...first.rows[0], settled: true }]);
+  const restored = store.syncSessions(settled, [agentRow({ status: "done", focused: true })], 4000);
+  return opened.open === opened.sessions[0].id
+    && settled.open === null
+    && focused.open === null
+    && restored.rows[0].settled === true;
 })());
 
 check("first focus saves the live agent as a session",
