@@ -2432,18 +2432,20 @@ export class Sidebar extends Workspace {
           ))
           // The name comes first and keeps its room up to 120 px; past that it
           // truncates like any other label instead of running under the counts.
+          // It never yields to the branch tag: the name is what the place is,
+          // the tag is only extra context.
           // Medium is foreground; normal-weight names are muted and lift on
           // hover or keyboard focus, matching the workspace's bold/regular contrast.
-          .child(div().flex_shrink(1).min_w(0).max_w(120).truncate().text_size(12)
+          .child(div().flex_shrink(0).min_w(0).max_w(120).truncate().text_size(12)
             .when(s.active, (el) => el.font_medium())
             .text_color(s.active || hovered ? t.foreground : t.muted).child(label))
           // The branch tag sits right against the name, so the row reads as one
-          // line: "cliamp [test]". It shrinks like a label, never pushing the
-          // name out.
+          // line: "cliamp [test]". It is the part that gives way: it shrinks and
+          // truncates inside the pill before the name loses a character.
           .when(!removal && Boolean(g), (el) => {
             const tag = this.gitTag(g, label);
             return el.when(Boolean(tag), (row) => row.child(
-              placeBadge(t, tag.text, tag.kind).flex_shrink(0.3)
+              placeBadge(t, tag.text, tag.kind).flex_shrink(1).min_w(0)
             ));
           })
           // The counts sit right after the branch, at their own width: a tail that
@@ -2606,11 +2608,11 @@ export class Sidebar extends Workspace {
             : div().w(18).h(18).flex_none().rounded(radius()).bg(wash(color, "24"))
               .border(1).border_color(wash(color, "38")).flex().items_center().justify_center()
               .child(div().size(8).flex_none().rounded(radius()).bg(color)))
-          .child(div().flex_shrink(1).min_w(30).max_w(150).truncate().text_size(12).child(name))
+          .child(div().flex_shrink(0).min_w(0).max_w(120).truncate().text_size(12).child(name))
           .when(Boolean(g), (el) => {
             const tag = this.gitTag(g, name);
             return el.when(Boolean(tag), (row) => row.child(
-              placeBadge(t, tag.text, tag.kind).flex_shrink(0.3)
+              placeBadge(t, tag.text, tag.kind).flex_shrink(1).min_w(0)
             ));
           })
           .when(Boolean(p.machine), (el) => el.child(div().max_w(60).truncate().text_size(10).text_color(t.dim).child(p.machine)))
