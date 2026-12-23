@@ -826,17 +826,22 @@ export default class Sessions extends View {
     this.setOpen(rec.id);
     this.persist();
     const allSpaces = typeof spaces === "function" ? spaces() : [];
-    const space = allSpaces.find((s) => s.id === rec.spaceId);
-    const folder = rec.cwd || rec.spaceFolder || space?.folder || "";
+    const folder = rec.cwd || rec.spaceFolder || "";
+    const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const sameFolder = (a, b) => Boolean(a && b && norm(a) === norm(b));
+    const space = allSpaces.find((s) => s.id === rec.spaceId)
+      ?? allSpaces.find((s) => (s.machine ?? null) === (rec.machine ?? null)
+        && folder && sameFolder(s.folder, folder));
+    const targetFolder = folder || space?.folder || "";
     if (space) {
       const args = { space: space.id, argv, focus: true };
-      if (folder) args.folder = folder;
+      if (targetFolder) args.folder = targetFolder;
       if (rec.title) args.name = rec.title;
       run("tab.new", args);
       return;
     }
     const args = { argv, focus: true };
-    if (folder) args.folder = folder;
+    if (targetFolder) args.folder = targetFolder;
     if (rec.spaceName) args.name = rec.spaceName;
     if (rec.title) args.tab = rec.title;
     if (rec.machine) args.machine = rec.machine;

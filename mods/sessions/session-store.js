@@ -663,7 +663,8 @@ function dedupeSessions(sessions, openId) {
   const sig = (rec) => {
     const title = String(rec.title ?? "").trim().toLowerCase();
     if (!title || genericTitle(rec.title, rec.program, rec.app)) return null;
-    return [title, rec.spaceId ?? "", rec.programKey ?? "", rec.cwd ?? ""].join("\u0000");
+    const folder = String(rec.cwd || rec.spaceFolder || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    return [title, folder || (rec.spaceId ?? ""), rec.programKey ?? ""].join("\u0000");
   };
   const kept = [];
   for (const rec of out) {

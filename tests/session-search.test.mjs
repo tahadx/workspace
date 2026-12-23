@@ -202,6 +202,11 @@ check("missing-worktree sessions are swept", (() => {
     && /dropSessions\(this\.doc, missing\)/.test(mainSrc)
     && /test -d "\$1"/.test(mainSrc);
 })());
+check("resuming a saved session reuses a live space in the same folder", (() => {
+  return /const sameFolder = \(a, b\)/.test(mainSrc)
+    && /s\.folder, folder\)/.test(mainSrc)
+    && /run\("tab\.new", args\)/.test(mainSrc);
+})());
 check("opening a saved session never borrows a same-title live row", (() => {
   return /liveSessionFor\(rec/.test(mainSrc)
     && /r\.sid && r\.sid === rec\.id/.test(mainSrc)

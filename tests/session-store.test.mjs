@@ -543,8 +543,8 @@ check("two duplicate title-only sessions make one row",
     const doc = JSON.parse(JSON.stringify(first.doc));
     const base = { ...doc.sessions[0], session: null };
     doc.sessions = [
-      { ...base, id: "a:t1", address: "t1", updatedAt: 1000 },
-      { ...base, id: "a:t2", address: "t2", updatedAt: 2500 },
+      { ...base, id: "a:t1", address: "t1", spaceId: "sp-old", updatedAt: 1000 },
+      { ...base, id: "a:t2", address: "t2", spaceId: "sp-new", updatedAt: 2500 },
     ];
     const next = store.syncSessions(doc, [], 3000);
     return next.doc.sessions.length === 1
