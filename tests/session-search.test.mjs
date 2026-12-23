@@ -146,7 +146,7 @@ check("session cards take live status from agents() so done is shown too", (() =
     && /statusOf\.get\(addr\)/.test(mainSrc)
     && /status === "done"[^\n]*bg\(t\.done\)/.test(mainSrc);
 })());
-check("session mode has Inbox actions and a quiet Settled shelf", (() => {
+check("session mode has Inbox actions and pinned Working/Settled shelves", (() => {
   const menuSrc = readFileSync(join(root, "mods/workspace-new-menu/main.js"), "utf8");
   return /props\(\)\?\.session/.test(menuSrc)
     && /Resume saved session/.test(menuSrc)
@@ -160,9 +160,12 @@ check("session mode has Inbox actions and a quiet Settled shelf", (() => {
     && /Remove saved session/.test(mainSrc)
     && /setSessionSettled/.test(mainSrc)
     && /sessions-shelf/.test(mainSrc)
+    && /sessions-working/.test(mainSrc)
     && /sessions-footer/.test(mainSrc)
     && /sessions-undo/.test(mainSrc)
+    && /Working/.test(mainSrc)
     && /Settled/.test(mainSrc)
+    && /workOpen/.test(mainSrc)
     && !/Pin to top/.test(mainSrc)
     && !/setSessionPinned/.test(mainSrc);
 })());

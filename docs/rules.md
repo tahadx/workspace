@@ -159,9 +159,11 @@ disagree, stop and ask — do not pick one.
 
 ## Sessions page
 
-- The page is an **Inbox**: live, unsettled agent sessions stay up top as cards
-  with needs-you / working / done / idle marks. The header activity readout
-  counts only these active cards, never the quiet shelf.
+- The page is an **Inbox**: live, unsettled agent sessions that need
+  attention or are finished stay up top as active cards. **Working** live
+  sessions move into a folded **Working** shelf pinned above Settled; expand
+  it to see the working cards. The header activity readout still counts active
+  and working sessions, never the quiet Settled shelf.
 - **Settle** a finished (`done` or `idle`) card with the hover check or
   right-click menu to move it to the folded **Settled** shelf, a pinned footer
   at the bottom that never scrolls away with the active cards; **Unsettle**
@@ -171,10 +173,10 @@ disagree, stop and ask — do not pick one.
   a done agent (done -> idle) keeps it settled. A settled session is no longer
   the open session restored on start.
 - Saved dormant sessions live in the same quiet **Settled** shelf; resuming one
-  clears any settled mark and opens it as an active card. The folded shelf
-  header shows its count; expanded keeps the shelf pinned to the bottom with
-  the header on top and its rows opening below it, showing five rows then
-  **Show N more**.
+  clears any settled mark and opens it as an active card. Both Working and
+  Settled are pinned footers anchored to the bottom, Working above Settled;
+  their folded headers show counts, and expanded headers stay on top with rows
+  opening below them, showing five rows then **Show N more**.
 - The **New session** `+` opens the session menu: **Start an agent** in the
   current space/worktree from the agent picker, or **Resume saved session** for
   a dormant saved session in that place. It keeps the secondary New space /

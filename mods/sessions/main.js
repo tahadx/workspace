@@ -61,6 +61,7 @@ const SHELF_H = 32;
 const MORE_H = 30;
 const SHELF_PAGE = 5;
 const SHELF_STORE_KEY = "sessions.shelf.open";
+const WORK_STORE_KEY = "sessions.working.open";
 
 // The same activity readout the Spaces header carries: blocked first, then
 // working, done, and finally all clear. The Inbox counts its active cards, not
@@ -424,6 +425,8 @@ export default class Sessions extends View {
     this.sweepingMissing = false;
     this.shelfOpen = false;
     this.shelfLimit = SHELF_PAGE;
+    this.workOpen = false;
+    this.workLimit = SHELF_PAGE;
     this.hoverSid = null;
     this.undo = null;
     this.selectable = [];
@@ -444,7 +447,10 @@ export default class Sessions extends View {
     }
     this.docJson = JSON.stringify(this.doc);
     if (!checking()) {
-      try { this.shelfOpen = localStorage.getItem(SHELF_STORE_KEY) === "1"; } catch {}
+      try {
+        this.shelfOpen = localStorage.getItem(SHELF_STORE_KEY) === "1";
+        this.workOpen = localStorage.getItem(WORK_STORE_KEY) === "1";
+      } catch {}
     }
     this.focusAt = shared("sessions.focus");
     if (checking()) return;
@@ -671,6 +677,13 @@ export default class Sessions extends View {
     this.shelfOpen = !this.shelfOpen;
     if (!this.shelfOpen) this.shelfLimit = SHELF_PAGE;
     try { localStorage.setItem(SHELF_STORE_KEY, this.shelfOpen ? "1" : "0"); } catch {}
+    cx?.notify?.();
+  }
+
+  toggleWork(cx) {
+    this.workOpen = !this.workOpen;
+    if (!this.workOpen) this.workLimit = SHELF_PAGE;
+    try { localStorage.setItem(WORK_STORE_KEY, this.workOpen ? "1" : "0"); } catch {}
     cx?.notify?.();
   }
 
@@ -1103,29 +1116,36 @@ export default class Sessions extends View {
   }
 
   shelfRow(t, item) {
+    const working = item.kind === "working";
     return h_flex()
-      .id("sessions-shelf")
+      .id(working ? "sessions-working" : "sessions-shelf")
       .absolute().left(0).right(0).top(item.top).h(item.height)
       .px(11).gap(6).items_center().cursor_pointer()
       .border_t(1).border_color(wash(t.foreground, "0b"))
       .hover((x) => x.bg(wash(t.foreground, "07")))
-      .on_click((_e, cx) => { cx.stop_propagation(); this.toggleShelf(cx); })
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        if (working) this.toggleWork(cx);
+        else this.toggleShelf(cx);
+      })
       .child(svg(item.open ? "mods/icons/chevron-down.svg" : "mods/icons/chevron-right.svg")
         .size(11).flex_none().text_color(t.dim))
-      .child(div().flex_none().text_size(11).font_medium().text_color(t.muted).child("Settled"))
+      .child(div().flex_none().text_size(11).font_medium().text_color(t.muted).child(working ? "Working" : "Settled"))
       .child(div().flex_none().text_size(10).text_color(t.dim).child(String(item.count)));
   }
 
   moreRow(t, item) {
+    const working = item.kind === "working";
     return h_flex()
-      .id("sessions-shelf-more")
+      .id(working ? "sessions-working-more" : "sessions-shelf-more")
       .absolute().left(0).right(0).top(item.top).h(item.height)
       .px(11).pl(30).items_center().cursor_pointer()
       .text_size(11).text_color(t.dim)
       .hover((x) => x.text_color(t.foreground).bg(wash(t.foreground, "07")))
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        this.shelfLimit = (this.shelfLimit || SHELF_PAGE) + SHELF_PAGE;
+        if (working) this.workLimit = (this.workLimit || SHELF_PAGE) + SHELF_PAGE;
+        else this.shelfLimit = (this.shelfLimit || SHELF_PAGE) + SHELF_PAGE;
         cx.notify();
       })
       .child(`Show ${item.more} more`);
@@ -1496,24 +1516,33 @@ export default class Sessions extends View {
       if (row) this.focusSession(row);
     }
 
-    // Active cards scroll in the main area; the Settled shelf is a pinned
-    // footer that never scrolls away, even when the active list is long.
-    const activeRows = rows.filter((r) => !r.dormant && !r.settled);
+    // Active cards scroll in the main area; Working and Settled are pinned
+    // footers below, with Working folded above Settled.
+    const liveRows = rows.filter((r) => !r.dormant && !r.settled);
+    const workingRows = liveRows.filter((r) => r.status === "working");
+    const activeRows = liveRows.filter((r) => r.status !== "working");
     const quietRows = rows
       .filter((r) => r.dormant || r.settled)
       .sort((a, b) =>
         Number(b.settledAt ?? b.updatedAt ?? b.when ?? 0) - Number(a.settledAt ?? a.updatedAt ?? a.when ?? 0)
         || String(a.id).localeCompare(String(b.id)));
     const viewH = this.viewH || 600 - HEADER_H;
+    const workOpen = Boolean(this.workOpen);
+    const workLimit = Math.max(1, this.workLimit || SHELF_PAGE);
+    const shownWork = workOpen ? workingRows.slice(0, workLimit) : [];
+    const workHasMore = workOpen && workingRows.length > shownWork.length;
+    const workListH = shownWork.length * ROW_H + (workHasMore ? MORE_H : 0);
+    const workSectionH = workingRows.length ? SHELF_H + workListH : 0;
     const quietOpen = Boolean(this.shelfOpen);
     const limit = Math.max(1, this.shelfLimit || SHELF_PAGE);
     const shownQuiet = quietOpen ? quietRows.slice(0, limit) : [];
     const quietHasMore = quietOpen && quietRows.length > shownQuiet.length;
-    const footerListH = shownQuiet.length * ROW_H + (quietHasMore ? MORE_H : 0);
-    const footerH = quietRows.length ? SHELF_H + footerListH : 0;
+    const quietListH = shownQuiet.length * ROW_H + (quietHasMore ? MORE_H : 0);
+    const quietSectionH = quietRows.length ? SHELF_H + quietListH : 0;
+    const footerH = workSectionH + quietSectionH;
     const activeViewH = Math.max(0, viewH - footerH);
 
-    const selectable = [...activeRows, ...shownQuiet];
+    const selectable = [...activeRows, ...shownWork, ...shownQuiet];
     this.activeCount = activeRows.length;
     this.activeFooterH = footerH;
     this.selectable = selectable;
@@ -1544,7 +1573,8 @@ export default class Sessions extends View {
       if (!activeRows.length) {
         body.push(v_flex().absolute().left(0).right(0).top(HEADER_H + 26).px(18).gap(4).items_center()
           .child(div().text_size(12).font_medium().text_color(t.muted).child("No active sessions"))
-          .child(div().text_size(11).text_color(t.dim).text_center().child("Start a new session, or bring one back from Settled.")));
+          .child(div().text_size(11).text_color(t.dim).text_center()
+            .child(workingRows.length ? "Working sessions are in the shelf below." : "Start a new session, or bring one back from Settled.")));
       }
       const windowH = Math.max(0, viewH - footerH);
       const top = this.scrollTop - OVERSCAN;
@@ -1558,25 +1588,53 @@ export default class Sessions extends View {
       }
     }
 
-    if (quietRows.length) {
+    if (workingRows.length || quietRows.length) {
       const rootH = HEADER_H + viewH;
       const footerTop = rootH - footerH;
       body.push(div().id("sessions-footer").absolute().left(0).right(0).top(footerTop).bottom(0)
         .bg(t.chrome).border_t(1).border_color(wash(t.foreground, "0b")));
-      body.push(this.shelfRow(t, { top: footerTop, height: SHELF_H, count: quietRows.length, open: quietOpen }));
-      if (quietOpen) {
-        const listTop = footerTop + SHELF_H;
-        for (let i = 0; i < shownQuiet.length; i++) {
-          const row = shownQuiet[i];
-          body.push(this.sessionRow(t, row, activeRows.length + i, entries.get(row) ?? null,
-            listTop + i * ROW_H, true));
+      let cursor = footerTop;
+      if (workingRows.length) {
+        body.push(this.shelfRow(t, {
+          kind: "working", top: cursor, height: SHELF_H,
+          count: workingRows.length, open: workOpen,
+        }));
+        cursor += SHELF_H;
+        if (workOpen) {
+          for (let i = 0; i < shownWork.length; i++) {
+            const row = shownWork[i];
+            body.push(this.sessionRow(t, row, activeRows.length + i, entries.get(row) ?? null,
+              cursor + i * ROW_H, false));
+          }
+          cursor += shownWork.length * ROW_H;
+          if (workHasMore) {
+            body.push(this.moreRow(t, {
+              kind: "working", top: cursor, height: MORE_H,
+              more: workingRows.length - shownWork.length,
+            }));
+            cursor += MORE_H;
+          }
         }
-        if (quietHasMore) {
-          body.push(this.moreRow(t, {
-            top: listTop + shownQuiet.length * ROW_H,
-            height: MORE_H,
-            more: quietRows.length - shownQuiet.length,
-          }));
+      }
+      if (quietRows.length) {
+        body.push(this.shelfRow(t, {
+          kind: "settled", top: cursor, height: SHELF_H,
+          count: quietRows.length, open: quietOpen,
+        }));
+        cursor += SHELF_H;
+        if (quietOpen) {
+          for (let i = 0; i < shownQuiet.length; i++) {
+            const row = shownQuiet[i];
+            body.push(this.sessionRow(t, row, activeRows.length + shownWork.length + i, entries.get(row) ?? null,
+              cursor + i * ROW_H, true));
+          }
+          cursor += shownQuiet.length * ROW_H;
+          if (quietHasMore) {
+            body.push(this.moreRow(t, {
+              kind: "settled", top: cursor, height: MORE_H,
+              more: quietRows.length - shownQuiet.length,
+            }));
+          }
         }
       }
     }
@@ -1613,7 +1671,7 @@ export default class Sessions extends View {
         this.scrollTop = next;
         cx.notify();
       })
-      .child(this.headerView(t, rows, activeRows))
+      .child(this.headerView(t, rows, liveRows))
       .children(body)
       .when(Boolean(this.undo), (el) => el.child(this.undoView(t, cx)));
   }
