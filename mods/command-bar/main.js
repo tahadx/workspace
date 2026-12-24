@@ -122,7 +122,12 @@ function placeName(space) {
   if (!space?.id) return space?.name ?? null;
   const pins = shared("spaces.pinned");
   const pin = Array.isArray(pins) ? pins.find((p) => p?.id === space.id) : null;
-  if (!pin) return space.name ?? null;
+  if (!pin) {
+    const tabs = new Set((space?.tabs ?? []).map((c) => c.id));
+    const cwd = typeof panes === "function" ? (panes().find((p) => tabs.has(p.tab) && p.cwd)?.cwd || "") : "";
+    const live = String(cwd || space.folder || "").replace(/\/+$/, "").split("/").pop() ?? "";
+    return live || space.name || null;
+  }
   if (space.named) return space.name ?? null;
   const folder = String(pin.folder ?? "").replace(/\/+$/, "").split("/").pop() ?? "";
   const label = pin.named && pin.name ? pin.name : folder;

@@ -46,10 +46,12 @@ function constant(name) {
 // pin list, and `worktreeName` is what a view overrides for a checkout.
 const base = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() ?? "";
 const pinLabel = new Function("base", `${constant("pinLabel").replace(/^export /, "")}; return pinLabel;`)(base);
-const nameRule = new Function("pinLabel", `return {${method(engine, "spaceName")}}.spaceName;`)(pinLabel);
+const place = (s) => s?.cwd ?? s?.folder ?? null;
+const nameRule = new Function("pinLabel", "place", "base", `return {${method(engine, "spaceName")}}.spaceName;`)(pinLabel, place, base);
 
-function nameOf(space, pins, { worktreeName = () => null } = {}) {
+function nameOf(space, pins, { worktreeName = () => null, paneSnap = undefined } = {}) {
   const ctx = {
+    paneSnap,
     worktreeName,
     spacePin: (s) => (pins ?? []).find((p) => p?.id === s?.id) ?? null,
   };
@@ -62,7 +64,7 @@ const laravelPin = {
 };
 // Herdr names an unnamed space after its first terminal's live folder: pinned in
 // `laravel`, the shell is now in `laravel/go-framework`, so that is `s.name`.
-const moved = { id: "sp1", name: "go-framework", folder: "/home/taha/Projects/oss/laravel", machine: null, named: false };
+const moved = { id: "sp1", name: "go-framework", folder: "/home/taha/Projects/oss/laravel", machine: null, named: false, cwd: "/home/taha/Projects/oss/laravel/go-framework" };
 
 // ---- pinned: the place keeps its name, wherever the shell went ---------------
 check("names: a pinned place keeps the name it was pinned with", nameOf(moved, [laravelPin]) === "laravel",
@@ -75,8 +77,8 @@ check("names: an unnamed pin reads the folder it names, not the live space",
 // ---- unpinned: the space follows the person ---------------------------------
 check("names: an unpinned space follows its terminal's folder", nameOf(moved, []) === "go-framework",
   nameOf(moved, []));
-check("names: an unpinned space named by the person keeps that name",
-  nameOf({ ...moved, name: "Launch", named: true }, []) === "Launch");
+check("names: an unpinned space follows the shell even when its old name is stale",
+  nameOf({ ...moved, name: "Launch", named: true }, []) === "go-framework");
 
 // ---- a rename is newer than the pin -----------------------------------------
 check("names: renaming a pinned space wins over the pin",
@@ -118,7 +120,8 @@ function barName(space, pins) {
 check("names: the command bar names the pinned place, not its live folder",
   barName(moved, [laravelPin]) === "laravel", String(barName(moved, [laravelPin])));
 check("names: the command bar lets an unpinned space follow its shell",
-  barName(moved, []) === "go-framework", String(barName(moved, [])));
+  barName({ ...moved, folder: moved.cwd }, []) === "go-framework",
+  String(barName({ ...moved, folder: moved.cwd }, [])));
 check("names: the command bar keeps a rename made after pinning",
   barName({ ...moved, name: "Launch", named: true }, [laravelPin]) === "Launch");
 

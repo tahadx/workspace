@@ -1970,7 +1970,9 @@ export class Workspace extends View {
     if (checkout) return checkout;
     const pin = this.spacePin(s);
     if (pin) return s?.named ? (s.name ?? "") : pinLabel(pin);
-    return s?.name ?? "";
+    const at = this.paneSnap ? place(s, this.paneSnap) : place(s);
+    const live = base(at ?? s?.folder ?? "");
+    return live || s?.name || "";
   }
 
   // The top of a space's family: a worktree's repo, else the space itself. The
