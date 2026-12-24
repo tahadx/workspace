@@ -393,7 +393,12 @@ export class Sidebar extends Workspace {
       const ask = takeGitAsk();
       this.refreshGit(this.scanCx, ask.force, ask.live);
     });
-    this.refreshGit(cx, true);
+    // The hydrated shared picture is already enough for the first paint.
+    // A forced scan on startup probes every repo and rewrites records, which
+    // makes worktrees jump/detach before settling. Let the steady 4s pass and
+    // the git-dir watchers pick up changes instead.
+    const hasPicture = Object.keys(this.trees ?? {}).length > 0 || Object.keys(this.git ?? {}).length > 0;
+    if (!hasPicture) this.refreshGit(cx, true);
     cx.timer.every(4000, (cx) => this.refreshGit(cx));
     // A removed checkout is hidden by the picture at once; this takes the empty
     // space away too, after the same few seconds a deleted folder gets.
@@ -706,8 +711,12 @@ export class Sidebar extends Workspace {
     // worktree is known (and stays known while its space is still open).
     const stickyRepos = new Set();
     for (const rec of Object.values(this.spacePins ?? {})) {
-      if (!rec?.isWorktree || !rec.groupKey) continue;
+      if (!rec?.groupKey) continue;
+      // Keep the tree for any repo a space still belongs to. Main records also
+      // matter: dropping their tree on a transient probe failure makes worktrees
+      // detach to the bottom on startup.
       stickyRepos.add(rec.groupKey);
+      if (!rec.isWorktree) continue;
       const at = rec.groupKey.indexOf(SEP);
       const on = rec.groupKey.slice(0, at) || null;
       const main = rec.groupKey.slice(at + 1);
@@ -838,13 +847,17 @@ export class Sidebar extends Workspace {
     const before = JSON.stringify(this.git[key] ?? null);
     this.gitBusy.add(key);
     let changed = false;
+    let ok = false;
     try {
       // One call for the checkout, its git dir and its branch; ahead/behind
       // from rev-list, which reads refs only (git status would walk the files).
       const top = await exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--abbrev-ref", "HEAD"], { cwd: folder, on: machine });
       const lines = (top.stdout ?? "").trim().split("\n").filter(Boolean);
       if (top.code !== 0 || lines.length < 3) {
-        this.git[key] = null;
+        // A failed read is not proof the repo is gone: on startup or under a
+        // transient git failure it would wipe the hydrated picture and detach
+        // worktrees until the next scan. Keep the last good record and retry.
+        if (this.git[key] == null) this.git[key] = null;
       } else {
         const root = tidyPath(lines[0]);
         const common = tidyPath(lines[1]);
@@ -865,13 +878,16 @@ export class Sidebar extends Workspace {
           gitDir: common,
           linked: main !== root,
         };
+        ok = true;
         if (await this.refreshTrees(cx, `${machine ?? ""}${SEP}${main}`, machine, force, common)) changed = true;
       }
     } catch {
       this.git[key] = this.git[key] ?? null;
     } finally {
       this.gitBusy.delete(key);
-      this.gitAt[key] = Date.now();
+      // Only mark fresh on a successful read. A failed read keeps the old
+      // picture but must not block the next retry for 30 seconds.
+      if (ok || this.git[key] === null) this.gitAt[key] = Date.now();
     }
     if (before !== JSON.stringify(this.git[key] ?? null)) changed = true;
     return changed;
