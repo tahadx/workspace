@@ -385,16 +385,44 @@ export function dedupeSessions(list, all = frameCache("terminals", terminals)) {
   return dropped.size ? list.filter((a) => !dropped.has(a.address)) : list;
 }
 
+// Addresses of live terminals that are running an agent, not a plain shell.
+// The Sessions snapshot is published by a page that is a hidden stack child in
+// Spaces mode, so its `dormant` flag can still describe the agent that was in a
+// slot when the page last rendered. Live terminal state is the proof that a
+// session is actually still open.
+export function liveAgentTerminals() {
+  if (typeof terminals !== "function") return null;
+  const out = new Set();
+  const list = terminals();
+  for (const t of list) {
+    const addr = t?.address;
+    if (!addr || (t.state && t.state !== "live")) continue;
+    const status = t.status ?? t.report?.state ?? null;
+    if (status || t.program?.agent) out.add(addr);
+  }
+  return out;
+}
+
 // The Settled shelf stays on the Sessions page. A dormant save and a session
 // with the settled mark are not find-sheet rows. A live agent already has a
-// native row, so it is not added again. Leaving the shelf (unsettle, new work,
-// or resume) clears this and the agent row comes back.
-export function findSheetSessions(rows, liveAddresses) {
+// native row, so it is not added again. A session whose slot is now a plain
+// shell is closed even if a stale snapshot still calls it live: it belongs on
+// the Sessions page, never as a row that cannot be opened here. Leaving the
+// shelf (unsettle, new work, or resume) clears this and the agent row comes
+// back.
+export function findSheetSessions(rows, liveAddresses, agentTerminals = null) {
   const live = liveAddresses instanceof Set ? liveAddresses : new Set(liveAddresses ?? []);
+  const running = agentTerminals instanceof Set ? agentTerminals
+    : agentTerminals ? new Set(agentTerminals)
+    : null;
   return (Array.isArray(rows) ? rows : []).filter((r) => {
     if (!r || typeof r !== "object") return false;
     if (r.settled || r.dormant) return false;
     if (r.address && live.has(r.address)) return false;
+    // When live terminal evidence is available, only keep sessions that are
+    // actually running as agents. A stale non-dormant snapshot row for a shell
+    // slot is closed and must not be shown as openable.
+    if (running && r.address && !running.has(r.address)) return false;
     return true;
   });
 }
@@ -403,11 +431,16 @@ export function findSheetSessions(rows, liveAddresses) {
 // sheet, and the presence rail drop these addresses. Unsettle and new work
 // clear the mark, so the same address is drawn again. A dormant save has no
 // live agent row.
-export function settledAgentAddresses(rows) {
+export function settledAgentAddresses(rows, agentTerminals = null) {
   const out = new Set();
   if (!Array.isArray(rows)) return out;
+  const running = agentTerminals instanceof Set ? agentTerminals
+    : agentTerminals ? new Set(agentTerminals)
+    : null;
   for (const r of rows) {
-    if (r?.settled && !r.dormant && r.address) out.add(r.address);
+    if (!r?.settled || r.dormant || !r.address) continue;
+    if (running && !running.has(r.address)) continue;
+    out.add(r.address);
   }
   return out;
 }
@@ -706,6 +739,19 @@ export function hydrateWorkspace() {
   const usable = (key) => typeof key === "string" && key.includes(SEP);
   const gone = goneCheckouts();
   const live = new Set(spaces().map((s) => s.id));
+  // The agent folders are part of the shared picture too. Without this the
+  // first frame only knows the terminals' own labels; the async session query
+  // then publishes the map and moves agent rows under their worktrees after
+  // the user already sees the list.
+  const dirs = asObject(shared("workspace.agentDirs"));
+  if (dirs) {
+    const liveTerms = new Set((typeof terminals === "function" ? terminals() : []).map((t) => t?.address).filter(Boolean));
+    for (const [address, dir] of Object.entries(dirs)) {
+      if (typeof dir !== "string" || !dir) continue;
+      if (liveTerms.size && !liveTerms.has(address)) continue;
+      agentDirs.set(address, tidyPath(dir));
+    }
+  }
   for (const [key, value] of Object.entries(asObject(state.git) ?? {})) {
     if (!usable(key) || key in workspace.git) continue;
     if (value?.linked && gone.has(tidyPath(value.root))) continue;

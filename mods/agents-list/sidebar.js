@@ -11,7 +11,7 @@ import {
   onGitRefresh, takeGitAsk, touchWorkspace, listedCheckouts, pictureKey,
   beginPaint, endPaint, frameCache, spaceRecord, pinSpace, persistWorkspace, spaceRead, inside,
   checkoutRecordOf, groupKeyOf, worktreeSiblings, movePathWithin, machineIndexOf,
-  orderedPaths, orderedPlaces, ribbonPins, agentFolders, dedupeSessions, settledAgentAddresses, SEP, programTile,
+  orderedPaths, orderedPlaces, ribbonPins, agentFolders, dedupeSessions, settledAgentAddresses, liveAgentTerminals, SEP, programTile,
   placeBadge, shortcutOf
 } from "./workspace-engine.js";
 import { native, radius } from "./native.js";
@@ -224,7 +224,7 @@ const countPill = (t, n, tone = null) => div().flex_none().min_w(18).h(16).px(5)
 const activityReadout = (t) => {
   // Settled sessions stay on the Sessions page, as in the list below and the
   // presence rail, so their state is not counted here either.
-  const hidden = settledAgentAddresses(shared("sessions.search"));
+  const hidden = settledAgentAddresses(shared("sessions.search"), liveAgentTerminals());
   const all = agents().filter((a) => !hidden.has(a?.address));
   const blocked = all.filter((a) => a.status === "blocked").length;
   const working = all.filter((a) => a.status === "working").length;
@@ -1367,7 +1367,7 @@ export class Sidebar extends Workspace {
       const row = rows[i];
       const ck = content[i];
       visible.push(div()
-        .id(`${key}-row-${i}`)
+        .id(`${key}-row-${row.key}`)
         .absolute()
         .left(0)
         .right(0)
@@ -1943,7 +1943,7 @@ export class Sidebar extends Workspace {
     list = dedupeSessions(list, all);
     // A settled session belongs on the Sessions page, not in this list. The
     // find sheet uses the same addresses. Clearing the mark puts the row back.
-    const hiddenSettled = settledAgentAddresses(shared("sessions.search"));
+    const hiddenSettled = settledAgentAddresses(shared("sessions.search"), liveAgentTerminals());
     if (hiddenSettled.size) list = list.filter((a) => !hiddenSettled.has(a.address));
     const treeMemo = new Map();
     const subsOf = (addr) => {

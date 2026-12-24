@@ -12,7 +12,7 @@ import {
   tidyPath, spaceColor, spaceDot, spaceInitials, worktreeTree, RANK, askGit, listedCheckouts, pictureKey,
   beginPaint, endPaint, frameCache, scoreTerms, termsOf, spaceRecord,
   groupKeyOf, orderedPaths, orderedPlaces, placeCount, placeGroup, groupPlaces, ribbonPins, movePathWithin, machineIndexOf, persistWorkspace,
-  touchWorkspace, agentFolders, dedupeSessions, findSheetSessions, settledAgentAddresses, SEP, programTile
+  touchWorkspace, agentFolders, dedupeSessions, findSheetSessions, settledAgentAddresses, liveAgentTerminals, SEP, programTile
 } from "./workspace-engine.js";
 import { native, radius } from "./native.js";
 
@@ -211,7 +211,7 @@ export class Palette extends Workspace {
   sessionSnapshot() {
     const live = new Set((typeof agents === "function" ? agents() : [])
       .map((a) => a?.address).filter(Boolean));
-    return findSheetSessions(this.publishedSessions(), live);
+    return findSheetSessions(this.publishedSessions(), live, liveAgentTerminals());
   }
 
   visibleAgents() {

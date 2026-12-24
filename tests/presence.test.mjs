@@ -91,7 +91,8 @@ check("the Spaces activity readout drops settled agents like the list and the ra
   const at = sidebar.indexOf("const activityReadout =");
   const readout = sidebar.slice(at, sidebar.indexOf("export class Sidebar", at));
   return at >= 0
-    && /settledAgentAddresses\(shared\("sessions\.search"\)\)/.test(readout)
+    && /settledAgentAddresses\(shared\("sessions\.search"\)/.test(readout)
+    && /liveAgentTerminals\(\)/.test(readout)
     && /agents\(\)\.filter\(\(a\) => !hidden\.has\(a\?\.address\)\)/.test(readout);
 })(), "the Spaces readout must count only the agents its list draws");
 check("the rail appears only while the sidebar is hidden",
