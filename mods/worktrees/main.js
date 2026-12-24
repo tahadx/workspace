@@ -414,9 +414,36 @@ export default class Worktree extends View {
     this.close();
   }
 
+  // Worktree spaces that belong to this space's repo (children of this checkout).
+  worktreeKids(space, all = spaces()) {
+    if (!space) return [];
+    const on = space.machine ?? null;
+    const state = shared("workspace.state") ?? {};
+    const pins = state.spaces ?? {};
+    const git = state.git ?? {};
+    const here = norm(place(space) ?? space.folder ?? "");
+    const selfGit = git[`${on ?? ""}\u001f${here}`] ?? git[`${on ?? ""}\u001f${norm(space.folder ?? "")}`] ?? null;
+    const selfRec = pins[space.id] ?? null;
+    const main = norm(selfRec?.main ?? (!selfGit?.linked ? (selfGit?.root ?? selfGit?.repo?.split("\u001f")[1] ?? null) : null) ?? here);
+    const group = selfRec?.groupKey ?? (selfGit?.repo ? selfGit.repo : null);
+    if (!main && !group) return [];
+    return all.filter((w) => {
+      if (!w?.id || w.id === space.id || (w.machine ?? null) !== on) return false;
+      const rec = pins[w.id] ?? null;
+      const wg = git[`${on ?? ""}\u001f${norm(place(w) ?? w.folder ?? "")}`] ?? git[`${on ?? ""}\u001f${norm(w.folder ?? "")}`] ?? null;
+      const isWt = Boolean(rec?.isWorktree) || Boolean(wg?.linked) || /(?:^|\/)worktrees?\/[^/]+\/[^/]+\/?$/.test(norm(w.folder ?? ""));
+      if (!isWt) return false;
+      if (group && rec?.groupKey) return rec.groupKey === group;
+      if (group && wg?.repo) return wg.repo === group;
+      const wMain = norm(rec?.main ?? (wg?.linked ? (wg.repo?.split("\u001f")[1] ?? "") : ""));
+      return Boolean(main) && wMain === main;
+    });
+  }
+
   // Confirmed: the space's terminals end; the folder and branches stay.
   // The space goes for real, and so does its pin: closing it and leaving a pin
   // row behind would only offer to rebuild what you just removed.
+  // Closing an unpinned space also closes its worktrees.
   removeSpace(cx) {
     const s = this.space();
     if (isPinned(s)) {
@@ -424,7 +451,16 @@ export default class Worktree extends View {
       cx?.notify();
       return;
     }
-    if (s?.id) { this.dropPins(s); closeSpace(s.id); }
+    if (s?.id) {
+      const kids = this.worktreeKids(s);
+      this.dropPins(s);
+      for (const kid of kids) {
+        if (isPinned(kid)) continue;
+        this.dropPins(kid);
+        closeSpace(kid.id);
+      }
+      closeSpace(s.id);
+    }
     this.close();
   }
 

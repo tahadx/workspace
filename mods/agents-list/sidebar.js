@@ -2886,26 +2886,7 @@ export class Sidebar extends Workspace {
           const id = manyMachines ? `${mid}-sec-${r}` : `sec-${r}`;
           emitSpace(s, 0, id, loose.filter((x) => (RANK[x.status ?? "idle"] ?? RANK.idle) === r));
         }
-        // A checkout with no space to hang under — opened as a space, or only
-        // listed. The sheet lists these too; leaving them out here is how the two
-        // views disagreed. An opened one keeps its space (and its agents) and is
-        // still drawn as a checkout, never as a place of its own.
-        const orphans = trees.filter((c) => (c.on ?? null) === m
-          && !forest.checkoutParents.has(`${c.on ?? ""}\u0000${c.path}`)
-          && !forest.opened.has(`${c.on ?? ""}\u0000${norm(c.path).replace(/\/+$/, "")}`)
-          && !drawnPinCheckouts.has(`${c.on ?? ""}${SEP}${tidyPath(c.path)}`));
-        const homeless = mine.filter((s) => this.isWorktree(s) && !forest.parents.has(s.id)
-          && !drawnPinWorktrees.has(s.id));
-        if (orphans.length || homeless.length) {
-          const id = manyMachines ? `${mid}-worktrees` : "sec-worktrees";
-          add(null, () => sectionHeader(id, "Worktrees", null, homeless.length + orphans.length), 32, id);
-          if (!this.folded.has(id)) {
-            for (const s of homeless) emitSpace(s, 0, id);
-            for (const c of orphans) {
-              for (const [entry, build, h] of withCheckoutKids({ machine: m }, c)) add(entry, build, h);
-            }
-          }
-        }
+
       }
       this.publishOrder(order);
       rows = out;

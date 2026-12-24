@@ -469,11 +469,7 @@ function confirmCloseTab() {
 function confirmCloseSpace() {
   const space = spaces().find((s) => s.active) ?? null;
   if (!space) return;
-  openConfirm({
-    title: "Close space?",
-    detail: `“${space.name}” and its terminals will end.`,
-    command: { name: "space.close", args: { id: space.id, confirmed: true } },
-  });
+  openOverlay({ mod: "worktrees", kind: "dialog", width: 440, height: 150, props: { space: space.id, action: "space" } });
 }
 
 async function patchFrames() {

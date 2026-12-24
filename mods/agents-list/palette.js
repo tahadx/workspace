@@ -800,16 +800,7 @@ export class Palette extends Workspace {
         && !parentOf(s) && !this.isWorktree(s));
       roots.forEach((s) => emit(s));
     }
-    // A checkout with no space to hang under — opened as a space, or only
-    // listed. It is a checkout here too: never a place of its own. An opened one
-    // is drawn as its space (Enter goes to it) with its agents under it.
-    const homeless = all.filter((s) => this.isWorktree(s) && !parentOf(s) && !emitted.has(s.id));
-    const orphans = this.liveTrees().filter((w) => !w.c.main && !emitted.has(keyOf(w)));
-    if (homeless.length || orphans.length) {
-      head(`Worktrees ${homeless.length + orphans.length}`);
-      for (const s of homeless) emit(s, 0, new Set());
-      orphans.forEach((w) => pushWorktree(w, 0, emitted));
-    }
+
     if (sessionsMode) {
       const loose = placedSessions.sessions.filter((th) => !seenSessions.has(this.sessionKey(th)));
       if (loose.length) {
