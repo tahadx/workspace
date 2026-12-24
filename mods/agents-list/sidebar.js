@@ -735,7 +735,7 @@ export class Sidebar extends Workspace {
         if (await this.probeGit(cx, jobs[i], force)) changed = true;
       }
     };
-    const width = Math.min(4, jobs.length);
+    const width = Math.min(2, jobs.length);
     if (width) await Promise.all(Array.from({ length: width }, () => worker()));
     // An abandoned pass returns to a newer one's picture: it may not prune what
     // the new pass has already read, nor write its records or its state.
