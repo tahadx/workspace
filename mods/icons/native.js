@@ -26,12 +26,18 @@ export function radius() {
   return typeof r === "number" && Number.isFinite(r) && r >= 0 ? Math.round(r) : 0;
 }
 
+let _nativeKey = "";
+let _nativeVal = null;
+
 export function native(t = theme()) {
   if (!six(t?.background) || !six(t?.foreground)) return t;
   const bg = t.background;
   const fg = t.foreground;
   const acc = six(t.accent) ? t.accent : fg;
-  return {
+  const key = bg + "\0" + fg + "\0" + acc + "\0" + (t.ansi8 ?? "");
+  if (key === _nativeKey && _nativeVal) return _nativeVal;
+  _nativeKey = key;
+  _nativeVal = {
     ...t,
     chrome: bg,
     surface: bg,
@@ -51,4 +57,5 @@ export function native(t = theme()) {
     dim: mix(bg, fg, 0.44),
     focus: mix(bg, acc, 0.45),
   };
+  return _nativeVal;
 }

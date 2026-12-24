@@ -26,6 +26,9 @@ export function radius() {
   return typeof r === "number" && Number.isFinite(r) && r >= 0 ? Math.round(r) : 0;
 }
 
+let _nativeKey = "";
+let _nativeVal = null;
+
 export function native(t = theme()) {
   if (!six(t?.background) || !six(t?.foreground)) return t;
   const bg = t.background;
@@ -33,7 +36,10 @@ export function native(t = theme()) {
   // the foreground token can lag behind a theme switch, so prefer ansi7.
   const fg = six(t.ansi7) ? t.ansi7 : t.foreground;
   const acc = six(t.accent) ? t.accent : fg;
-  return {
+  const key = bg + "\0" + fg + "\0" + acc;
+  if (key === _nativeKey && _nativeVal) return _nativeVal;
+  _nativeKey = key;
+  _nativeVal = {
     ...t,
     foreground: fg,
     chrome: bg,
@@ -54,4 +60,5 @@ export function native(t = theme()) {
     dim: mix(bg, fg, 0.44),
     focus: mix(bg, acc, 0.45),
   };
+  return _nativeVal;
 }

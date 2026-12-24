@@ -140,8 +140,9 @@ export default class Status extends View {
         }
       }
     });
-    // A deleted folder must not leave a space behind.
-    cx.timer.every(500, () => this.sweepGone());
+    // A deleted folder must not leave a space behind. Poll slowly; the grace
+    // period is 6s so 2s is responsive enough without constant wakeups.
+    cx.timer.every(2000, () => this.sweepGone());
   }
 
   // Herdr names a space whose folder is gone "… (deleted)". Such a space is
