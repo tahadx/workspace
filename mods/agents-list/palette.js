@@ -342,7 +342,7 @@ export class Palette extends Workspace {
     }
     for (const p of pinned) {
       const live = listed.find((s) => (p.id ? s.id === p.id
-        : (s.machine ?? null) === (p.machine ?? null) && norm(s.folder ?? "") === norm(p.folder)));
+        : (s.machine ?? null) === (p.machine ?? null) && norm(place(s, ps) ?? s.folder ?? "") === norm(p.folder)));
       // A pin whose live space moved into a checkout still names the repo's
       // place ("reel"), while that space now reads as its branch. Searching the
       // repo's name must find the pin, or its worktrees have no visible home.
