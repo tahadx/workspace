@@ -12,17 +12,17 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import {
-  theme,
-  layout,
-  shared,
-  spaces,
-  agents,
-  panes,
-  terminals,
-  focused,
+  theme as herdrTheme,
+  layout as herdrLayout,
+  shared as herdrShared,
+  spaces as herdrSpaces,
+  agents as herdrAgents,
+  panes as herdrPanes,
+  terminals as herdrTerminals,
+  focused as herdrFocused,
   run,
   checking,
-  settings,
+  settings as herdrSettings,
   knownAgents,
   hc,
   exec,
@@ -30,11 +30,36 @@ import {
   props,
   openOverlay,
   closeOverlay,
-  setShared,
-  layoutOptions,
+  setShared as herdrSetShared,
+  layoutOptions as herdrLayoutOptions,
 } from "herdr";
 import { native, radius } from "./native.js";
 import { buildSessionIndex } from "./session-search.js";
+
+// One paint shares one copy of each host model and shared value; timers and
+// clicks outside a paint still read the live value.
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const theme = () => cached("theme", herdrTheme);
+const layout = () => cached("layout", herdrLayout);
+const layoutOptions = () => cached("layoutOptions", herdrLayoutOptions);
+const settings = () => cached("settings", herdrSettings);
+const spaces = () => cached("spaces", herdrSpaces);
+const agents = () => cached("agents", herdrAgents);
+const panes = () => cached("panes", herdrPanes);
+const terminals = () => cached("terminals", herdrTerminals);
+const focused = () => cached("focused", herdrFocused);
+const shared = (key) => cached(`shared:${key}`, () => herdrShared(key));
+const setShared = (key, value) => { _paintBox.delete(`shared:${key}`); return herdrSetShared(key, value); };
 import {
   STORE_KEY,
   emptyDoc,
@@ -402,17 +427,22 @@ export default class Sessions extends View {
           if (Array.isArray(agent?.run) && agent.run.length) runs[agent.key] = agent.run;
         }
         this.runs = runs;
+        this.runsGen = (this.runsGen ?? 0) + 1;
         cx.notify();
       } catch {}
     });
+    let ticks = 0;
     cx.timer.every(180, (cx) => {
+      ticks++;
       if (checking()) return;
       const asked = shared("sessions.focus");
       if (asked !== this.focusAt) {
         this.focusAt = asked;
         this.focusList(cx);
       }
-      const side = find(layout(), "sidebar");
+      // The layout is copied out of the app; only read it while the list owns
+      // the keyboard, or at a calm cadence for a stale focus claim.
+      const side = this.kbd || ticks % 4 === 0 ? find(layout(), "sidebar") : undefined;
       if (this.kbd && Date.now() > this.pendingUntil
         && (!side || side.hidden || sidebarView() !== "sessions")) this.leave(cx);
       if (this.undo && Date.now() - this.undo.at > 5000) {
@@ -426,10 +456,17 @@ export default class Sessions extends View {
     cx.timer.after(80, (cx) => {
       if (!checking()) this.restoreOpen(cx);
     });
+    // Spaces mode hides this page but the find sheet still reads its shared
+    // snapshot; keep it current on a calm clock while it is out of sight.
+    cx.timer.every(1000, (cx) => {
+      if (checking()) return;
+      const side = find(layout(), "sidebar");
+      if (this.restored && (!side || side.hidden || sidebarView() !== "sessions")) this.sync();
+    });
     // A removed worktree must not leave its saved session in the list: check
     // dormant sessions' folders on a calm clock, and drop the ones that are
     // gone (the search sheet reads the same published document).
-    cx.timer.every(2000, (cx) => {
+    cx.timer.every(60000, (cx) => {
       if (!checking()) this.sweepMissing(cx);
     });
   }
@@ -446,10 +483,21 @@ export default class Sessions extends View {
       checks.push({ sid: row.sid, folder, machine: row.machine ?? null });
     }
     if (!checks.length) return;
+    const now = Date.now();
+    this.foldersOk ??= new Map();
+    const due = [];
+    for (const c of checks) {
+      const key = `${c.machine ?? ""}\u0000${c.folder}`;
+      c.key = key;
+      if ((this.foldersOk.get(key) ?? 0) > now - 10 * 60_000) continue;
+      due.push(c);
+    }
+    if (!due.length) return;
     this.sweepingMissing = true;
     let missing = [];
+    let answers = [];
     try {
-      const answers = await Promise.all(checks.map(async (c) => {
+      answers = await Promise.all(due.map(async (c) => {
         try {
           const r = await exec("sh", ["-c", 'test -d "$1"', "sh", c.folder], {
             timeout: 4000,
@@ -461,6 +509,8 @@ export default class Sessions extends View {
         }
       }));
       missing = answers.filter(Boolean);
+      const gone = new Set(missing);
+      for (const c of due) if (!gone.has(c.sid)) this.foldersOk.set(c.key, now);
     } finally {
       this.sweepingMissing = false;
     }
@@ -519,12 +569,18 @@ export default class Sessions extends View {
     // The sidebar's copy owns the saved document; publish it so another copy
     // (the search sheet, which has its own props and therefore its own
     // localStorage) sees every saved and live session, not just its own slice.
-    if (JSON.stringify(shared("sessions.document") ?? null) !== json) {
+    // Compare against what this copy last published: reading shared state back
+    // copied the whole document out of the host on every repaint.
+    if (json !== this.publishedDocJson) {
+      this.publishedDocJson = json;
       setShared("sessions.document", this.doc);
     }
-    if (shared("threads.document") != null) setShared("threads.document", null);
-    if (shared("threads.focus") != null) setShared("threads.focus", null);
-    if (shared("threads.action") != null) setShared("threads.action", null);
+    if (!this.legacyCleared) {
+      this.legacyCleared = true;
+      if (shared("threads.document") != null) setShared("threads.document", null);
+      if (shared("threads.focus") != null) setShared("threads.focus", null);
+      if (shared("threads.action") != null) setShared("threads.action", null);
+    }
   }
 
   openSessionMenu(th) {
@@ -749,11 +805,40 @@ export default class Sessions extends View {
     return rows;
   }
 
+  // A cheap fingerprint of everything collectSessions reads. `sync()` runs on
+  // every repaint (any shared write repaints every mod), so an unchanged model
+  // must cost one string compare, not a rebuild of the document and snapshot.
+  liveKey() {
+    let sig = `${focused()?.terminal ?? ""}\u0003${this.runsGen ?? 0}\u0003`;
+    const ts = terminals();
+    for (const t of ts) {
+      const labels = t?.labels ?? {};
+      sig += `${t?.address}\u0001${t?.state}\u0001${t?.title}\u0001${t?.status}\u0001${t?.status_ms}\u0001${t?.created_ms}\u0001${t?.app}\u0001${t?.cwd}\u0001${t?.name}\u0001${t?.template}\u0001${t?.pinned}\u0001${t?.program?.key}\u0001${t?.program?.name}\u0001${t?.program?.icon}\u0001${t?.program?.shell}\u0001${t?.program?.agent}\u0001${t?.report?.state}\u0001${t?.report?.app}\u0001${labels["herdr.cwd"]}\u0001${labels["herdr.space"]}\u0001${labels["herdr.tab"]}\u0001${labels.where}\u0001${t?.records ? Object.keys(t.records).join(",") : ""}\u0001${t?.foreground?.argv?.join(" ") ?? ""}\u0001${t?.argv?.join(" ") ?? ""}\u0002`;
+    }
+    for (const s of spaces()) {
+      sig += `${s?.id}\u0001${s?.name}\u0001${s?.named}\u0001${s?.active}\u0001${s?.folder}\u0001${s?.branch}\u0001${s?.status}\u0001${s?.machine}`;
+      for (const tab of s?.tabs ?? []) sig += `\u0004${tab?.id}\u0001${tab?.name}\u0001${tab?.named}\u0001${tab?.active}\u0001${tab?.status}\u0001${tab?.changed_at}\u0001${tab?.working_since}`;
+      sig += "\u0002";
+    }
+    for (const p of panes()) {
+      sig += `${p?.pane}\u0001${p?.tab}\u0001${p?.terminal}\u0001${p?.cwd}\u0001${p?.focused}\u0001${p?.status}\u0001${p?.app}\u0001${p?.title}\u0001${p?.name}\u0001${p?.program?.key}\u0001${p?.program?.name}\u0001${p?.program?.icon}\u0001${p?.program?.shell}\u0001${p?.program?.agent}\u0002`;
+    }
+    for (const a of agents()) {
+      sig += `${a?.address}\u0001${a?.status}\u0001${a?.space}\u0001${a?.focused}\u0001${a?.title}\u0001${a?.program?.key}\u0001${a?.program?.name}\u0002`;
+    }
+    return sig;
+  }
+
   sync(persist = true) {
+    const key = this.liveKey();
+    if (key === this.liveKeySeen && this.syncDoc === this.doc && this.syncPersist === persist) return this.sessions;
+    this.liveKeySeen = key;
+    this.syncPersist = persist;
     const live = collectSessions(this.runs);
     const result = syncSessions(this.doc, live, Date.now());
     const focusedTerm = focused()?.terminal ?? null;
     this.doc = noteOpen(result.doc, focusedTerm, result.rows);
+    this.syncDoc = this.doc;
     this.sessions = this.decorateRows(result.rows);
     this.publishSearch(this.sessions);
     if (persist) this.persist();
@@ -1123,6 +1208,7 @@ export default class Sessions extends View {
       .child(svg("mods/icons/check.svg").size(9).flex_none())
       .child(label);
     return div()
+      .id(`session-row-${rowKey}`)
       .absolute()
       .left(0)
       .right(0)
@@ -1221,6 +1307,15 @@ export default class Sessions extends View {
   }
 
   render(cx) {
+    beginPaint();
+    try {
+      return this.paint(cx);
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint(cx) {
     const t = native(theme());
     if (this.menu) return this.menuView(t, cx);
     const action = this.nextAction();
@@ -1319,10 +1414,46 @@ export default class Sessions extends View {
     this.contentH = contentH;
     this.scrollMax = maxScroll;
 
+    // The session index is for the rows on screen: building the whole tree for
+    // every saved session each repaint was the page's biggest cost.
+    const activeWinH = Math.max(0, viewH - footerH);
+    const activeTop = this.scrollTop - OVERSCAN;
+    const activeBottom = this.scrollTop + activeWinH + OVERSCAN;
+    const shownRows = [];
+    for (let i = 0; i < activeRows.length; i++) {
+      const y = PAD_TOP + i * ROW_H;
+      if (y + ROW_H <= activeTop) continue;
+      if (y >= activeBottom) break;
+      shownRows.push(activeRows[i]);
+    }
+    if (workOpen && workListH > 0) {
+      const from = Math.max(0, Math.floor((this.workScroll - OVERSCAN) / ROW_H));
+      const to = Math.min(workingRows.length, Math.ceil((this.workScroll + workListH + OVERSCAN) / ROW_H));
+      for (let i = from; i < to; i++) shownRows.push(workingRows[i]);
+    }
+    if (quietOpen && quietListH > 0) {
+      const from = Math.max(0, Math.floor((this.shelfScroll - OVERSCAN) / ROW_H));
+      const to = Math.min(quietRows.length, Math.ceil((this.shelfScroll + quietListH + OVERSCAN) / ROW_H));
+      for (let i = from; i < to; i++) shownRows.push(quietRows[i]);
+    }
     let body = [];
     const allSpaces = typeof spaces === "function" ? spaces() : [];
     const state = shared("workspace.state") ?? {};
-    const entries = new Map(buildSessionIndex(rows, allSpaces, state).map((e) => [e.row, e]));
+    // The same rows and picture reuse the index from the last paint instead of
+    // rebuilding it whenever an unrelated shared write repaints the window.
+    const shownKey = shownRows.map((r) => `${r.id ?? r.sid ?? r.address ?? ""}\u0000${r.dormant ? 1 : 0}`).join("|");
+    let entries;
+    if (this.indexRows === rows && this.indexSpaces === allSpaces
+      && this.indexState === state && this.indexShownKey === shownKey) {
+      entries = this.indexMap;
+    } else {
+      entries = new Map(buildSessionIndex(shownRows, allSpaces, state).map((e) => [e.row, e]));
+      this.indexRows = rows;
+      this.indexSpaces = allSpaces;
+      this.indexState = state;
+      this.indexShownKey = shownKey;
+      this.indexMap = entries;
+    }
     if (!rows.length) {
       body.push(v_flex().absolute().left(0).right(0).top(HEADER_H + 30).px(18).gap(5).items_center()
         .child(div().text_size(12.5).font_medium().text_color(t.foreground).child("No sessions"))

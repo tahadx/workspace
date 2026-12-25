@@ -91,16 +91,18 @@ export function buildSessionIndex(rows, spacesList = [], state = {}) {
     const m = machine ?? "";
     return git[`${m}${SEP}${f}`] ?? git[`null${SEP}${f}`] ?? null;
   };
+  const treeByPath = new Map();
+  for (const [key, items] of Object.entries(trees)) {
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      if (!item || item.main) continue;
+      const p = tidyPath(item.path);
+      if (!treeByPath.has(p)) treeByPath.set(p, { key, item });
+    }
+  }
   const treeAt = (folder) => {
     const f = tidyPath(folder);
-    if (!f) return null;
-    for (const [key, items] of Object.entries(trees)) {
-      if (!Array.isArray(items)) continue;
-      for (const item of items) {
-        if (item && !item.main && tidyPath(item.path) === f) return { key, item };
-      }
-    }
-    return null;
+    return f ? treeByPath.get(f) ?? null : null;
   };
 
   const families = new Map();

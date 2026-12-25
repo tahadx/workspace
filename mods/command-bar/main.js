@@ -8,9 +8,34 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, agents, focused, theme, run, shared, setShared, layout, layoutOptions, window, openOverlay, closeOverlay, props, settings, nextCommand, exec, checking, readTextFile, writeTextFile, appHome } from "herdr";
+import { spaces as herdrSpaces, panes as herdrPanes, agents as herdrAgents, focused as herdrFocused, theme as herdrTheme, run, shared as herdrShared, setShared as herdrSetShared, layout as herdrLayout, layoutOptions as herdrLayoutOptions, window as herdrWindow, openOverlay, closeOverlay, props, settings as herdrSettings, nextCommand, exec, checking, readTextFile, writeTextFile, appHome, home, watchFolder } from "herdr";
 import { native, radius } from "./native.js";
 import { patchPalette, patchSettings, patchWelcome, patchWhatsnew } from "./frame-omarchy.js";
+
+// One paint shares one copy of each host model and shared value; keys, clicks
+// and timers outside a paint still read the live value.
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const spaces = () => cached("spaces", herdrSpaces);
+const panes = () => cached("panes", herdrPanes);
+const agents = () => cached("agents", herdrAgents);
+const focused = () => cached("focused", herdrFocused);
+const theme = () => cached("theme", herdrTheme);
+const layout = () => cached("layout", herdrLayout);
+const layoutOptions = () => cached("layoutOptions", herdrLayoutOptions);
+const settings = () => cached("settings", herdrSettings);
+const window = () => cached("window", herdrWindow);
+const shared = (key) => cached(`shared:${key}`, () => herdrShared(key));
+const setShared = (key, value) => { _paintBox.delete(`shared:${key}`); return herdrSetShared(key, value); };
 
 // The palette and the sidebar both resolve a place's stored colour through
 // this table (workspace-engine.js's MARK), not through theme().ansiN — keep
@@ -639,6 +664,46 @@ export default class CommandBar extends View {
         }
       }
     });
+    this.startNativeSync(cx);
+  }
+
+  // Hyprland's corners and the monospace alias change when the live system
+  // reports them. Register here (not from render) so a reload re-registers the
+  // background work; edits to the configs wake it immediately, with a calm
+  // timer as the fallback for runtime-only changes.
+  startNativeSync(cx) {
+    if (this.nativeSync || checking()) return;
+    this.nativeSync = true;
+    let busy = false, again = false;
+    const sync = async () => {
+      if (busy) { again = true; return; }
+      busy = true;
+      try {
+        if (this.omarchy === undefined) this.omarchy = await omarchyAvailable();
+        if (!this.omarchy) {
+          if (shared("omarchy.radius") !== 0) setShared("omarchy.radius", 0);
+          return;
+        }
+        await syncOmarchy();
+      } finally {
+        busy = false;
+        if (again) { again = false; sync(); }
+      }
+    };
+    cx.spawn(async () => { await sync(); });
+    cx.timer.every(15000, () => { if (window()?.visible) sync(); });
+    for (const dir of [`${home()}/.config/hypr`, `${home()}/.config/fontconfig`]) {
+      cx.spawn(async (cx) => {
+        for (;;) {
+          try {
+            await watchFolder(dir);
+            if (window()?.visible !== false) sync();
+          } catch {
+            await cx.sleep(30000);
+          }
+        }
+      });
+    }
   }
 
   // One tab per wheel notch, as the default bar does. A touchpad or smooth
@@ -1020,22 +1085,21 @@ export default class CommandBar extends View {
   }
 
   render(cx) {
+    beginPaint();
+    try {
+      return this.paint(cx);
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint(cx) {
     const t = native(theme());
     if (this.agentMenu) return this.renderAgentMenu(t);
     if (this.hiddenMenu) return this.renderHidden(t);
-    if (!this.nativeSync && !checking()) {
-      this.nativeSync = true;
-      const sync = async () => {
-        if (this.omarchy === undefined) this.omarchy = await omarchyAvailable();
-        if (!this.omarchy) {
-          if (shared("omarchy.radius") !== 0) setShared("omarchy.radius", 0);
-          return;
-        }
-        await syncOmarchy();
-      };
-      cx.spawn(async () => { await sync(); });
-      cx.timer.every(5000, () => { if (window()?.visible) sync(); });
-    }
+    // The live Omarchy sync starts in init; this is only a fallback for a copy
+    // whose init ran while the app was being checked.
+    if (!this.nativeSync && !checking()) this.startNativeSync(cx);
     const shown = sidebarShown();
     // The agent marks exist only while the sidebar is hidden; with it shown the
     // fixed Spaces row carries the same readout. The order is the app's own

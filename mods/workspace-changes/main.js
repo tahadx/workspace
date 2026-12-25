@@ -1,7 +1,45 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props } from "herdr";
+import { spaces as herdrSpaces, panes as herdrPanes, focused as herdrFocused, exec, readTextFile, watchFolder, theme as herdrTheme, settings as herdrSettings, window as herdrWindow, props, layout as herdrLayout } from "herdr";
 import { native, radius } from "./native.js";
+
+// One paint shares one copy of each host model it reads.
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const spaces = () => cached("spaces", herdrSpaces);
+const panes = () => cached("panes", herdrPanes);
+const focused = () => cached("focused", herdrFocused);
+const layout = () => cached("layout", herdrLayout);
+const theme = () => cached("theme", herdrTheme);
+const settings = () => cached("settings", herdrSettings);
+const window = () => cached("window", herdrWindow);
+
+// Whether this panel's block is the one the window shows: its column and its
+// stack must be open and on this page.
+function panelShown(root, id) {
+  const walk = (node, visible) => {
+    if (!node || typeof node !== "object") return false;
+    const here = visible && !node.hidden;
+    if (node.id === id) return here;
+    if (!Array.isArray(node.children)) return false;
+    if (node.type === "stack") {
+      const active = node.children.find((c) => c?.id === node.active);
+      return active ? walk(active, here) : false;
+    }
+    for (const child of node.children) if (walk(child, here)) return true;
+    return false;
+  };
+  return walk(root, true);
+}
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -101,19 +139,24 @@ export default class Changes extends View {
     this.input.on("submit", (_e, cx) => this.commit(cx));
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
-    this.refresh(cx);
-    cx.timer.every(50, cx => this.refreshIfDue(cx));
+    if (panelShown(layout(), "changes")) this.refresh(cx);
+    cx.timer.every(200, cx => this.refreshIfDue(cx));
   }
 
   refreshIfDue(cx) {
     const active = window()?.active !== false, context = this.context;
     const refocused = active && this.windowActive === false;
     this.windowActive = active;
-    if (!context) return;
+    if (!context) {
+      if (active && !this.busy && panelShown(layout(), "changes")) this.refresh(cx);
+      return;
+    }
     if (refocused && (context.dirtyAt || !context.watch)) context.catchUp = true;
     if (!active || this.loading || this.busy) return;
     const now = Date.now();
-    if (context.catchUp || (context.dirtyAt && now >= context.watchAt) || now >= context.pollAt) this.refresh(cx);
+    if (context.catchUp || (context.dirtyAt && now >= context.watchAt) || now >= context.pollAt) {
+      if (panelShown(layout(), "changes")) this.refresh(cx);
+    }
   }
 
   watch(root, context, cx) {
@@ -295,6 +338,16 @@ export default class Changes extends View {
   }
 
   render(cx) {
+    beginPaint();
+    try {
+      return this.paint(cx);
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint(cx) {
+    if (!panelShown(layout(), "changes")) return div();
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     const t = native(theme()), size = settings().font_size, add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);

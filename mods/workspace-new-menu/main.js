@@ -1,7 +1,27 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, spaces, panes, terminals, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
+import { theme as herdrTheme, spaces as herdrSpaces, panes as herdrPanes, terminals as herdrTerminals, knownAgents, run, openOverlay, closeOverlay, props, window as herdrWindow, keys as herdrKeys, shared as herdrShared, setShared as herdrSetShared } from "herdr";
 import { native, radius } from "./native.js";
+
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const theme = () => cached("theme", herdrTheme);
+const spaces = () => cached("spaces", herdrSpaces);
+const panes = () => cached("panes", herdrPanes);
+const terminals = () => cached("terminals", herdrTerminals);
+const keys = () => cached("keys", herdrKeys);
+const window = () => cached("window", herdrWindow);
+const shared = (key) => cached(`shared:${key}`, () => herdrShared(key));
+const setShared = (key, value) => { _paintBox.delete(`shared:${key}`); return herdrSetShared(key, value); };
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
 const KNOWN = "new-menu.agents";
@@ -94,6 +114,15 @@ export default class NewMenu extends View {
       .child(icon).child(div().flex_1().child(name)).child(div().text_size(11).text_color(t.dim).child(hint));
   }
   render() {
+    beginPaint();
+    try {
+      return this.paint();
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint() {
     const t = native(theme());
     const space = spaces().find(s => s.active);
     const sessionMenu = Boolean(props()?.session);

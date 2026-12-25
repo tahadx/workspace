@@ -5,16 +5,27 @@
 // places; sessions come from the sidebar's published "sessions.search" rows.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, agents, panes, run, closeOverlay, props, theme, settings, shared, setShared, layoutOptions } from "herdr";
+import { spaces as herdrSpaces, agents as herdrAgents, panes as herdrPanes, run, closeOverlay, props, theme as herdrTheme, settings as herdrSettings, shared as herdrShared, setShared as herdrSetShared, layoutOptions as herdrLayoutOptions } from "herdr";
 import {
   Workspace, MARK, wash, marks, keycap, placeBadge, shortcutOf, place,
   pinnedList, pinnedRepo, removalOf, removingList, folderColor, pinLabel, norm, base,
   tidyPath, spaceColor, spaceDot, spaceInitials, worktreeTree, RANK, askGit, listedCheckouts, pictureKey,
-  beginPaint, endPaint, frameCache, scoreTerms, termsOf, spaceRecord,
+  beginPaint, endPaint, frameCache, forgetFrame, scoreTerms, termsOf, spaceRecord,
   groupKeyOf, orderedPaths, orderedPlaces, placeCount, placeGroup, groupPlaces, ribbonPins, movePathWithin, machineIndexOf, persistWorkspace,
   touchWorkspace, agentFolders, dedupeSessions, findSheetSessions, settledAgentAddresses, liveAgentTerminals, SEP, programTile
 } from "./workspace-engine.js";
 import { native, radius } from "./native.js";
+
+// One paint reads the host's model and shared state once; a click or timer
+// outside a paint still reads the live value.
+const spaces = () => frameCache("spaces", herdrSpaces);
+const agents = () => frameCache("agents", herdrAgents);
+const panes = () => frameCache("panes", herdrPanes);
+const theme = () => frameCache("theme", herdrTheme);
+const settings = () => frameCache("settings", herdrSettings);
+const layoutOptions = () => frameCache("layoutOptions", herdrLayoutOptions);
+const shared = (key) => frameCache(`shared:${key}`, () => herdrShared(key));
+const setShared = (key, value) => { forgetFrame(`shared:${key}`); return herdrSetShared(key, value); };
 
 // Settings > Look marks the places in both views: the theme-coloured chip or the
 // two-letter tinted tile.
@@ -104,8 +115,8 @@ export class Palette extends Workspace {
     this.handle.focus();
     cx.timer.after(0, grab);
     let tries = 0;
-    cx.timer.every(16, (cx) => {
-      if (this.everFocused || ++tries > 40) return;
+    const focusPoll = cx.timer.every(16, (cx) => {
+      if (this.everFocused || ++tries > 40) { focusPoll.cancel(); return; }
       grab(cx);
     });
     // A dialog opened from here takes the keyboard; when it closes, take it back.
@@ -115,7 +126,9 @@ export class Palette extends Workspace {
     let closed = shared("overlay.closed");
     let seenRev = shared("workspace.rev") ?? 0;
     let seenSessions = shared("sessions.rev") ?? 0;
-    cx.timer.every(16, (cx) => {
+    // Ten checks a second are plenty for a close signal written on another
+    // copy; the old 60 Hz loop copied the whole space list every tick.
+    cx.timer.every(100, (cx) => {
       // A new space from the sidebar is a place to go, so the sheet goes. The
       // sidebar raises this signal because the overlay cannot depend on its own
       // render arriving before the space does (a missed frame left the sheet
@@ -698,9 +711,27 @@ export class Palette extends Workspace {
     // An agent whose session moved into a checkout belongs under that checkout
     // row, not under the space it started in: the space keeps its own place.
     const agentCheckout = this.agentHomes(all, agentList, ps);
+    // Two indices over the agents for this paint: one per checkout row, one
+    // per space row. Without them every emitted space and worktree scanned the
+    // whole agent list again.
+    const agentsByCheckout = new Map();
+    const agentsBySpace = new Map();
+    for (const a of agentList) {
+      const home = agentCheckout.get(a.address);
+      let bucket = null, key = null;
+      if (home && !home.startsWith("space\u0000")) { bucket = agentsByCheckout; key = home; }
+      else {
+        key = home ? home.slice(6) : a.space;
+        if (key) bucket = agentsBySpace;
+      }
+      if (!bucket || !key) continue;
+      const list = bucket.get(key);
+      if (list) list.push(a);
+      else bucket.set(key, [a]);
+    }
     const worktreeAgents = (w, depth) => {
       const key = keyOf(w);
-      return agentList.filter((a) => agentCheckout.get(a.address) === key)
+      return (agentsByCheckout.get(key) ?? [])
         .map((a) => ({ kind: "agent", a, depth }));
     };
     const pushWorktree = (w, depth, seen) => {
@@ -718,10 +749,7 @@ export class Palette extends Workspace {
       emitted.add(s.id);
       // What runs there, so the overview shows agents and saved sessions next
       // to their worktrees.
-      for (const a of agentList) {
-        const home = agentCheckout.get(a.address);
-        if (home === `space\u0000${s.id}` || (!home && a.space === s.id)) out.push({ kind: "agent", a, depth: depth + 1 });
-      }
+      for (const a of agentsBySpace.get(s.id) ?? []) out.push({ kind: "agent", a, depth: depth + 1 });
       if (sessionsMode) emitSessionsAt(`space\u0000${s.id}`, depth + 1);
       for (const k of kids(s.id)) if (!seen.has(k.id)) emit(k, depth + 1, seen);
       for (const w of ckids(s.id)) {
@@ -1565,6 +1593,7 @@ export class Palette extends Workspace {
       if (word in tally) tally[word] += 1;
     }
     const chipTone = { "needs you": t.blocked, working: t.accent, done: t.done };
+    const matchCount = rows.filter((r) => r.hit).length;
     // Working is the sidebar's own readout, not a word: the same working ring
     // and count, in `working`'s colour. The other states keep their dot and their
     // name, because the colour alone does not say what they are.
@@ -1644,7 +1673,7 @@ export class Palette extends Workspace {
           .child(h_flex().gap(9).items_center()
             .child(div().flex_none().text_size(10).text_color(t.muted)
               .child(this.filter.trim()
-                ? `${rows.filter((r) => r.hit).length} ${rows.filter((r) => r.hit).length === 1 ? "match" : "matches"}`
+                ? `${matchCount} ${matchCount === 1 ? "match" : "matches"}`
                 : `${this.placeTotal ?? places.length} ${(this.placeTotal ?? places.length) === 1 ? "space" : "spaces"}`))
             .when(tally["needs you"] > 0, (el) => el.child(chip("needs you")))
             .when(tally.working > 0, (el) => el.child(chip("working")))

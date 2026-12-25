@@ -21,9 +21,16 @@ export function mix(background, foreground, weight) {
   }).join("");
 }
 
+let _radiusVal = 0;
+let _radiusFresh = false;
+
 export function radius() {
+  if (_radiusFresh) return _radiusVal;
+  _radiusFresh = true;
+  Promise.resolve().then(() => { _radiusFresh = false; });
   const r = shared("omarchy.radius");
-  return typeof r === "number" && Number.isFinite(r) && r >= 0 ? Math.round(r) : 0;
+  _radiusVal = typeof r === "number" && Number.isFinite(r) && r >= 0 ? Math.round(r) : 0;
+  return _radiusVal;
 }
 
 let _nativeKey = "";

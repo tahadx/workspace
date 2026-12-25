@@ -5,8 +5,26 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes, exec } from "herdr";
+import { run, props, closeOverlay, openOverlay, theme as herdrTheme, keys as herdrKeys, window as herdrWindow, terminals as herdrTerminals, spaces as herdrSpaces, panes as herdrPanes, exec } from "herdr";
 import { native, radius } from "./native.js";
+
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const theme = () => cached("theme", herdrTheme);
+const keys = () => cached("keys", herdrKeys);
+const window = () => cached("window", herdrWindow);
+const terminals = () => cached("terminals", herdrTerminals);
+const spaces = () => cached("spaces", herdrSpaces);
+const panes = () => cached("panes", herdrPanes);
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -219,6 +237,15 @@ export default class Menu extends View {
   }
 
   render(cx) {
+    beginPaint();
+    try {
+      return this.paint(cx);
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint(cx) {
     const t = native(theme());
     const list = items(props(), this.git);
     return v_flex()

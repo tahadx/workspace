@@ -30,8 +30,11 @@ export default class GlassPane extends View {
     // Herdr's `reveal: "hover"` keeps the header's container drawn once it has
     // appeared, so the strip owns its own visibility: it draws only while the
     // pointer is actually on this pane. The container stays (invisible) and
-    // keeps focus-follows-mouse alive.
+    // keeps focus-follows-mouse alive. Wait for real pointer motion before
+    // trusting a hover, so opening the window under a stationary pointer does
+    // not pop the strip or pull focus.
     this.hovered = false;
+    this.armed = false;
   }
 
   me() {
@@ -69,17 +72,26 @@ export default class GlassPane extends View {
     const name = ((p.program?.agent || p.program?.shell) && p.program?.name) || p.title || p.program?.name || "shell";
     const pic = programIcon(p.program, 15, t.muted);
     const place = folder(p.cwd);
+    const active = Boolean(window()?.active);
 
     return div()
       .id(`glass-pane-${pane}`)
       .size_full()
+      .on_mouse_move((_e, cx) => {
+        const first = !this.armed;
+        this.armed = true;
+        if (!first) return;
+        if (!this.hovered) { this.hovered = true; cx.notify(); }
+        if (!p.focused && active) run("pane.focus", { pane });
+      })
       .on_hover((hovered, cx) => {
+        if (!this.armed) return;
         if (this.hovered !== hovered) {
           this.hovered = hovered;
           cx.notify();
         }
-        if (!hovered || p.focused || !window().active) return;
-        run("pane.focus", { pane });
+        if (!hovered || p.focused || !active) return;
+        if (!p.focused && active) run("pane.focus", { pane });
       })
       .child(
         h_flex()

@@ -1,8 +1,46 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props } from "herdr";
+import { spaces as herdrSpaces, panes as herdrPanes, focused as herdrFocused, exec, readTextFile, watchFolder, theme as herdrTheme, settings as herdrSettings, window as herdrWindow, props, layout as herdrLayout } from "herdr";
 import { native, radius } from "./native.js";
+
+// One paint shares one copy of each host model it reads.
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const spaces = () => cached("spaces", herdrSpaces);
+const panes = () => cached("panes", herdrPanes);
+const focused = () => cached("focused", herdrFocused);
+const layout = () => cached("layout", herdrLayout);
+const theme = () => cached("theme", herdrTheme);
+const settings = () => cached("settings", herdrSettings);
+const window = () => cached("window", herdrWindow);
+
+// Whether this panel's block is the one the window shows: its column and its
+// stack must be open and on this page.
+function panelShown(root, id) {
+  const walk = (node, visible) => {
+    if (!node || typeof node !== "object") return false;
+    const here = visible && !node.hidden;
+    if (node.id === id) return here;
+    if (!Array.isArray(node.children)) return false;
+    if (node.type === "stack") {
+      const active = node.children.find((c) => c?.id === node.active);
+      return active ? walk(active, here) : false;
+    }
+    for (const child of node.children) if (walk(child, here)) return true;
+    return false;
+  };
+  return walk(root, true);
+}
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -88,19 +126,24 @@ export default class Files extends View {
   init(_props, cx) {
     this.saved = new Map();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
-    this.refresh(cx);
-    cx.timer.every(50, cx => this.refreshIfDue(cx));
+    if (panelShown(layout(), "files")) this.refresh(cx);
+    cx.timer.every(200, cx => this.refreshIfDue(cx));
   }
 
   refreshIfDue(cx) {
     const active = window()?.active !== false, context = this.context;
     const refocused = active && this.windowActive === false;
     this.windowActive = active;
-    if (!context) return;
+    if (!context) {
+      if (active && panelShown(layout(), "files")) this.refresh(cx);
+      return;
+    }
     if (refocused && (context.dirtyAt || !context.watch)) context.catchUp = true;
     if (!active || this.loading) return;
     const now = Date.now();
-    if (context.catchUp || (context.dirtyAt && now >= context.watchAt) || now >= context.pollAt) this.refresh(cx);
+    if (context.catchUp || (context.dirtyAt && now >= context.watchAt) || now >= context.pollAt) {
+      if (panelShown(layout(), "files")) this.refresh(cx);
+    }
   }
 
   watch(root, context, cx) {
@@ -143,6 +186,7 @@ export default class Files extends View {
     if (visiting) {
       if (this.context) {
         this.saved.set(this.context.key, { folders: this.folders, file: this.file });
+        if (this.saved.size > 32) this.saved.delete(this.saved.keys().next().value);
         this.context.watch?.pending?.cancel();
       }
       const saved = this.saved.get(next);
@@ -269,6 +313,16 @@ export default class Files extends View {
   }
 
   render(cx) {
+    beginPaint();
+    try {
+      return this.paint(cx);
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint(cx) {
+    if (!panelShown(layout(), "files")) return div();
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     const t = native(theme());

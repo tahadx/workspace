@@ -23,7 +23,11 @@
 // does to a row. What is left in palette.js and sidebar.js is how each one draws
 // and walks its own rows.
 import { View, div, image, svg } from "gpui-kit";
-import { spaces, panes, terminals, agents, run, shared, setShared, notify, keys, openOverlay, exec, home, checking } from "herdr";
+import {
+  spaces as herdrSpaces, panes as herdrPanes, terminals as herdrTerminals, agents as herdrAgents,
+  run, shared as herdrShared, setShared as herdrSetShared, notify, keys as herdrKeys,
+  openOverlay, exec, home, checking, window as herdrWindow,
+} from "herdr";
 import { radius } from "./native.js";
 
 // A separator for keys that cross into shared.json. NUL is fine inside this
@@ -166,12 +170,31 @@ export function endPaint() {
   paintDepth = Math.max(0, paintDepth - 1);
   if (paintDepth === 0) paintBox.clear();
 }
+export function forgetFrame(key) {
+  paintBox.delete(key);
+}
 export function frameCache(key, read) {
   if (paintDepth === 0) return read();
   if (paintBox.has(key)) return paintBox.get(key);
   const value = read();
   paintBox.set(key, value);
   return value;
+}
+
+// Every host read a paint makes is copied out of the app once per frame: the
+// model lists, the keymap, shared state and the window flags. A row asking for
+// `shared("spaces.pinned")` or `panes()` again reuses the frame's copy instead
+// of paying for another full copy. A shared write drops its cached key at once.
+function spaces() { return frameCache("spaces", herdrSpaces); }
+function panes() { return frameCache("panes", herdrPanes); }
+function terminals() { return frameCache("terminals", herdrTerminals); }
+function agents() { return frameCache("agents", herdrAgents); }
+function keys() { return frameCache("keys", herdrKeys); }
+function window() { return frameCache("window", herdrWindow); }
+function shared(key) { return frameCache(`shared:${key}`, () => herdrShared(key)); }
+function setShared(key, value) {
+  paintBox.delete(`shared:${key}`);
+  return herdrSetShared(key, value);
 }
 
 // Space colours, kept by space id in shared "space.colors". The least used
@@ -286,10 +309,29 @@ let agentDirTimer = false;
 function refreshAgentDirs(cx) {
   if (!cx || (typeof checking === "function" && checking())) return;
   const now = Date.now();
-  if (now - agentDirAt < 1000) return;
+  // The session database only moves when an agent moves itself, which is rare
+  // next to a UI tick: read it on a calm clock instead of spawning Python every
+  // second, and never while the window is hidden.
+  if (now - agentDirAt < 15000) return;
+  if (typeof window === "function" && window()?.visible === false) return;
   agentDirAt = now;
   cx.spawn(async (cx) => {
     try {
+      const terms = typeof terminals === "function" ? terminals() : [];
+      // Nothing in the window can match the OpenCode session cache: don't spawn
+      // Python just to ask a database about terminals that are not agents.
+      const interesting = terms.some((t) => t && (
+        Object.keys(t.records ?? {}).length
+        || t.program?.key === "opencode"
+        || /^OC\s*\|/i.test(String(t.title ?? ""))
+      ));
+      if (!interesting) {
+        if (agentDirs.size) {
+          agentDirs = new Map();
+          setShared("workspace.agentDirs", {});
+        }
+        return;
+      }
       const r = await exec("python3", ["-c", SESSION_SQL, `${home()}/.local/share/opencode/opencode.db`], { timeout: 5000 });
       if (r.code !== 0) return;
       const raw = JSON.parse(r.stdout ?? "{}");
@@ -298,7 +340,7 @@ function refreshAgentDirs(cx) {
       const next = new Map();
       // Keep only terminals this window shows: the shared map must not carry
       // every session the person ever had.
-      for (const t of (typeof terminals === "function" ? terminals() : [])) {
+      for (const t of terms) {
         if (!t?.address) continue;
         const id = Object.keys(t.records ?? {}).find((k) => byId[k]);
         const title = String(t?.title ?? "").replace(/^OC\s*\|\s*/i, "").trim().toLowerCase();
@@ -620,6 +662,10 @@ function remember(map, key, run) {
   const hit = map.get(key);
   if (hit?.pending) return hit.pending;
   if (hit && Date.now() - hit.at < hit.ttl) return Promise.resolve(hit.value);
+  if (map.size > 128) {
+    const now = Date.now();
+    for (const [k, old] of map) if (!old.pending && now - old.at >= old.ttl) map.delete(k);
+  }
   let pending;
   pending = Promise.resolve().then(run).then((value) => {
     if (map.get(key)?.pending === pending) map.set(key, { at: Date.now(), ttl: value == null ? GIT_MISS : GIT_OK, value });
@@ -1613,7 +1659,7 @@ export class Workspace extends View {
     refreshAgentDirs(cx);
     if (cx && !agentDirTimer) {
       agentDirTimer = true;
-      cx.timer.every(1000, (cx) => refreshAgentDirs(cx));
+      cx.timer.every(5000, (cx) => refreshAgentDirs(cx));
     }
     this.reorderHold = null;
     this.reorderId = null;

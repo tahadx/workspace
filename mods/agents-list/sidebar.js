@@ -3,18 +3,33 @@
 
 import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, machines, run, exec, hc, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, layoutOptions, watchFolder, notify, settings } from "herdr";
+import { agents as herdrAgents, terminals as herdrTerminals, panes as herdrPanes, focused as herdrFocused, spaces as herdrSpaces, machines as herdrMachines, run, exec, hc, theme as herdrTheme, shared as herdrShared, setShared as herdrSetShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout as herdrLayout, layoutOptions as herdrLayoutOptions, watchFolder, notify, settings as herdrSettings } from "herdr";
 import {
-  Workspace, wash, place, norm, tidyPath, base, inWorktrees, removingList, removalOf, setRemovalFailure, clearRemovalFailure,
+  Workspace, workspace, wash, place, norm, tidyPath, base, inWorktrees, removingList, removalOf, setRemovalFailure, clearRemovalFailure,
   pinnedList, pinnedRepo, isPinned, checkouts, dropGitCache, worktreeTree, spaceColor, RANK, MARK,
   pinLabel, folderColor, placeCount, spaceDot, spaceInitials,
   onGitRefresh, takeGitAsk, touchWorkspace, listedCheckouts, pictureKey,
-  beginPaint, endPaint, frameCache, spaceRecord, pinSpace, persistWorkspace, spaceRead, inside,
+  beginPaint, endPaint, frameCache, forgetFrame, spaceRecord, pinSpace, persistWorkspace, spaceRead, inside,
   checkoutRecordOf, groupKeyOf, worktreeSiblings, movePathWithin, machineIndexOf,
   orderedPaths, orderedPlaces, ribbonPins, agentFolders, dedupeSessions, settledAgentAddresses, liveAgentTerminals, SEP, programTile,
   placeBadge, shortcutOf
 } from "./workspace-engine.js";
 import { native, radius } from "./native.js";
+
+// One paint shares one copy of every host model it reads; the same read in a
+// timer or click runs outside a paint and still gets the live value.
+const agents = () => frameCache("agents", herdrAgents);
+const terminals = () => frameCache("terminals", herdrTerminals);
+const panes = () => frameCache("panes", herdrPanes);
+const focused = () => frameCache("focused", herdrFocused);
+const spaces = () => frameCache("spaces", herdrSpaces);
+const machines = () => frameCache("machines", herdrMachines);
+const layout = () => frameCache("layout", herdrLayout);
+const layoutOptions = () => frameCache("layoutOptions", herdrLayoutOptions);
+const theme = () => frameCache("theme", herdrTheme);
+const settings = () => frameCache("settings", herdrSettings);
+const shared = (key) => frameCache(`shared:${key}`, () => herdrShared(key));
+const setShared = (key, value) => { forgetFrame(`shared:${key}`); return herdrSetShared(key, value); };
 
 // Close a space once. A deleted folder and a removed checkout are noticed by
 // more than one sweep at the same moment; the first claim closes it, the rest
@@ -315,29 +330,38 @@ export class Sidebar extends Workspace {
     // hidden sidebar) is still ours to answer, so Alt+B never waits for the
     // next pass of the scan timer.
     if (this.focusAt && Date.now() - this.focusAt < 500) cx.timer.after(0, (cx) => this.focusSidebar(cx));
-    cx.timer.every(30, (cx) => {
+    let ticks = 0;
+    cx.timer.every(50, (cx) => {
+      ticks++;
       try {
-      this.watchJob(cx);
+      // The removal queue does not need every tick: the focus token and the
+      // command relay still run every tick.
+      if (ticks % 2 === 0) this.watchJob(cx);
       this.watchCommands(cx);
-      // A hidden sidebar cannot hold the keyboard; when it is hidden by
-      // anything but a focus claim, hand the keyboard back.
-      // A claim in flight owns the moment: Alt+B may be opening the panel right
-      // now, and the layout has not answered yet.
-      const side = find(layout(), "sidebar");
-      // Remember the width the person gave it, once it settles: a hidden column
-      // opens at the latest size, not the one it had at the last hide, and the
-      // bar's show never has to guess. Two equal reads keep a drag from writing
-      // shared state on every pixel.
-      const width = side && !side.hidden ? side.size?.px : null;
-      const settled = typeof width === "number" && width >= 160;
-      if (settled && this.widthSeen === width && shared("sidebar.width") !== width) setShared("sidebar.width", width);
-      this.widthSeen = settled ? width : null;
-      if (this.kbd && Date.now() > this.pendingUntil && (!side || side.hidden)) this.leave(cx);
       const asked = shared("sidebar.focus");
       if (asked !== this.focusAt) {
         this.focusAt = asked;
         this.focusSidebar(cx);
       }
+      // A hidden sidebar cannot hold the keyboard; when it is hidden by
+      // anything but a focus claim, hand the keyboard back.
+      // A claim in flight owns the moment: Alt+B may be opening the panel right
+      // now, and the layout has not answered yet.
+      // The layout tree is copied out of the app; read it every tick only while
+      // the list owns the keyboard, otherwise at a calm cadence for the width memory.
+      const sample = ticks % 6 === 0 || this.kbd;
+      const side = sample ? find(layout(), "sidebar") : null;
+      // Remember the width the person gave it, once it settles: a hidden column
+      // opens at the latest size, not the one it had at the last hide, and the
+      // bar's show never has to guess. Two equal reads keep a drag from writing
+      // shared state on every pixel.
+      if (sample) {
+        const width = side && !side.hidden ? side.size?.px : null;
+        const settled = typeof width === "number" && width >= 160;
+        if (settled && this.widthSeen === width && shared("sidebar.width") !== width) setShared("sidebar.width", width);
+        this.widthSeen = settled ? width : null;
+      }
+      if (this.kbd && Date.now() > this.pendingUntil && (!side || side.hidden)) this.leave(cx);
       const now = shared("overlay.closed");
       if (now === this.overlayAt) return;
       this.overlayAt = now;
@@ -372,7 +396,7 @@ export class Sidebar extends Workspace {
     this.machinesAt = 0; // when the check that holds machinesRunning began
     this.machinesGen = 0;
     this.refreshMachines(cx);
-    cx.timer.every(15000, (cx) => this.refreshMachines(cx));
+    cx.timer.every(30000, (cx) => { if (window()?.visible !== false) this.refreshMachines(cx); });
     this.gitBusy = new Set();
     this.pressed = null; // a space being dragged
     this.over = null;   // the space row under the pointer
@@ -399,11 +423,11 @@ export class Sidebar extends Workspace {
     // the git-dir watchers pick up changes instead.
     const hasPicture = Object.keys(this.trees ?? {}).length > 0 || Object.keys(this.git ?? {}).length > 0;
     if (!hasPicture) this.refreshGit(cx, true);
-    cx.timer.every(4000, (cx) => this.refreshGit(cx));
+    cx.timer.every(4000, (cx) => { if (window()?.visible !== false) this.refreshGit(cx); });
     // A removed checkout is hidden by the picture at once; this takes the empty
     // space away too, after the same few seconds a deleted folder gets.
     this.goneAt = new Map();
-    cx.timer.every(1000, (cx) => this.sweepRemoved(cx));
+    cx.timer.every(2000, (cx) => this.sweepRemoved(cx));
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = storedObject("changed");
     this.pendingPins = storedArray("pins");
@@ -412,7 +436,7 @@ export class Sidebar extends Workspace {
     // The age labels are drawn in minutes, so one repaint a minute is enough:
     // a half-minute tick redrew the window for a number that had not moved.
     this.minute = Math.floor(Date.now() / 60000);
-    cx.timer.every(1000, (cx) => {
+    cx.timer.every(5000, (cx) => {
       const now = Math.floor(Date.now() / 60000);
       if (now === this.minute) return;
       this.minute = now;
@@ -799,9 +823,10 @@ export class Sidebar extends Workspace {
       touchWorkspace();
       cx.notify();
     }
-    // Always offer the picture to shared state; the writer is a no-op unless
-    // something changed (or a stale key needs dropping).
-    persistWorkspace(true);
+    // Only offer the picture when this pass changed it or something is waiting
+    // to be written: the writer copies and stringifies the whole picture, which
+    // an idle four-second scan should not pay for.
+    if (changed || workspace.dirty || !workspace.savedAt) persistWorkspace(true);
   }
 
   // A worktree checkout git no longer lists must not leave its space behind.

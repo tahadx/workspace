@@ -4,17 +4,34 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import {
-  spaces,
-  theme,
+  spaces as herdrSpaces,
+  theme as herdrTheme,
   run,
-  layout,
-  shared,
-  setShared,
+  layout as herdrLayout,
+  shared as herdrShared,
+  setShared as herdrSetShared,
   nextCommand,
   openOverlay,
   notify,
 } from "herdr";
 import { native, radius } from "./native.js";
+
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const spaces = () => cached("spaces", herdrSpaces);
+const layout = () => cached("layout", herdrLayout);
+const theme = () => cached("theme", herdrTheme);
+const shared = (key) => cached(`shared:${key}`, () => herdrShared(key));
+const setShared = (key, value) => { _paintBox.delete(`shared:${key}`); return herdrSetShared(key, value); };
 
 // A theme colour with alpha, for tints over whatever is beneath.
 const wash = (c, a = "14") => (/^#[0-9a-fA-F]{6}$/.test(c ?? "") ? c + a : c);
@@ -223,6 +240,15 @@ export default class Status extends View {
   }
 
   render() {
+    beginPaint();
+    try {
+      return this.paint();
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint() {
     const t = native(theme());
     const space = activeSpace();
     return (

@@ -6,8 +6,25 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, run, layout, shared, setShared, settings, window } from "herdr";
+import { theme as herdrTheme, run, layout as herdrLayout, shared as herdrShared, setShared, settings as herdrSettings, window as herdrWindow } from "herdr";
 import { native, radius } from "./native.js";
+
+let _paintDepth = 0;
+const _paintBox = new Map();
+function beginPaint() { if (_paintDepth === 0) _paintBox.clear(); _paintDepth++; }
+function endPaint() { _paintDepth = Math.max(0, _paintDepth - 1); if (_paintDepth === 0) _paintBox.clear(); }
+function cached(key, read) {
+  if (_paintDepth === 0) return read();
+  if (_paintBox.has(key)) return _paintBox.get(key);
+  const value = read();
+  _paintBox.set(key, value);
+  return value;
+}
+const theme = () => cached("theme", herdrTheme);
+const layout = () => cached("layout", herdrLayout);
+const shared = (key) => cached(`shared:${key}`, () => herdrShared(key));
+const settings = () => cached("settings", herdrSettings);
+const window = () => cached("window", herdrWindow);
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -45,6 +62,15 @@ export default class SidebarTop extends View {
   }
 
   render() {
+    beginPaint();
+    try {
+      return this.paint();
+    } finally {
+      endPaint();
+    }
+  }
+
+  paint() {
     const t = native(theme());
     const w = window();
     const lights = w?.platform === "macos" && !w?.fullscreen;
@@ -52,8 +78,11 @@ export default class SidebarTop extends View {
     // "Search"; below 216 px the hint goes too and the tooltip still names it.
     // The pill never truncates its own label to an ellipsis.
     // `on_size_change` reports window pixels; the widths this file reasons about
-    // are the layout's own, so the zoom comes back out first.
-    const px = (this.width || 223) / (settings().zoom ?? 1);
+    // are the layout's own, so the zoom comes back out first. Before the first
+    // resize callback, use the width the layout remembers: the search pill
+    // should not flash the compact label on the first frame.
+    const fallback = shared("sidebar.width") ?? find(layout(), "sidebar")?.size?.px ?? 223;
+    const px = this.width || fallback;
     const hint = px >= 216;
     const label = px >= 240 ? "Search anything" : "Search";
     const view = sidebarView();
@@ -71,8 +100,9 @@ export default class SidebarTop extends View {
       .pl(lights ? 76 : 10)
       .pr(8)
       .on_size_change((size, cx) => {
-        if (Math.abs(size.width - this.width) < 0.5) return;
-        this.width = size.width;
+        const next = size.width / (settings().zoom ?? 1);
+        if (Math.abs(next - this.width) < 0.5) return;
+        this.width = next;
         cx.notify();
       })
       // Same 35 px band as the command bar's tabs, so the search pill and hide
