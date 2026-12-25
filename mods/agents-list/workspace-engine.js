@@ -1865,10 +1865,11 @@ export class Workspace extends View {
     return branch ? { text: branch, kind: "branch" } : null;
   }
 
-  // Git for a space, from its live place and from where it was made. A shell
-  // that cds out of its worktree must not turn the checkout into a plain space.
-  // The sticky record is the answer whenever it exists; the git summaries are
-  // only the frame before the first scan, or a space with no record yet.
+  // Git for a space, from where it stands now. A space made in one folder and
+  // used in another is where the shell is, not where it was made: the made-in
+  // folder must never lend its name, branch or ahead/behind to the row. A
+  // worktree still keeps the checkout it was made in (until its sticky record
+  // is written), and the record is the answer whenever it exists.
   spaceGit(s, ps) {
     const rec = checkoutRecordOf(s);
     if (rec) {
@@ -1893,10 +1894,14 @@ export class Workspace extends View {
     const live = probe(at);
     const made = probe(s?.folder);
     if (live?.linked) return live;
-    if (made?.linked) return made;
-    // git has not answered for this space yet: the checkout the picture lists is
-    // still the truth, and it carries the branch the row reads before the scan.
-    const known = knownCheckoutAt(s?.machine ?? null, [at, s?.folder]);
+    // A worktree space keeps the checkout it was made in until its record is
+    // scanned, but a main checkout's read belongs to the place it was made in,
+    // never to a space that has moved on to another folder.
+    if (made?.linked && (!live || made.repo === live.repo)) return made;
+    // git has not answered for this space yet: a checkout the picture already
+    // lists is still the truth, and it carries the branch the row reads before
+    // the scan. Only the folder where it stands counts here.
+    const known = knownCheckoutAt(s?.machine ?? null, [at]);
     if (known) {
       return {
         name: base(known.repoMain ?? known.path),
@@ -1909,7 +1914,20 @@ export class Workspace extends View {
       };
     }
     if (live !== undefined) return live;
-    return made ?? null;
+    // Herdr already carries the live checkout's branch; show it on the first
+    // frame instead of waiting for the scanner to read the new folder.
+    if (s?.branch) {
+      return {
+        name: base(at ?? s?.folder ?? ""),
+        branch: s.branch,
+        repo: null,
+        root: at ?? s?.folder ?? null,
+        linked: false,
+        ahead: 0,
+        behind: 0,
+      };
+    }
+    return null;
   }
 
   // A worktree space whose checkout is gone. The sticky record still says
@@ -1979,7 +1997,10 @@ export class Workspace extends View {
     return known ? { main: known.repoMain ?? null, root: known.path, linked: true, branch: known.branch ?? null } : null;
   }
 
-  // The git-only answer, used before the first scan and by the scanner.
+  // The git-only answer, used before the first scan and by the scanner. Only
+  // the folder the space stands in now (plus the checkout a worktree space was
+  // made in) can answer: a made-in main checkout belongs to another place once
+  // the shell moves on.
   gitCheckout(s, ps) {
     if (!s) return null;
     const snap = ps ?? this.paneSnap;
@@ -1987,9 +2008,11 @@ export class Workspace extends View {
     const rec = (folder) => this.git?.[`${s.machine ?? ""}${SEP}${tidyPath(folder ?? "")}`] ?? null;
     const live = rec(at);
     const made = rec(s.folder);
-    const g = live?.linked ? live : made?.linked ? made : live;
-    const source = g?.repo ? g : made?.repo ? made : null;
-    if (!source) return this.checkoutById?.get(s.id) ?? null;
+    const g = live?.linked ? live
+      : made?.linked && (!live || made.repo === live.repo) ? made
+        : live;
+    const source = g?.repo ? g : null;
+    if (!source) return null;
     const main = source.repo.split(SEP)[1] ?? null;
     const root = source.root ?? null;
     const linked = Boolean(source.linked);

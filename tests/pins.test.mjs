@@ -448,6 +448,38 @@ check("palette: a closed pin wears its saved colour",
     read?.key === reel.repo && read.linked === true, JSON.stringify(read));
 }
 
+// A new space made in one folder and moved to another shows its own checkout:
+// the made-in folder must not lend its repo name, branch or behind count to the
+// row before the scanner has read the new folder, and Herdr's live branch shows
+// until it has.
+{
+  const SEP = "\u001f";
+  const tidyPath = (p) => (p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const base = (p) => tidyPath(p).split("/").pop() ?? "";
+  const place = (s) => s.cwd ?? s.folder ?? null;
+  const spaceGit = new Function("checkoutRecordOf", "place", "base", "knownCheckoutAt", "tidyPath", "SEP",
+    `${method("mods/agents-list/workspace-engine.js", "spaceGit")}; return spaceGit;`)(
+    () => null, place, base, () => null, tidyPath, SEP);
+  const gitCheckout = new Function("place", "tidyPath", "SEP",
+    `${method("mods/agents-list/workspace-engine.js", "gitCheckout")}; return gitCheckout;`)(place, tidyPath, SEP);
+  const old = { name: "cliamp", branch: "main", ahead: 0, behind: 3, repo: `${SEP}/old/cliamp`, root: "/old/cliamp", linked: false };
+  const fresh = { name: "omareel", branch: "feat/reel-merge", ahead: 0, behind: 0, repo: `${SEP}/new/omareel`, root: "/new/omareel", linked: false };
+  const space = { id: "s1", machine: null, name: "omareel", folder: "/old/cliamp", cwd: "/new/omareel", branch: "feat/reel-merge" };
+  let g = spaceGit.call({ git: { [`${SEP}/old/cliamp`]: old, [`${SEP}/new/omareel`]: fresh }, paneSnap: null }, space, []);
+  check("space git: a moved space reads the live place, not the made-in repo",
+    g?.name === "omareel" && g.branch === "feat/reel-merge" && g.behind === 0, JSON.stringify(g));
+  g = spaceGit.call({ git: { [`${SEP}/old/cliamp`]: old }, paneSnap: null }, space, []);
+  check("space git: before the scan, the row shows the live branch and not the old folder's checkout",
+    g?.name === "omareel" && g.branch === "feat/reel-merge" && !g.behind, JSON.stringify(g));
+  const ctx = { git: { [`${SEP}/old/cliamp`]: old }, paneSnap: null, checkoutById: new Map() };
+  check("space git: a live place with no repo yet never reads the made-in repo",
+    gitCheckout.call(ctx, space, []) === null);
+  ctx.git[`${SEP}/new/omareel`] = fresh;
+  g = gitCheckout.call(ctx, space, []);
+  check("git checkout: the checkout follows the live place",
+    g?.root === "/new/omareel" && g.branch === "feat/reel-merge", JSON.stringify(g));
+}
+
 // A pin at a repo opens the repo, not a worktree its space moved into. The
 // failure this guards against: the reel pin kept the id of the space that had
 // moved into feat/go-rewrite, so Enter on "reel" opened the branch.
