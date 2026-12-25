@@ -1652,7 +1652,32 @@ export class Workspace extends View {
   get treesGen() { return workspace.treesGen; }
   set treesGen(n) { workspace.treesGen = n; }
 
-  noteCreated(path, at, on = null) { noteCheckout(path, at, on); }
+  async noteCreated(path, at, on = null) {
+    if (at && workspace.notedAt === at) return false;
+    const clean = tidyPath(path);
+    try {
+      const r = await exec("test", ["-d", clean], on ? { on } : undefined);
+      if (r.code !== 0) {
+        // Stale creation signal (checkout was removed or never materialised).
+        // Clear it so it can't keep re-injecting a phantom worktree on restart.
+        if (shared("worktree.createdAt") === at) {
+          setShared("worktree.created", null);
+          setShared("worktree.createdOn", null);
+          setShared("worktree.createdAt", 0);
+        }
+        return false;
+      }
+    } catch {
+      return false;
+    }
+    const noted = noteCheckout(path, at, on);
+    if (noted && shared("worktree.createdAt") === at) {
+      setShared("worktree.created", null);
+      setShared("worktree.createdOn", null);
+      setShared("worktree.createdAt", 0);
+    }
+    return noted;
+  }
 
   noteTree() { touchWorkspace(); }
 
