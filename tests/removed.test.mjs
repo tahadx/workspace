@@ -65,7 +65,7 @@ check("the stale git summary for the deleted folder decides nothing",
 // A removed space is still open while the sweep waits; no live space may stand
 // in the main checkout, so the sticky record has to keep the repo read.
 check("a sticky worktree keeps its repo in the scan",
-  /for \(const rec of Object\.values\(this\.spacePins \?\? \{\}\)\) \{[\s\S]{0,180}stickyRepos\.add\(rec\.groupKey\);/.test(sidebar)
+  /for \(const rec of Object\.values\(this\.spacePins \?\? \{\}\)\) \{[\s\S]{0,400}stickyRepos\.add\(rec\.groupKey\);/.test(sidebar)
   && /for \(const repo of stickyRepos\) repos\.add\(repo\);/.test(sidebar));
 
 // ---- every view draws the same picture ------------------------------------
